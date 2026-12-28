@@ -11,13 +11,14 @@
 html, body {
   margin: 0;
   padding: 0;
-  min-height: 100%;
-  min-height: 100dvh;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
   background: radial-gradient(circle at 50% 0%, #141c38 0%, #060914 70%);
   color: var(--fg);
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow: hidden;
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
@@ -25,9 +26,9 @@ html, body {
 
 body {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  padding: max(6px, env(safe-area-inset-top)) 6px max(8px, env(safe-area-inset-bottom));
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
 }
 
 .hidden {
@@ -37,25 +38,41 @@ body {
 .phone-frame {
   position: relative;
   width: 100%;
-  max-width: 432px;
+  max-width: 440px;
+  height: 100%;
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
   background: #090d1a;
-  border-radius: 24px;
   overflow: hidden;
-  border: 1.5px solid rgba(251, 191, 36, 0.38);
-  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.68), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  border-left: 1px solid rgba(251, 191, 36, 0.28);
+  border-right: 1px solid rgba(251, 191, 36, 0.28);
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.68);
+}
+
+@media (min-width: 480px) {
+  body {
+    align-items: center;
+    padding: 10px;
+  }
+  .phone-frame {
+    height: min(840px, calc(100dvh - 20px));
+    border-radius: 24px;
+    border: 1.5px solid rgba(251, 191, 36, 0.38);
+  }
 }
 
 /* 1. Top App Bar (Zero overlap down to 320px width) */
 .top-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 6px 8px;
+  padding: 5px 8px;
   color: #ffffff;
   background: linear-gradient(180deg, #161d36 0%, #0d1224 100%);
-  border-bottom: 1.5px solid rgba(251, 191, 36, 0.28);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.28);
 }
 
 .top-left {
@@ -75,11 +92,11 @@ body {
 }
 
 .hud-avatar {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 9999px;
   background: linear-gradient(180deg, rgba(252, 211, 77, 0.35), #2e1065);
-  border: 2px solid #fbbf24;
+  border: 1.5px solid #fbbf24;
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -110,8 +127,8 @@ body {
 }
 
 .pill-stat img {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   object-fit: contain;
 }
 
@@ -128,8 +145,8 @@ body {
 .stat-pink { color: #fbcfe8; }
 
 .hud-icon-btn {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -146,8 +163,9 @@ body {
 
 /* Shift Progress Strip */
 .shift-track {
+  flex-shrink: 0;
   width: 100%;
-  height: 4px;
+  height: 3px;
   background: #070a14;
 }
 
@@ -158,11 +176,12 @@ body {
   transition: width 0.15s linear;
 }
 
-/* 2. Stage Viewport */
+/* 2. Flexible Stage Viewport (Fills remaining height cleanly on every phone!) */
 .stage-viewport {
   position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  aspect-ratio: 2 / 3;
   background: #090d1a;
   overflow: hidden;
 }
@@ -182,33 +201,39 @@ body {
 
 .stage-viewport canvas:active { cursor: grabbing; }
 
-/* Floating 1F / 2F Elevator */
+/* Floating 1F / 2F Elevator (Centered in central corridor so no room guests are covered) */
 .floor-nav {
   position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
+  left: 50%;
+  bottom: 7px;
+  transform: translateX(-50%);
   z-index: 10;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: rgba(8, 12, 26, 0.86);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
 }
 
 .floor-btn {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 24px;
   border-radius: 9999px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
-  color: #e2e8f0;
+  color: #cbd5e1;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(11, 16, 32, 0.88);
-  border: 1.5px solid rgba(148, 163, 184, 0.35);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: transparent;
+  border: 1px solid transparent;
   cursor: pointer;
   padding: 0;
   transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
@@ -220,7 +245,7 @@ body {
   background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%) !important;
   border-color: #fef08a !important;
   color: #1c1002 !important;
-  box-shadow: 0 0 14px rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
 }
 
 .alert-dot {
@@ -523,33 +548,34 @@ body {
 .end-link.c-violet { color: #ddd6fe; }
 .end-link.c-sky { color: #bae6fd; }
 
-/* 3. Bottom Dock */
+/* 3. Compact Bottom Dock */
 .bottom-dock {
+  flex-shrink: 0;
   background: linear-gradient(180deg, #131a32 0%, #090d1b 100%);
-  border-top: 1.5px solid rgba(251, 191, 36, 0.30);
-  padding: 8px 8px 10px;
+  border-top: 1px solid rgba(251, 191, 36, 0.30);
+  padding: 5px 8px 6px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
   color: #ffffff;
 }
 
 .fever-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .fever-icon {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
   flex-shrink: 0;
 }
 
 .fever-track {
   flex: 1;
-  height: 14px;
+  height: 12px;
   padding: 2px;
   border-radius: 9999px;
   background: #060914;
@@ -566,12 +592,12 @@ body {
 }
 
 .fever-btn {
-  padding: 4px 12px;
+  padding: 3px 10px;
   border-radius: 9999px;
   background: #1e293b;
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #94a3b8;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
   flex-shrink: 0;
   cursor: pointer;
@@ -590,14 +616,14 @@ body {
 .upg-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 5px;
 }
 
 .upg-btn {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
-  padding: 6px 4px;
+  border-radius: 13px;
+  padding: 4px 4px 5px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -630,9 +656,9 @@ body {
 
 .up-arrow {
   position: absolute;
-  top: 4px;
-  left: 6px;
-  font-size: 10px;
+  top: 3px;
+  left: 5px;
+  font-size: 9px;
   font-weight: 900;
   color: #34d399;
   animation: arrowBounce 0.7s ease-in-out infinite;
@@ -640,10 +666,10 @@ body {
 
 .upg-lvl {
   position: absolute;
-  top: 4px;
-  right: 6px;
+  top: 3px;
+  right: 5px;
   font-family: ui-monospace, monospace;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 900;
 }
 
@@ -653,10 +679,10 @@ body {
 .lvl-emerald { color: #6ee7b7; }
 
 .upg-icon {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .upg-cost-row {
@@ -667,8 +693,8 @@ body {
 }
 
 .upg-cost-row img {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   object-fit: contain;
 }
 

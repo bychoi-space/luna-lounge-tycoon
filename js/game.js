@@ -117,9 +117,10 @@
     // =========================================================================
     // 3. 8-ROOM VERTICAL MAP (720 x 1776) & WAYPOINT GRAPH
     // =========================================================================
-    const VIEW_W = 720, VIEW_H = 1080;
+    const VIEW_W = 720;
+    let VIEW_H = 1080;
     const WORLD_H = 1776;
-    const MAX_CAM_Y = WORLD_H - VIEW_H; // 696px (Exact 2F offset!)
+    let MAX_CAM_Y = WORLD_H - VIEW_H; // Dynamically updated by fitViewport()
     const GAME_DURATION = 180; // 3-minute rich growth session for 1 -> 8 rooms!
 
     const WP = {
@@ -174,14 +175,16 @@
         const seatBaseY = (b.row === 0 ? 548 : 882) + b.yOff;
         const floor = id < 4 ? 1 : 2;
 
-        // Male guests sit on outer sofa wing (2 spots); Hostess girls sit across on inner/lower sofa (2 spots)!
+        // Side-by-Side Couple Seating:
+        // Couple 1 (idx 0) sits side-by-side on the outer vertical sofa;
+        // Couple 2 (idx 1) sits side-by-side on the bottom horizontal sofa!
         const maleSeats = isL
-          ? [{ x: 76, y: seatBaseY, flip: 1 }, { x: 76, y: seatBaseY + 72, flip: 1 }]
-          : [{ x: 644, y: seatBaseY, flip: -1 }, { x: 644, y: seatBaseY + 72, flip: -1 }];
+          ? [{ x: 80, y: seatBaseY + 4, flip: 1 }, { x: 142, y: seatBaseY + 124, flip: 1 }]
+          : [{ x: 640, y: seatBaseY + 4, flip: -1 }, { x: 578, y: seatBaseY + 124, flip: -1 }];
 
         const girlSeats = isL
-          ? [{ x: 248, y: seatBaseY + 34, flip: -1 }, { x: 164, y: seatBaseY + 106, flip: 1 }]
-          : [{ x: 472, y: seatBaseY + 34, flip: 1 }, { x: 556, y: seatBaseY + 106, flip: -1 }];
+          ? [{ x: 80, y: seatBaseY + 64, flip: 1 }, { x: 202, y: seatBaseY + 124, flip: -1 }]
+          : [{ x: 640, y: seatBaseY + 64, flip: -1 }, { x: 518, y: seatBaseY + 124, flip: 1 }];
 
         // Choice lineup spots in the open carpet space between TV and table!
         const choiceSpots = isL
@@ -222,6 +225,7 @@
     ];
 
     function buildPath(fromZone, toZone, roomObj, customEnd) {
+      if (fromZone === toZone && !customEnd) return [];
       const pts = [];
       const add = (p) => {
         if (!pts.length || Math.hypot(pts[pts.length - 1].x - p.x, pts[pts.length - 1].y - p.y) > 8) {
@@ -496,7 +500,7 @@
     function createHostessEntity(idx) {
       const style = GIRL_STYLES[idx % GIRL_STYLES.length];
       const slot = GIRL_LOUNGE_SLOTS[idx % GIRL_LOUNGE_SLOTS.length];
-      const node = makeCharNode(style.stand, 0.39, { isGirl: true });
+      const node = makeCharNode(style.stand, 0.38, { isGirl: true });
       node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = slot.y;
       layers.entities.addChild(node.root);
 
@@ -586,7 +590,7 @@
 
         return {
           ...cfg,
-          // States: empty | need_choice | choosing | drink | playing | champagne_rush | trouble | bill_seal | bill_auto | dirty
+          // States: empty | drink_first | need_choice | choosing | drink | playing | champagne_rush | trouble | bill_seal | bill_auto | dirty
           state: 'empty',
           guest: null,
           maleNodes: [],
@@ -627,18 +631,18 @@
         combo: 0, maxCombo: 0, servedTeams: 0, rechoiceCount: 0, sealCount: 0,
         feverGauge: 15, feverTimer: 0,
         shakeTime: 0, shakePower: 0, doorFlareAlpha: 0,
-        spawnTimer: 0.8, autoSeatTimer: 1.0,
+        spawnTimer: 1.6, autoSeatTimer: 0.25,
         upgrades: { girls: 3, waiters: 1, openRooms: 1, menuLv: 1 },
         rooms, linkGfx, barGlow, doorFlare, beamL, beamR,
         waiting: [], walkingGuests: [], girls,
         lucy: {
           node: lucyNode, x: WP.HALL_TOP.x, y: WP.HALL_TOP.y,
           zone: 'HALL', path: [], walkPhase: 0, carryingDrink: false,
-          busyTimer: 0, busyMax: 0.4, task: null, priorityQueue: []
+          busyTimer: 0, busyMax: 0.24, task: null, priorityQueue: []
         },
         waiters: [{
           node: wNode, x: WP.BAR.x, y: WP.BAR.y,
-          zone: 'BAR', path: [], walkPhase: 0, busyTimer: 0, busyMax: 0.55, task: null
+          zone: 'BAR', path: [], walkPhase: 0, busyTimer: 0, busyMax: 0.32, task: null
         }],
         vfxList: [], coins: [], floats: [], stamps: []
       };
@@ -777,13 +781,14 @@
     // =========================================================================
     // 8. CORE CHOICE & ROTATION RE-CHOICE ENGINE!!
     // =========================================================================
-    function spawnMaleGuest(forceVip = false) {
+    function spawnMaleGuest(forceVip = false, forcedIndex = -1) {
       const freeSlot = WAIT_SLOTS.findIndex((_, idx) => !game.waiting.some((g) => g.slotIdx === idx));
       if (freeSlot === -1) return;
 
       const roll = Math.random();
       let type = MALE_GUEST_CATALOG[0]; // 2-man business
-      if (forceVip || (game.elapsed > 8 && roll < 0.28)) type = MALE_GUEST_CATALOG[1]; // 2-man VVIP
+      if (forcedIndex >= 0 && MALE_GUEST_CATALOG[forcedIndex]) type = MALE_GUEST_CATALOG[forcedIndex];
+      else if (forceVip || (game.elapsed > 8 && roll < 0.28)) type = MALE_GUEST_CATALOG[1]; // 2-man VVIP
       else if (roll < 0.68) type = MALE_GUEST_CATALOG[0]; // 2-man business
       else if (roll < 0.86) type = MALE_GUEST_CATALOG[2]; // 2-man rowdy
       else type = MALE_GUEST_CATALOG[3]; // 1-man rookie
@@ -812,12 +817,12 @@
 
       const g = game.waiting.splice(idx, 1)[0];
       const menuMult = 1 + (game.upgrades.menuLv - 1) * 0.28;
-      room.state = 'need_choice'; // Male guest sits -> ready for Hostess Choice!
+      room.state = 'drink_first'; // Drinks ALWAYS go in first, THEN hostess choice!
       room.guest = g.type;
       room.neededGirls = g.type.count; // 1 or 2!
       room.assignedGirls = [];
       room.choiceGirls = [];
-      room.autoChoiceDelay = 4.2; // Auto-triggers if player doesn't tap, instant bonus if player taps!
+      room.autoChoiceDelay = 1.6;
       room.billAmount = Math.round(g.type.pay * room.mult * menuMult) + (vipEscortBonus ? 75 : 0);
       room.drinksServed = 0;
 
@@ -843,7 +848,7 @@
       if (!room.guest) return;
       for (let i = 0; i < room.guest.count; i++) {
         const st = room.maleSeats[i];
-        const node = makeCharNode(room.guest.seatKey, 0.39);
+        const node = makeCharNode(room.guest.seatKey, 0.38);
         node.root.x = st.x; node.root.y = st.y; node.root.zIndex = st.y;
         node.facing = st.flip; node.shadow.visible = false;
         layers.entities.addChild(node.root);
@@ -869,7 +874,7 @@
 
       room.state = 'choosing';
       room.choiceGirls = selectedLineup;
-      room.choiceTimer = 1.9; // Girls walk in & pose, then male guests pick!
+      room.choiceTimer = 1.0; // Snappy lineup pose, then male guests pick!
 
       selectedLineup.forEach((girl, idx) => {
         girl.state = 'to_choice';
@@ -891,7 +896,7 @@
       return true;
     }
 
-    // Resolve Choice Show! (Creates realistic 1/2 partial match ~55% of time for 2-man tables!)
+    // Resolve Choice Show! (Team 1 matches full couples fast; Team 2+ creates realistic 1/2 partial match ~58% for Re-Choice!)
     function resolveRoomChoice(room) {
       const lineup = room.choiceGirls;
       room.choiceGirls = [];
@@ -901,32 +906,36 @@
       }
 
       // Decide how many girls get chosen right now!
-      // If 2 male guests: either 1/2 partial match (~58% chance or only 1 girl in lineup) OR full 2/2 match!
       let pickCount = 1;
       if (room.neededGirls >= 2) {
-        const makePartial = lineup.length === 1 || Math.random() < 0.58;
-        pickCount = makePartial ? 1 : 2;
+        if (game.servedTeams === 0 && lineup.length >= 2) {
+          pickCount = 2; // Opening team gets full 2/2 couple match & fast cashout to unlock Room 2!
+        } else {
+          const makePartial = lineup.length === 1 || Math.random() < 0.58;
+          pickCount = makePartial ? 1 : 2;
+        }
       }
 
       const chosen = lineup.slice(0, pickCount);
       const rejected = lineup.slice(pickCount);
 
-      // Seat chosen girls on sofa!
+      // Seat chosen girls right beside their male partners as side-by-side couples!
       chosen.forEach((girl) => seatGirlInRoom(girl, room, false));
 
       // Send unchosen girls back to waiting lounge!
       rejected.forEach((girl) => sendGirlHome(girl));
 
-      // Transition room into active drink/playing state (even if 1/2 partial, it runs at 60% until re-choiced!)
-      room.state = 'drink';
-      room.timer = 4.5; room.maxTimer = 4.5;
+      // Drinks are already on the table (drink_first completed!) -> go straight into playing!
+      room.state = 'playing';
+      room.timer = (game.servedTeams === 0) ? 3.2 : (3.4 + Math.random() * 1.2);
+      room.maxTimer = room.timer;
 
       // Visual feedback: Hearts over male guests!
       room.maleNodes.forEach((mn, idx) => {
         if (idx < pickCount) spawnEmote(mn.root.x, mn.root.y, '♥', '#f472b6', 24);
       });
       if (pickCount < room.neededGirls) {
-        // 1/2 Partial match! Highlight the missing 2nd seat!
+        // 1/2 Partial match! Highlight the missing 2nd couple seat!
         AudioEngine.play('tap');
       } else {
         AudioEngine.play('heart');
@@ -1046,7 +1055,7 @@
     }
 
     function updateGirls(dt) {
-      const spd = (210 + (game.upgrades.menuLv - 1) * 28) * (game.feverTimer > 0 ? 1.55 : 1);
+      const spd = (285 + (game.upgrades.menuLv - 1) * 32) * (game.feverTimer > 0 ? 1.55 : 1);
       game.girls.forEach((g) => {
         if (g.state === 'idle') {
           animateChar(g.node, false, g.walkPhase, game.animTime, false, false);
@@ -1064,7 +1073,7 @@
           g.node.sprite.y = -hop * 6;
           g.node.sprite.rotation = Math.sin(game.animTime * 9 + g.uid) * 0.08;
         } else if (g.state === 'to_rechoice') {
-          const done = followPath(g, spd * 1.25, dt);
+          const done = followPath(g, spd * 1.3, dt);
           animateChar(g.node, !done, g.walkPhase, game.animTime, false, false);
           if (Math.random() < 0.25) spawnSparkles(g.x, g.y - 10, 0xf472b6, 1);
           if (done) {
@@ -1112,15 +1121,24 @@
     function completeStaffTask(room) {
       const cx = room.tablePos.x, cy = room.tablePos.y - 24;
       const menuMult = 1 + (game.upgrades.menuLv - 1) * 0.28;
-      if (room.state === 'drink') {
+      if (room.state === 'drink_first') {
+        room.drinksServed = 1;
+        room.billAmount += Math.round(35 * room.mult * menuMult);
+        refreshTableDrink(room);
+        room.state = 'need_choice';
+        room.autoChoiceDelay = 1.6;
+        AudioEngine.play('serve');
+        spawnSparkles(cx, cy, 0xfbbf24, 14);
+        spawnShockwave(cx, cy, 0xfbbf24, 2.4);
+      } else if (room.state === 'drink') {
         room.drinksServed += 1;
         room.billAmount += Math.round(35 * room.mult * menuMult);
         refreshTableDrink(room);
-        room.state = 'playing'; room.timer = 4.6 + Math.random() * 2.0; room.maxTimer = room.timer;
+        room.state = 'playing'; room.timer = 3.2 + Math.random() * 1.0; room.maxTimer = room.timer;
         AudioEngine.play('serve');
         spawnSparkles(cx, cy, 0xfbbf24, 12);
       } else if (room.state === 'trouble') {
-        room.state = 'playing'; room.timer = 3.0; room.maxTimer = 3.0;
+        room.state = 'playing'; room.timer = 2.4; room.maxTimer = 2.4;
         room.billAmount += 35; addFever(16);
         AudioEngine.play('serve');
         spawnShockwave(cx, cy, 0xc084fc, 3.0);
@@ -1168,6 +1186,19 @@
       }
     }
 
+    function dispatchStaffToRoom(staff, isLucy, r) {
+      const isDrinkTask = (r.state === 'drink_first' || r.state === 'drink');
+      const atBar = Math.hypot(staff.x - WP.BAR.x, staff.y - WP.BAR.y) < 44;
+      const needBar = isDrinkTask && (!isLucy || !staff.carryingDrink) && !atBar;
+      if (isDrinkTask && atBar) {
+        staff.zone = 'BAR';
+        if (isLucy) staff.carryingDrink = true;
+        spawnSparkles(WP.BAR.x, WP.BAR.y - 34, 0xfbbf24, 6);
+      }
+      staff.task = { roomId: r.id, step: needBar ? 'to_bar' : 'to_room' };
+      staff.path = needBar ? buildPath(staff.zone, 'BAR') : buildPath(staff.zone, r.id, r);
+    }
+
     function assignAutoTask(staff, isLucy) {
       const busyIds = new Set();
       if (game.lucy.task) busyIds.add(game.lucy.task.roomId);
@@ -1176,27 +1207,23 @@
       if (isLucy && staff.priorityQueue.length > 0) {
         const rid = staff.priorityQueue.shift();
         const r = game.rooms[rid];
-        if (r && r.unlocked && ['drink', 'trouble', 'bill_auto', 'dirty'].includes(r.state)) {
-          const needBar = r.state === 'drink' && !staff.carryingDrink;
-          staff.task = { roomId: r.id, step: needBar ? 'to_bar' : 'to_room' };
-          staff.path = needBar ? buildPath(staff.zone, 'BAR') : buildPath(staff.zone, r.id, r);
+        if (r && r.unlocked && ['drink_first', 'drink', 'trouble', 'bill_auto', 'dirty'].includes(r.state) && (r.state !== 'drink_first' || r.maleNodes.length > 0)) {
+          dispatchStaffToRoom(staff, isLucy, r);
           return;
         }
       }
-      const order = isLucy ? ['bill_auto', 'drink', 'dirty'] : ['dirty', 'drink', 'bill_auto'];
+      const order = isLucy ? ['drink_first', 'bill_auto', 'drink', 'dirty'] : ['drink_first', 'dirty', 'drink', 'bill_auto'];
       for (const st of order) {
-        const cand = game.rooms.find((r) => r.unlocked && r.state === st && !busyIds.has(r.id));
+        const cand = game.rooms.find((r) => r.unlocked && r.state === st && !busyIds.has(r.id) && (st !== 'drink_first' || r.maleNodes.length > 0));
         if (cand) {
-          const needBar = cand.state === 'drink' && (!isLucy || !staff.carryingDrink);
-          staff.task = { roomId: cand.id, step: needBar ? 'to_bar' : 'to_room' };
-          staff.path = needBar ? buildPath(staff.zone, 'BAR') : buildPath(staff.zone, cand.id, cand);
+          dispatchStaffToRoom(staff, isLucy, cand);
           return;
         }
       }
     }
 
     function updateStaff(staff, isLucy, dt) {
-      const speed = (isLucy ? 275 : 220) * (1 + (game.upgrades.menuLv - 1) * 0.18) * (game.feverTimer > 0 ? 1.7 : 1);
+      const speed = (isLucy ? 350 : 295) * (1 + (game.upgrades.menuLv - 1) * 0.18) * (game.feverTimer > 0 ? 1.7 : 1);
       if (staff.busyTimer > 0) {
         staff.busyTimer -= dt;
         drawWorkRing(staff.node, 1 - Math.max(0, staff.busyTimer / staff.busyMax));
@@ -1215,14 +1242,15 @@
         assignAutoTask(staff, isLucy);
         if (!staff.task) {
           const home = isLucy ? 'HALL' : 'BAR';
-          if (staff.zone !== home && staff.path.length === 0) { staff.path = buildPath(staff.zone, home); staff.zone = home; }
-          const done = followPath(staff, speed * 0.78, dt);
+          if (staff.zone !== home && staff.path.length === 0) { staff.path = buildPath(staff.zone, home); }
+          const done = followPath(staff, speed * 0.85, dt);
+          if (done) staff.zone = home;
           animateChar(staff.node, !done, staff.walkPhase, game.animTime, isLucy, staff.carryingDrink);
           return;
         }
       }
       const room = game.rooms[staff.task.roomId];
-      if (!room || !['drink', 'trouble', 'bill_auto', 'bill_seal', 'dirty'].includes(room.state)) {
+      if (!room || !['drink_first', 'drink', 'trouble', 'bill_auto', 'bill_seal', 'dirty'].includes(room.state)) {
         staff.task = null; staff.path = []; return;
       }
       const arrived = followPath(staff, speed, dt);
@@ -1233,9 +1261,9 @@
           spawnSparkles(WP.BAR.x, WP.BAR.y - 34, 0xfbbf24, 6);
           staff.task.step = 'to_room'; staff.path = buildPath('BAR', room.id, room);
         } else {
-          staff.zone = room.id; if (isLucy && room.state === 'drink') staff.carryingDrink = false;
+          staff.zone = room.id; if (isLucy && (room.state === 'drink_first' || room.state === 'drink')) staff.carryingDrink = false;
           staff.pendingRoomId = room.id;
-          staff.busyMax = Math.max(0.2, (isLucy ? 0.38 : 0.52) / (game.feverTimer > 0 ? 1.5 : 1));
+          staff.busyMax = Math.max(0.16, (isLucy ? 0.24 : 0.32) / (game.feverTimer > 0 ? 1.5 : 1));
           staff.busyTimer = staff.busyMax; staff.task = null;
         }
       }
@@ -1271,7 +1299,7 @@
           const lo = r.lockOverlay;
           lo.sunburst.visible = canBuy; lo.hand.visible = canBuy;
           if (canBuy) {
-            if (r.floor === 2 && game.camY < 320) alertF2 = true;
+            if (r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
             lo.sunburst.rotation += dt * 1.4;
             lo.lockWrap.rotation = Math.sin(game.animTime * 11) * 0.14;
             lo.lockWrap.scale.set(1.06 + Math.sin(game.animTime * 7) * 0.06);
@@ -1309,10 +1337,10 @@
         if (r.tableDrink.visible && Math.random() < 0.05) spawnIceMist(r.tablePos.x, r.tablePos.y - 10);
 
         // Is this room missing a 2nd hostess (1/2 Partial Match)?
-        const isPartialNeed = occupied && r.state !== 'need_choice' && r.state !== 'choosing' &&
+        const isPartialNeed = occupied && r.state !== 'drink_first' && r.state !== 'need_choice' && r.state !== 'choosing' &&
                               r.assignedGirls.length < r.neededGirls && r.choiceGirls.length === 0;
 
-        // Draw glowing pink dashed circle on the EMPTY 2nd hostess sofa seat!
+        // Draw glowing pink dashed circle on the EMPTY 2nd hostess couple sofa seat!
         r.emptySeatRing.clear();
         if (isPartialNeed) {
           r.emptySeatRing.visible = true;
@@ -1320,7 +1348,7 @@
           const p = 0.55 + Math.sin(game.animTime * 8) * 0.35;
           r.emptySeatRing.lineStyle(3.5, 0xec4899, p);
           r.emptySeatRing.beginFill(0xec4899, 0.16);
-          r.emptySeatRing.drawCircle(es.x, es.y - 24, 24);
+          r.emptySeatRing.drawCircle(es.x, es.y - 34, 23);
           r.emptySeatRing.endFill();
 
           // Draw animated glowing dashed link from exiting hallway girl to this 1/2 room!
@@ -1331,23 +1359,24 @@
           r.emptySeatRing.visible = false;
         }
 
-        // Play progress bar
+        // Play progress bar (neatly mounted on TV media console — zero collision with bottom-sofa couple!)
         r.playBar.clear();
         if (r.state === 'playing' && r.maxTimer > 0) {
           r.playBar.visible = true;
           const pct = Math.max(0, Math.min(1, 1 - r.timer / r.maxTimer));
-          const bx = r.tablePos.x - 34, by = r.tablePos.y + 56;
-          r.playBar.beginFill(0x090e1d, 0.85); r.playBar.drawRoundedRect(bx, by, 68, 7, 3.5); r.playBar.endFill();
-          r.playBar.beginFill(isFever ? 0xfbbf24 : 0x38bdf8, 0.95); r.playBar.drawRoundedRect(bx + 1, by + 1, 66 * pct, 5, 2.5); r.playBar.endFill();
+          const bx = r.tv.x + 17, by = r.tv.y + r.tv.h + 7;
+          r.playBar.beginFill(0x090e1d, 0.88); r.playBar.drawRoundedRect(bx, by, 68, 7, 3.5); r.playBar.endFill();
+          r.playBar.beginFill(isFever ? 0xfbbf24 : 0x38bdf8, 0.96); r.playBar.drawRoundedRect(bx + 1, by + 1, 66 * pct, 5, 2.5); r.playBar.endFill();
         } else {
           r.playBar.visible = false;
         }
 
-        // Determine Active Interactive Bubble (Priority: Trouble > Champagne > Seal > Need Choice > 1/2 Re-Choice!)
+        // Determine Active Interactive Bubble (Priority: Trouble > Champagne > Seal > Drink First > Need Choice > 1/2 Re-Choice!)
         let bMode = null;
         if (r.state === 'trouble') bMode = { tex: 'icon_trouble', sun: 'sunburstRed', ring: 0xef4444, badge: null, segs: false };
         else if (r.state === 'champagne_rush') bMode = { tex: 'prop_champagne', sun: 'sunburstGold', ring: 0xf59e0b, badge: String(5 - r.champagneTaps), segs: true };
         else if (r.state === 'bill_seal') bMode = { tex: 'icon_seal', sun: 'sunburstGold', ring: 0x10b981, badge: null, segs: false };
+        else if (r.state === 'drink_first' && r.maleNodes.length > 0) bMode = { tex: 'icon_whiskey', sun: 'sunburstGold', ring: 0xf59e0b, badge: null, segs: false, hideHand: true, scale: 0.78 };
         else if (r.state === 'need_choice' && r.maleNodes.length > 0 && hasFreeGirl) bMode = { tex: 'icon_choice', sun: 'sunburstPink', ring: 0xec4899, badge: `0/${r.neededGirls}`, segs: false };
         else if (isPartialNeed && hasFreeGirl) bMode = { tex: 'icon_choice', sun: 'sunburstPink', ring: 0xec4899, badge: `${r.assignedGirls.length}/${r.neededGirls}`, segs: false, isRechoice: true };
 
@@ -1356,8 +1385,10 @@
           b.c.visible = false; b.pop = 0; b.punch = 0;
         } else {
           b.c.visible = true;
-          if (r.floor === 1 && game.camY > 260) alertF1 = true;
-          if (r.floor === 2 && game.camY < 320) alertF2 = true;
+          if (!bMode.hideHand) {
+            if (r.floor === 1 && r.rect.y + r.rect.h < game.camY + 80) alertF1 = true;
+            if (r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
+          }
 
           b.pop = Math.min(1, b.pop + dt * 7);
           b.punch = Math.max(0, b.punch - dt * 5);
@@ -1366,15 +1397,17 @@
           const sx = r.state === 'trouble' ? Math.sin(game.animTime * 28) * 4.5 : 0;
 
           b.c.x = r.bubblePos.x + sx; b.c.y = r.bubblePos.y + bob;
-          b.c.scale.set(b.pop * hb * (1 + b.punch * 0.34));
+          b.c.scale.set(b.pop * hb * (1 + b.punch * 0.34) * (bMode.scale || 1));
 
           b.sunburst.texture = textures[bMode.sun];
           b.sunburst.rotation += dt * 1.9;
 
           const rt = (game.animTime * 1.35 + r.id * 0.3) % 1;
           b.radar.clear();
-          b.radar.lineStyle(3.5, bMode.ring, (1 - rt) * 0.9);
-          b.radar.drawCircle(0, -2, 36 + rt * 34);
+          if (!bMode.hideHand) {
+            b.radar.lineStyle(3.5, bMode.ring, (1 - rt) * 0.9);
+            b.radar.drawCircle(0, -2, 36 + rt * 34);
+          }
 
           b.body.clear();
           b.body.beginFill(0x000000, 0.38); b.body.drawCircle(0, 5, 38); b.body.endFill();
@@ -1413,8 +1446,11 @@
             b.numBadge.visible = false;
           }
 
-          const tapAnim = Math.abs(Math.sin(game.animTime * 7.5));
-          b.hand.y = 42 - tapAnim * 16; b.hand.scale.set(0.56 - tapAnim * 0.05);
+          b.hand.visible = !bMode.hideHand;
+          if (b.hand.visible) {
+            const tapAnim = Math.abs(Math.sin(game.animTime * 7.5));
+            b.hand.y = 42 - tapAnim * 16; b.hand.scale.set(0.56 - tapAnim * 0.05);
+          }
         }
       });
 
@@ -1469,29 +1505,29 @@
       if (game.spawnTimer <= 0) {
         spawnMaleGuest(false);
         const openCnt = game.upgrades.openRooms;
-        game.spawnTimer = Math.max(1.8, 5.2 - openCnt * 0.45) + Math.random() * 1.0;
+        game.spawnTimer = Math.max(1.5, 4.4 - openCnt * 0.4) + Math.random() * 0.8;
       }
 
       // Auto-seat waiting male guests smoothly into empty rooms
       game.autoSeatTimer -= dt;
       for (let i = game.waiting.length - 1; i >= 0; i--) {
         const g = game.waiting[i];
-        const arrived = followPath(g, 155, dt);
+        const arrived = followPath(g, 220, dt);
         animateChar(g.node, !arrived, g.walkPhase, game.animTime, false, false);
         g.waitAge += dt;
       }
       if (game.autoSeatTimer <= 0 && game.waiting.length > 0) {
         const emptyRoom = game.rooms.find((r) => r.unlocked && r.state === 'empty');
         if (emptyRoom) {
-          const cand = game.waiting.find((g) => (!g.type.isVip && g.waitAge > 1.0) || (g.type.isVip && g.waitAge > 7.5));
-          if (cand) { seatMaleGuestInRoom(cand.uid, emptyRoom.id, false); game.autoSeatTimer = 0.8; }
+          const cand = game.waiting.find((g) => (!g.type.isVip && g.waitAge > 0.35) || (g.type.isVip && g.waitAge > 6.5));
+          if (cand) { seatMaleGuestInRoom(cand.uid, emptyRoom.id, false); game.autoSeatTimer = 0.55; }
         }
       }
 
       // Walking male guests into rooms -> mount seated male poses
       for (let i = game.walkingGuests.length - 1; i >= 0; i--) {
         const wg = game.walkingGuests[i];
-        const done = followPath(wg, 250, dt);
+        const done = followPath(wg, 325, dt);
         animateChar(wg.node, !done, wg.walkPhase, game.animTime, false, false);
         if (done) {
           layers.entities.removeChild(wg.node.root);
@@ -1506,11 +1542,11 @@
         if (!r.unlocked) return;
 
         if (r.state === 'need_choice') {
-          // Wait until male guest physically arrives & sits
+          // Wait until male guest physically arrives & drinks are on the table
           if (r.maleNodes.length > 0) {
             r.autoChoiceDelay -= dt;
             if (r.autoChoiceDelay <= 0) {
-              if (!startRoomChoice(r, false)) r.autoChoiceDelay = 1.5;
+              if (!startRoomChoice(r, false)) r.autoChoiceDelay = 1.2;
             }
           }
         } else if (r.state === 'choosing') {
@@ -1522,21 +1558,25 @@
         } else if (r.state === 'playing') {
           r.timer -= dt;
           if (r.timer <= 0) {
-            if (r.drinksServed === 1) {
+            if (game.servedTeams < 2) {
+              // Opening 2 teams check out crisp & fast so player earns coins immediately to unlock Rooms 2~3!
+              r.state = 'bill_seal'; r.eventTimer = 4.5; r.maxEventTimer = 4.5;
+              AudioEngine.play('door');
+            } else if (r.drinksServed === 1) {
               const isFull = r.assignedGirls.length >= r.neededGirls;
               const roll = Math.random();
-              if (isFull && roll < 0.48) {
-                r.state = 'champagne_rush'; r.champagneTaps = 0; r.eventTimer = 9.0; r.maxEventTimer = 9.0;
+              if (isFull && roll < 0.42) {
+                r.state = 'champagne_rush'; r.champagneTaps = 0; r.eventTimer = 6.0; r.maxEventTimer = 6.0;
                 AudioEngine.play('vip');
-              } else if (roll < 0.48 + (r.guest ? r.guest.trouble + 0.12 : 0.18)) {
-                r.state = 'trouble'; r.eventTimer = 9.5; r.maxEventTimer = 9.5;
+              } else if (roll < 0.42 + (r.guest ? r.guest.trouble + 0.1 : 0.15)) {
+                r.state = 'trouble'; r.eventTimer = 6.5; r.maxEventTimer = 6.5;
                 AudioEngine.play('alert'); triggerShake(4, 0.14);
               } else {
-                r.state = 'bill_seal'; r.eventTimer = 10.0; r.maxEventTimer = 10.0;
+                r.state = 'bill_seal'; r.eventTimer = 6.0; r.maxEventTimer = 6.0;
                 AudioEngine.play('door');
               }
             } else {
-              if (Math.random() < 0.65) { r.state = 'bill_seal'; r.eventTimer = 10.0; r.maxEventTimer = 10.0; AudioEngine.play('door'); }
+              if (Math.random() < 0.65) { r.state = 'bill_seal'; r.eventTimer = 5.5; r.maxEventTimer = 5.5; AudioEngine.play('door'); }
               else r.state = 'bill_auto';
             }
           }
@@ -1659,7 +1699,7 @@
           const finale = game.feverTimer > 0 ? 130 : 75;
           game.cash += finale; game.totalEarned += finale;
           r.drinksServed += 1; refreshTableDrink(r);
-          r.state = 'playing'; r.timer = 3.0; r.maxTimer = 3.0;
+          r.state = 'playing'; r.timer = 2.2; r.maxTimer = 2.2;
           AudioEngine.play('upgrade'); triggerShake(7.5, 0.24);
           spawnShockwave(cx, cy - 20, 0xfbbf24, 4.4); spawnSparkles(cx, cy - 20, 0xfbbf24, 24);
           spawnCoinMagnet(cx, cy - 20, 11); spawnNumPop(cx, cy - 60, `+${finale}`, '#6ee7b7', 32);
@@ -1668,6 +1708,14 @@
       }
       if (r.state === 'bill_seal') {
         finalizeBill(r, true);
+        return;
+      }
+      if (r.state === 'drink_first') {
+        r.bubble.punch = 1.0;
+        AudioEngine.play('tap');
+        spawnSparkles(cx, cy - 10, 0xfbbf24, 6);
+        const alreadyHandled = (game.lucy.task && game.lucy.task.roomId === r.id) || game.waiters.some((w) => w.task && w.task.roomId === r.id);
+        if (!alreadyHandled && !game.lucy.priorityQueue.includes(r.id)) game.lucy.priorityQueue.unshift(r.id);
         return;
       }
       if (r.state === 'need_choice') {
@@ -1728,8 +1776,9 @@
       document.getElementById('hud-girls-free').textContent = `${freeGirls}/${game.girls.length}`;
       document.getElementById('hud-time-bar').style.width = `${Math.min(100, (game.elapsed / GAME_DURATION) * 100).toFixed(1)}%`;
 
-      document.getElementById('btn-floor-1').classList.toggle('floor-active', game.camY < MAX_CAM_Y * 0.5);
-      document.getElementById('btn-floor-2').classList.toggle('floor-active', game.camY >= MAX_CAM_Y * 0.5);
+      const isF2 = MAX_CAM_Y > 0 && game.camY >= MAX_CAM_Y * 0.5;
+      document.getElementById('btn-floor-1').classList.toggle('floor-active', !isF2);
+      document.getElementById('btn-floor-2').classList.toggle('floor-active', isF2);
 
       document.getElementById('fever-fill').style.width = `${Math.round(game.feverGauge)}%`;
       const fBtn = document.getElementById('btn-fever'), fLbl = document.getElementById('fever-btn-label');
@@ -1759,9 +1808,9 @@
     document.getElementById('btn-fever').addEventListener('click', () => {
       if (game.mode !== 'playing' || game.feverGauge < 100 || game.feverTimer > 0) return;
       game.feverTimer = 15; AudioEngine.play('fever'); triggerShake(10, 0.35);
-      spawnShockwave(360, game.camY + 520, 0xf43f5e, 7);
-      spawnSparkles(360, game.camY + 520, 0xfbbf24, 34);
-      spawnNumPop(360, game.camY + 480, 'x2 FEVER!', '#fef08a', 38);
+      spawnShockwave(360, game.camY + VIEW_H * 0.48, 0xf43f5e, 7);
+      spawnSparkles(360, game.camY + VIEW_H * 0.48, 0xfbbf24, 34);
+      spawnNumPop(360, game.camY + VIEW_H * 0.44, 'x2 FEVER!', '#fef08a', 38);
       syncHudDom();
     });
 
@@ -1785,7 +1834,7 @@
       const wNode = makeCharNode('waiter', 0.41);
       wNode.root.x = WP.BAR.x - (game.upgrades.waiters - 1) * 16; wNode.root.y = WP.BAR.y; wNode.root.zIndex = wNode.root.y;
       layers.entities.addChild(wNode.root);
-      game.waiters.push({ node: wNode, x: wNode.root.x, y: wNode.root.y, zone: 'BAR', path: [], walkPhase: 0, busyTimer: 0, busyMax: 0.5, task: null });
+      game.waiters.push({ node: wNode, x: wNode.root.x, y: wNode.root.y, zone: 'BAR', path: [], walkPhase: 0, busyTimer: 0, busyMax: 0.32, task: null });
       AudioEngine.play('upgrade'); spawnShockwave(WP.BAR.x, WP.BAR.y - 20, 0x38bdf8, 3.2);
       syncHudDom();
     });
@@ -1874,23 +1923,50 @@
       document.getElementById('btn-pause').classList.remove('hidden');
       document.getElementById('floor-nav').classList.remove('hidden');
       setFloor(1);
-      spawnMaleGuest(false);
+      // Opening Room 1 team: guaranteed 2-man Business pair for instant couple demo & fast cashout!
+      spawnMaleGuest(false, 0);
       setTimeout(() => { if (game && game.mode === 'playing') spawnMaleGuest(true); }, 1800);
       syncHudDom();
     }
 
     // =========================================================================
-    // 14. BOOT PIXIJS 7 + DRAG-TO-SCROLL / TAP DISTINCTION
+    // 14. BOOT PIXIJS 7 + DYNAMIC 100DVH FIT + DRAG-TO-SCROLL / TAP
     // =========================================================================
     async function boot() {
       await preloadAll();
+      const mount = document.getElementById('pixi-mount');
+      const initRect = mount.getBoundingClientRect();
+      if (initRect.width > 0 && initRect.height > 0) {
+        VIEW_H = Math.max(540, Math.min(WORLD_H, Math.round(VIEW_W * (initRect.height / initRect.width))));
+        MAX_CAM_Y = Math.max(0, WORLD_H - VIEW_H);
+      }
+
       app = new PIXI.Application({
         width: VIEW_W, height: VIEW_H, backgroundColor: 0x090d1a,
         antialias: true, resolution: Math.min(window.devicePixelRatio || 1, 2),
         autoDensity: true, powerPreference: 'high-performance'
       });
-      const mount = document.getElementById('pixi-mount');
       mount.innerHTML = ''; mount.appendChild(app.view);
+
+      function fitViewport() {
+        const rect = mount.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const nextH = Math.max(540, Math.min(WORLD_H, Math.round(VIEW_W * (rect.height / rect.width))));
+        if (nextH !== VIEW_H || app.renderer.height !== nextH) {
+          VIEW_H = nextH;
+          MAX_CAM_Y = Math.max(0, WORLD_H - VIEW_H);
+          app.renderer.resize(VIEW_W, VIEW_H);
+          if (game) {
+            game.camY = Math.max(0, Math.min(MAX_CAM_Y, game.camY));
+            game.targetCamY = Math.max(0, Math.min(MAX_CAM_Y, game.targetCamY));
+          }
+        }
+      }
+      fitViewport();
+      window.addEventListener('resize', fitViewport);
+      window.addEventListener('orientationchange', () => setTimeout(fitViewport, 120));
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', fitViewport);
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fitViewport).observe(mount);
 
       const world = new PIXI.Container();
       const mapLayer = new PIXI.Container();
