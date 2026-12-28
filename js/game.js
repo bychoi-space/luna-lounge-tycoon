@@ -52,11 +52,12 @@ const ASSET_URIS = {
 // =========================================================================
 const AudioEngine = (() => {
   let ctx = null, enabled = true, bgmTimer = null, step = 0;
+  const lastSfxAt = {};
   const CHORDS = [
-    [261.63, 311.13, 392.00, 466.16, 587.33],
-    [207.65, 261.63, 311.13, 392.00, 466.16],
-    [174.61, 207.65, 261.63, 311.13, 392.00],
-    [196.00, 246.94, 293.66, 349.23, 440.00]
+    [261.63, 311.13, 392.00],
+    [207.65, 261.63, 392.00],
+    [174.61, 207.65, 311.13],
+    [196.00, 246.94, 349.23]
   ];
   const BASS = [130.81, 103.83, 87.31, 98.00];
 
@@ -70,37 +71,46 @@ const AudioEngine = (() => {
     if (bgmTimer || !enabled) return;
     init();
     bgmTimer = setInterval(() => {
-      if (!enabled || !ctx || ctx.state !== 'running') return;
+      if (!enabled || !ctx || ctx.state !== 'running' || document.hidden) return;
       const now = ctx.currentTime, bar = Math.floor(step / 8) % 4, beat = step % 8;
       if (beat === 0 || beat === 3) {
         CHORDS[bar].forEach((f, i) => {
           const o = ctx.createOscillator(), g = ctx.createGain();
           o.type = 'sine'; o.frequency.setValueAtTime(f, now + i * 0.01);
-          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.012, now + 0.04);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.78);
+          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.013, now + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
           o.connect(g); g.connect(ctx.destination);
-          o.start(now + i * 0.01); o.stop(now + 0.82);
+          o.onended = () => { o.disconnect(); g.disconnect(); };
+          o.start(now + i * 0.01); o.stop(now + 0.76);
         });
       }
       if (beat === 0 || beat === 4 || beat === 6) {
         const o = ctx.createOscillator(), g = ctx.createGain();
         o.type = 'triangle'; o.frequency.setValueAtTime(BASS[bar], now);
-        g.gain.setValueAtTime(0.025, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
-        o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.27);
+        g.gain.setValueAtTime(0.025, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+        o.connect(g); g.connect(ctx.destination);
+        o.onended = () => { o.disconnect(); g.disconnect(); };
+        o.start(now); o.stop(now + 0.26);
       }
       step++;
-    }, 250);
+    }, 260);
   }
   function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
   function play(sfx) {
-    const c = init(); if (!c || !enabled) return;
+    if (!enabled) return;
+    const nowMs = performance.now();
+    if (lastSfxAt[sfx] && nowMs - lastSfxAt[sfx] < 40) return;
+    lastSfxAt[sfx] = nowMs;
+    const c = init(); if (!c) return;
     const now = c.currentTime;
     const tone = (t, f1, f2, d, v, dl = 0) => {
       const o = c.createOscillator(), g = c.createGain();
       o.type = t; o.frequency.setValueAtTime(f1, now + dl);
       if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, now + dl + d);
       g.gain.setValueAtTime(v, now + dl); g.gain.exponentialRampToValueAtTime(0.0001, now + dl + d);
-      o.connect(g); g.connect(c.destination); o.start(now + dl); o.stop(now + dl + d + 0.02);
+      o.connect(g); g.connect(c.destination);
+      o.onended = () => { o.disconnect(); g.disconnect(); };
+      o.start(now + dl); o.stop(now + dl + d + 0.02);
     };
     if (sfx === 'tap') tone('triangle', 680, 960, 0.06, 0.06);
     else if (sfx === 'heart') { tone('sine', 784, 1046, 0.10, 0.07); tone('sine', 1046, 1568, 0.16, 0.075, 0.06); }
@@ -326,6 +336,111 @@ function makeMistTex() {
   return PIXI.Texture.from(c);
 }
 
+function makeRingTex() {
+  const c = document.createElement('canvas'); c.width = 96; c.height = 96;
+  const g = c.getContext('2d');
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 8;
+  g.beginPath(); g.arc(48, 48, 40, 0, Math.PI * 2); g.stroke();
+  return PIXI.Texture.from(c);
+}
+
+function makeSeatRingTex() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(236, 72, 153, 0.22)';
+  g.strokeStyle = '#ec4899';
+  g.lineWidth = 4;
+  g.beginPath(); g.arc(32, 32, 24, 0, Math.PI * 2); g.fill(); g.stroke();
+  return PIXI.Texture.from(c);
+}
+
+// Leak-free display tree cleanup (frees private PIXI.Text textures & PIXI.Graphics geometry without touching shared sprite atlases)
+function destroyDisplayTree(obj) {
+  if (!obj || obj.destroyed) return;
+  if (obj.parent) obj.parent.removeChild(obj);
+  if (obj.children && obj.children.length) {
+    const kids = obj.children.slice();
+    for (let i = 0; i < kids.length; i++) destroyDisplayTree(kids[i]);
+  }
+  if (obj instanceof PIXI.Text) {
+    obj.destroy({ texture: true, baseTexture: true });
+  } else if (obj instanceof PIXI.Graphics) {
+    obj.destroy(true);
+  } else {
+    obj.destroy({ children: false, texture: false, baseTexture: false });
+  }
+}
+
+function clearLayer(layer) {
+  if (!layer || !layer.children || !layer.children.length) return;
+  const kids = layer.children.slice();
+  for (let i = 0; i < kids.length; i++) {
+    const child = kids[i];
+    if (child._pooled) {
+      releaseSprite(child);
+    } else {
+      destroyDisplayTree(child);
+    }
+  }
+}
+
+// Sprite Pool + Cached Emote Texture Atlas (eliminates per-emote PIXI.Text GPU texture leaks!)
+const spritePool = [];
+const emoteTexCache = new Map();
+const MAX_VFX = 64;
+const MAX_COINS = 24;
+const MAX_FLOATS = 22;
+
+function acquireSprite(tex) {
+  const sp = spritePool.length > 0 ? spritePool.pop() : new PIXI.Sprite(tex);
+  sp.texture = tex;
+  sp.visible = true;
+  sp.alpha = 1;
+  sp.tint = 0xffffff;
+  sp.rotation = 0;
+  sp.scale.set(1);
+  sp.anchor.set(0.5);
+  sp.blendMode = PIXI.BLEND_MODES.NORMAL;
+  sp._pooled = true;
+  return sp;
+}
+
+function releaseSprite(sp) {
+  if (!sp || sp.destroyed) return;
+  if (sp.parent) sp.parent.removeChild(sp);
+  sp.visible = false;
+  if (spritePool.length < 140) {
+    spritePool.push(sp);
+  } else {
+    sp.destroy({ children: false, texture: false, baseTexture: false });
+  }
+}
+
+function getEmoteTexture(sym, col, size) {
+  const key = `${sym}|${col}|${size}`;
+  let tex = emoteTexCache.get(key);
+  if (tex) return tex;
+  const pad = 12;
+  const dim = Math.ceil(size * (sym.length > 1 ? 2.1 : 1.5)) + pad * 2;
+  const h = Math.ceil(size * 1.5) + pad * 2;
+  const c = document.createElement('canvas');
+  c.width = dim; c.height = h;
+  const g = c.getContext('2d');
+  g.font = `900 ${size}px sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  g.lineWidth = 4;
+  g.strokeStyle = '#090e1a';
+  g.strokeText(sym, dim / 2, h / 2);
+  g.fillStyle = col;
+  g.fillText(sym, dim / 2, h / 2);
+  tex = PIXI.Texture.from(c);
+  emoteTexCache.set(key, tex);
+  return tex;
+}
+
 function preloadAll(onProgress) {
   const entries = Object.entries(ASSET_URIS);
   let loaded = 0;
@@ -343,6 +458,8 @@ function preloadAll(onProgress) {
     textures.shadow = makeShadowTex();
     textures.sparkle = makeSparkleTex();
     textures.mist = makeMistTex();
+    textures.ring = makeRingTex();
+    textures.seatRing = makeSeatRingTex();
     textures.sunburstGold = makeSunburstTex('rgba(254, 240, 138, 0.68)');
     textures.sunburstPink = makeSunburstTex('rgba(244, 114, 182, 0.72)');
     textures.sunburstRed  = makeSunburstTex('rgba(252, 165, 165, 0.70)');
@@ -355,21 +472,31 @@ function preloadAll(onProgress) {
 }
 
 // =========================================================================
-// 5. UNIVERSAL ROLE CIRCULAR PIE LOADING GAUGE (Reference 3 Style!)
+// 5. UNIVERSAL ROLE CIRCULAR PIE LOADING GAUGE (Quantized Dirty-Cached!)
 // =========================================================================
 function drawActionPie(gfx, ratio, color = 0xfacc15, radius = 19) {
-  gfx.clear();
-  if (ratio <= 0.01 || ratio >= 1) { gfx.visible = false; return; }
+  if (ratio <= 0.01 || ratio >= 1) {
+    if (gfx.visible) {
+      gfx.visible = false;
+      gfx.clear();
+      gfx._pieKey = '';
+    }
+    return;
+  }
+  const step = Math.max(1, Math.min(23, Math.round(ratio * 24)));
+  const key = `${step}|${color}|${radius}`;
   gfx.visible = true;
-  // Dark translucent circle (Reference 3 aesthetic!)
+  if (gfx._pieKey === key) return;
+  gfx._pieKey = key;
+
+  gfx.clear();
   gfx.beginFill(0x0b1122, 0.8);
   gfx.lineStyle(2.2, 0xffffff, 0.42);
   gfx.drawCircle(0, 0, radius);
   gfx.endFill();
 
-  // Clockwise pie wedge fill from 12 o'clock
   const start = -Math.PI / 2;
-  const end = start + Math.PI * 2 * Math.min(0.996, ratio);
+  const end = start + Math.PI * 2 * (step / 24);
   gfx.lineStyle(0);
   gfx.beginFill(color, 0.96);
   gfx.moveTo(0, 0);
@@ -377,7 +504,6 @@ function drawActionPie(gfx, ratio, color = 0xfacc15, radius = 19) {
   gfx.lineTo(0, 0);
   gfx.endFill();
 
-  // Glossy bright outer progress stroke
   gfx.lineStyle(2.5, 0xffffff, 0.78);
   gfx.arc(0, 0, radius - 1.5, start, end);
 }
@@ -408,6 +534,7 @@ function makeCharNode(texKey, scale = 0.40, opts = {}) {
   workRing.x = 0;
   workRing.y = -Math.round(230 * scale) - 22;
   workRing.visible = false;
+  workRing._pieKey = '';
   root.addChild(workRing);
 
   if (opts.isVip) {
@@ -416,7 +543,7 @@ function makeCharNode(texKey, scale = 0.40, opts = {}) {
     const ring = new PIXI.Graphics();
     ring.beginFill(0xfffbeb, 0.96); ring.lineStyle(3, 0xf59e0b); ring.drawCircle(0, 0, 20); ring.endFill();
     const seal = new PIXI.Sprite(textures.icon_seal); seal.anchor.set(0.5); seal.scale.set(0.28);
-    const x2 = new PIXI.Text('x2', { fontFamily: 'sans-serif', fontSize: 11, fontWeight: '900', fill: '#fef08a', stroke: '#78350f', strokeThickness: 3 });
+    const x2 = new PIXI.Sprite(getEmoteTexture('x2', '#fef08a', 12));
     x2.anchor.set(0.5); x2.x = 16; x2.y = 12;
     badge.addChild(ring, seal, x2);
     root.addChild(badge);
@@ -443,7 +570,9 @@ function makeActionBubble(x, y) {
   sunburst.blendMode = PIXI.BLEND_MODES.ADD;
   c.addChild(sunburst);
 
-  const radar = new PIXI.Graphics();
+  // Sprite-based radar ring (zero per-frame Graphics.clear!)
+  const radar = new PIXI.Sprite(textures.ring);
+  radar.anchor.set(0.5); radar.y = -2;
   c.addChild(radar);
 
   const body = new PIXI.Graphics();
@@ -469,7 +598,10 @@ function makeActionBubble(x, y) {
   hand.x = 34; hand.y = 42; hand.scale.set(0.56); hand.rotation = -0.22;
   c.addChild(hand);
 
-  return { c, sunburst, radar, body, arc, icon, numBadge, nbBg, nbTxt, hand, pop: 0, punch: 0 };
+  return {
+    c, sunburst, radar, body, arc, icon, numBadge, nbBg, nbTxt, hand,
+    pop: 0, punch: 0, lastRing: null, lastArcKey: '', lastBadgeKey: ''
+  };
 }
 
 function makeStraightTV(room) {
@@ -477,17 +609,29 @@ function makeStraightTV(room) {
   const screen = new PIXI.Graphics(); c.addChild(screen);
   const glow = new PIXI.Sprite(room.id % 2 === 0 ? textures.glowRose : textures.glowCyan);
   glow.anchor.set(0.5); glow.x = room.tv.x + room.tv.w / 2; glow.y = room.tv.y + room.tv.h / 2;
-  glow.scale.set(0.46, 0.32); glow.alpha = 0; glow.blendMode = PIXI.BLEND_MODES.ADD;
+  glow.scale.set(0.46, 0.32); glow.alpha = 0; glow.visible = false; glow.blendMode = PIXI.BLEND_MODES.ADD;
   c.addChild(glow);
-  return { c, screen, glow, tv: room.tv, color: room.glowColor };
+  return { c, screen, glow, tv: room.tv, color: room.glowColor, wasActive: false, lastFrameBucket: -1 };
 }
 
 function drawStraightTV(tvObj, active, karaokeLv, fever, animTime, seed) {
-  tvObj.screen.clear();
   if (!active || karaokeLv <= 0) {
-    tvObj.glow.alpha = 0;
+    if (tvObj.wasActive) {
+      tvObj.screen.clear();
+      tvObj.glow.alpha = 0;
+      tvObj.glow.visible = false;
+      tvObj.wasActive = false;
+      tvObj.lastFrameBucket = -1;
+    }
     return;
   }
+  // Throttle animated VU equalizer to crisp 12Hz (5x fewer Graphics rebuilds, punchy LED look!)
+  const bucket = Math.floor(animTime * 12);
+  if (tvObj.wasActive && tvObj.lastFrameBucket === bucket) return;
+  tvObj.wasActive = true;
+  tvObj.lastFrameBucket = bucket;
+
+  tvObj.screen.clear();
   const { x, y, w, h } = tvObj.tv;
   tvObj.screen.beginFill(fever ? 0x2e1065 : 0x091328, 0.94);
   tvObj.screen.drawRoundedRect(x, y, w, h, 3); tvObj.screen.endFill();
@@ -504,6 +648,7 @@ function drawStraightTV(tvObj, active, karaokeLv, fever, animTime, seed) {
   tvObj.screen.beginFill(0xffffff, 0.14);
   tvObj.screen.drawPolygon([x + 2, y + 2, x + w * 0.55, y + 2, x + w * 0.28, y + h - 2, x + 2, y + h - 2]);
   tvObj.screen.endFill();
+  tvObj.glow.visible = true;
   tvObj.glow.alpha = (fever ? 0.52 : 0.24 + karaokeLv * 0.08) + Math.sin(animTime * 8 + seed) * 0.08;
 }
 
@@ -541,7 +686,7 @@ function makeLockOverlay(room) {
   hand.scale.set(0.54); hand.rotation = -0.2; hand.visible = false;
   c.addChild(hand);
 
-  return { c, sunburst, lockWrap, priceTxt, hand };
+  return { c, sunburst, lockWrap, priceTxt, hand, lastCanBuy: null };
 }
 
 // =========================================================================
@@ -551,7 +696,7 @@ function createHostessEntity(idx) {
   const style = GIRL_STYLES[idx % GIRL_STYLES.length];
   const slot = GIRL_LOUNGE_SLOTS[idx % GIRL_LOUNGE_SLOTS.length];
   const node = makeCharNode(style.stand, 0.38, { isGirl: true });
-  node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = slot.y;
+  node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = Math.round(slot.y);
   layers.entities.addChild(node.root);
 
   return {
@@ -565,7 +710,7 @@ function createHostessEntity(idx) {
 function createSalesEntity(idx) {
   const slot = SALES_DESK_SLOTS[idx % SALES_DESK_SLOTS.length];
   const node = makeCharNode('staff_sales', 0.40);
-  node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = slot.y;
+  node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = Math.round(slot.y);
   node.facing = -1;
   layers.entities.addChild(node.root);
   return {
@@ -578,7 +723,7 @@ function createSalesEntity(idx) {
 function createMadamEntity(idx) {
   const slot = MADAM_PATROL_SLOTS[idx % MADAM_PATROL_SLOTS.length];
   const node = makeCharNode('staff_madam', 0.41, { isMadam: true });
-  node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = slot.y;
+  node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = Math.round(slot.y);
   layers.entities.addChild(node.root);
   return {
     uid: nextUid++, node, x: slot.x, y: slot.y, homeSlot: slot,
@@ -588,28 +733,28 @@ function createMadamEntity(idx) {
 }
 
 function createWorldState() {
-  layers.entities.removeChildren();
-  layers.tvs.removeChildren();
-  layers.bubbles.removeChildren();
-  layers.locks.removeChildren();
-  layers.bars.removeChildren();
-  layers.vfx.removeChildren();
-  layers.lights.removeChildren();
-  layers.links.removeChildren();
+  clearLayer(layers.entities);
+  clearLayer(layers.tvs);
+  clearLayer(layers.bubbles);
+  clearLayer(layers.locks);
+  clearLayer(layers.bars);
+  clearLayer(layers.vfx);
+  clearLayer(layers.lights);
+  clearLayer(layers.links);
 
   const barGlow = new PIXI.Sprite(textures.glowAmber);
   barGlow.anchor.set(0.5); barGlow.x = 530; barGlow.y = 140;
-  barGlow.scale.set(1.3, 0.85); barGlow.alpha = 0.40; barGlow.blendMode = PIXI.BLEND_MODES.ADD;
+  barGlow.scale.set(1.15, 0.78); barGlow.alpha = 0.40; barGlow.blendMode = PIXI.BLEND_MODES.ADD;
   layers.lights.addChild(barGlow);
 
   const doorFlare = new PIXI.Sprite(textures.glowAmber);
   doorFlare.anchor.set(0.5); doorFlare.x = 146; doorFlare.y = 95;
-  doorFlare.scale.set(0.95); doorFlare.alpha = 0; doorFlare.blendMode = PIXI.BLEND_MODES.ADD;
+  doorFlare.scale.set(0.9); doorFlare.alpha = 0; doorFlare.visible = false; doorFlare.blendMode = PIXI.BLEND_MODES.ADD;
   layers.lights.addChild(doorFlare);
 
   const makeBeam = (x, col) => {
     const g = new PIXI.Graphics();
-    g.beginFill(col, 0.14); g.moveTo(0, 0); g.lineTo(-140, WORLD_H + 100); g.lineTo(140, WORLD_H + 100); g.closePath();
+    g.beginFill(col, 0.14); g.moveTo(0, 0); g.lineTo(-115, 1080); g.lineTo(115, 1080); g.closePath();
     g.endFill(); g.x = x; g.y = -40; g.blendMode = PIXI.BLEND_MODES.ADD; g.visible = false;
     return g;
   };
@@ -635,7 +780,7 @@ function createWorldState() {
     const gTex = cfg.id % 4 === 0 ? textures.glowRose : cfg.id % 4 === 1 ? textures.glowCyan : cfg.id % 4 === 2 ? textures.glowAmber : textures.glowViolet;
     const glow = new PIXI.Sprite(gTex);
     glow.anchor.set(0.5); glow.x = cfg.rect.x + cfg.rect.w / 2; glow.y = cfg.rect.y + cfg.rect.h / 2;
-    glow.scale.set(1.22, 1.12); glow.alpha = cfg.unlocked ? 0.20 : 0.04; glow.blendMode = PIXI.BLEND_MODES.ADD;
+    glow.scale.set(1.06, 0.98); glow.alpha = cfg.unlocked ? 0.20 : 0; glow.visible = cfg.unlocked; glow.blendMode = PIXI.BLEND_MODES.ADD;
     layers.lights.addChild(glow);
 
     const tv = makeStraightTV(cfg);
@@ -674,17 +819,29 @@ function createWorldState() {
     tableDrink.scale.set(0.36); tableDrink.zIndex = cfg.tableFg.z + 2; tableDrink.visible = false;
     layers.entities.addChild(tableDrink);
 
-    const emptySeatRing = new PIXI.Graphics();
+    // Sprite-based empty seat ring (zero per-frame Graphics.clear!)
+    const emptySeatRing = new PIXI.Sprite(textures.seatRing);
+    emptySeatRing.anchor.set(0.5);
     emptySeatRing.visible = false;
     layers.bars.addChild(emptySeatRing);
 
-    const playBar = new PIXI.Graphics();
+    // Sprite-based play progress bar (zero per-frame Graphics.clear!)
+    const playBar = new PIXI.Container();
+    playBar.x = cfg.tv.x + 17;
+    playBar.y = cfg.tv.y + cfg.tv.h + 7;
     playBar.visible = false;
+    const pbBg = new PIXI.Sprite(PIXI.Texture.WHITE);
+    pbBg.width = 68; pbBg.height = 7; pbBg.tint = 0x090e1d; pbBg.alpha = 0.88;
+    const pbFill = new PIXI.Sprite(PIXI.Texture.WHITE);
+    pbFill.x = 1; pbFill.y = 1; pbFill.width = 1; pbFill.height = 5; pbFill.tint = 0x38bdf8; pbFill.alpha = 0.96;
+    playBar.addChild(pbBg, pbFill);
+    playBar.fill = pbFill;
     layers.bars.addChild(playBar);
 
     // Room Role Pie Gauge (shows during Choice lineup & active Playing!)
     const rolePie = new PIXI.Graphics();
     rolePie.visible = false;
+    rolePie._pieKey = '';
     layers.bars.addChild(rolePie);
 
     const bubble = makeActionBubble(cfg.bubblePos.x, cfg.bubblePos.y);
@@ -715,21 +872,22 @@ function createWorldState() {
   });
 
   const linkGfx = new PIXI.Graphics();
+  linkGfx._hadLink = false;
   layers.links.addChild(linkGfx);
 
   const lucyNode = makeCharNode('lucy_idle', 0.43);
-  lucyNode.root.x = WP.HALL_TOP.x; lucyNode.root.y = WP.HALL_TOP.y; lucyNode.root.zIndex = lucyNode.root.y;
+  lucyNode.root.x = WP.HALL_TOP.x; lucyNode.root.y = WP.HALL_TOP.y; lucyNode.root.zIndex = Math.round(lucyNode.root.y);
   layers.entities.addChild(lucyNode.root);
 
   const wNode = makeCharNode('waiter', 0.41);
-  wNode.root.x = WP.BAR.x; wNode.root.y = WP.BAR.y; wNode.root.zIndex = wNode.root.y;
+  wNode.root.x = WP.BAR.x; wNode.root.y = WP.BAR.y; wNode.root.zIndex = Math.round(wNode.root.y);
   layers.entities.addChild(wNode.root);
 
   const girls = [0, 1, 2].map((i) => createHostessEntity(i));
 
   return {
     mode: 'intro', // intro | tutorial | playing | paused | ended
-    elapsed: 0, animTime: 0,
+    elapsed: 0, animTime: 0, hudTimer: 0,
     camY: 0, targetCamY: 0,
     cash: 60, totalEarned: 60,
     combo: 0, maxCombo: 0, servedTeams: 0, rechoiceCount: 0, sealCount: 0,
@@ -776,7 +934,8 @@ function syncFacilityVisuals() {
     r.speakerProp.visible = r.unlocked && game.facilities.speaker > 0;
     if (r.unlocked && r.lv >= 2) {
       r.starTxt.visible = true;
-      r.starTxt.text = '★'.repeat(r.lv);
+      const stars = '★'.repeat(r.lv);
+      if (r.starTxt.text !== stars) r.starTxt.text = stars;
     } else {
       r.starTxt.visible = false;
     }
@@ -785,7 +944,7 @@ function syncFacilityVisuals() {
 }
 
 // =========================================================================
-// 7. JUICY VISUAL EFFECTS
+// 7. POOLED, ZERO-LEAK JUICY VISUAL EFFECTS
 // =========================================================================
 function triggerShake(power = 7, dur = 0.22) {
   game.shakePower = Math.max(game.shakePower, power);
@@ -797,67 +956,84 @@ function addFever(amt) {
 }
 
 function spawnSparkles(x, y, tint = 0xfbbf24, count = 12) {
-  for (let i = 0; i < count; i++) {
-    const sp = new PIXI.Sprite(textures.sparkle);
-    sp.anchor.set(0.5); sp.x = x; sp.y = y; sp.tint = tint; sp.blendMode = PIXI.BLEND_MODES.ADD;
+  const roomLeft = MAX_VFX - game.vfxList.length;
+  if (roomLeft <= 0) return;
+  const n = Math.min(count, roomLeft, 18);
+  for (let i = 0; i < n; i++) {
+    const sp = acquireSprite(textures.sparkle);
+    sp.x = x; sp.y = y; sp.tint = tint; sp.blendMode = PIXI.BLEND_MODES.ADD;
     const sc = 0.28 + Math.random() * 0.46; sp.scale.set(sc);
-    const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+    const ang = (Math.PI * 2 * i) / n + Math.random() * 0.5;
     const spd = 75 + Math.random() * 155;
     layers.vfx.addChild(sp);
-    game.vfxList.push({ sprite: sp, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 55, vr: (Math.random() - 0.5) * 9, life: 0.5 + Math.random() * 0.32, maxLife: 0.82, baseScale: sc });
+    game.vfxList.push({ sprite: sp, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 55, vr: (Math.random() - 0.5) * 9, life: 0.48 + Math.random() * 0.28, maxLife: 0.76, baseScale: sc });
   }
 }
 
 function spawnShockwave(x, y, color = 0xfbbf24, maxScale = 4.0) {
-  const g = new PIXI.Graphics();
-  g.lineStyle(5, color, 0.95); g.drawCircle(0, 0, 22); g.x = x; g.y = y;
-  layers.vfx.addChild(g);
-  game.vfxList.push({ sprite: g, vx: 0, vy: 0, vr: 0, life: 0.40, maxLife: 0.40, ripple: true, maxScale, baseScale: 1 });
+  if (game.vfxList.length >= MAX_VFX) return;
+  const sp = acquireSprite(textures.ring);
+  sp.x = x; sp.y = y; sp.tint = color; sp.alpha = 0.95;
+  sp.scale.set(0.55);
+  layers.vfx.addChild(sp);
+  game.vfxList.push({ sprite: sp, vx: 0, vy: 0, vr: 0, life: 0.38, maxLife: 0.38, ripple: true, maxScale, baseScale: 0.55 });
 }
 
 function spawnIceMist(x, y) {
-  const sp = new PIXI.Sprite(textures.mist);
-  sp.anchor.set(0.5); sp.x = x + (Math.random() - 0.5) * 26; sp.y = y - 10;
-  sp.scale.set(0.35); sp.alpha = 0.42; layers.vfx.addChild(sp);
+  if (game.vfxList.length >= MAX_VFX) return;
+  const sp = acquireSprite(textures.mist);
+  sp.x = x + (Math.random() - 0.5) * 26; sp.y = y - 10;
+  sp.scale.set(0.35); sp.alpha = 0.42;
+  layers.vfx.addChild(sp);
   game.vfxList.push({ sprite: sp, vx: (Math.random() - 0.5) * 14, vy: -26 - Math.random() * 16, vr: 0.4, life: 0.85, maxLife: 0.85, baseScale: 0.55, mist: true });
 }
 
 function spawnEmote(x, y, sym, col, size = 20) {
-  const t = new PIXI.Text(sym, { fontFamily: 'sans-serif', fontSize: size, fontWeight: '900', fill: col, stroke: '#090e1a', strokeThickness: 3.5 });
-  t.anchor.set(0.5); t.x = x + (Math.random() - 0.5) * 26; t.y = y - 50;
-  layers.vfx.addChild(t);
-  game.floats.push({ sprite: t, vy: -42, life: 0.95, maxLife: 0.95, sway: Math.random() * 6 });
+  if (game.floats.length >= MAX_FLOATS) return;
+  const sp = acquireSprite(getEmoteTexture(sym, col, size));
+  sp.x = x + (Math.random() - 0.5) * 26; sp.y = y - 50;
+  layers.vfx.addChild(sp);
+  game.floats.push({ sprite: sp, vy: -42, life: 0.92, maxLife: 0.92, sway: Math.random() * 6, isOwnedText: false });
 }
 
 function spawnCoinMagnet(x, y, count = 8) {
-  for (let i = 0; i < count; i++) {
-    const sp = new PIXI.Sprite(textures.icon_coin);
-    sp.anchor.set(0.5); sp.x = x + (Math.random() - 0.5) * 44; sp.y = y + (Math.random() - 0.5) * 24;
+  const roomLeft = MAX_COINS - game.coins.length;
+  if (roomLeft <= 0) return;
+  const n = Math.min(count, roomLeft, 10);
+  for (let i = 0; i < n; i++) {
+    const sp = acquireSprite(textures.icon_coin);
+    sp.x = x + (Math.random() - 0.5) * 44; sp.y = y + (Math.random() - 0.5) * 24;
     sp.scale.set(0.27); layers.vfx.addChild(sp);
     game.coins.push({
       sprite: sp, sx: sp.x, sy: sp.y,
       cx: sp.x + (Math.random() - 0.5) * 180, cy: sp.y - 120 - Math.random() * 85,
-      tx: 115, ty: game.camY - 24, t: -i * 0.04, dur: 0.6 + Math.random() * 0.16
+      tx: 115, ty: game.camY - 24, t: -i * 0.04, dur: 0.58 + Math.random() * 0.14
     });
   }
 }
 
 function spawnNumPop(x, y, text, color = '#fde68a', size = 28) {
+  if (game.floats.length >= MAX_FLOATS) {
+    const oldest = game.floats.shift();
+    if (oldest) {
+      if (oldest.isOwnedText) destroyDisplayTree(oldest.sprite);
+      else releaseSprite(oldest.sprite);
+    }
+  }
   const t = new PIXI.Text(text, {
     fontFamily: 'monospace', fontSize: size, fontWeight: '900',
-    fill: color, stroke: '#090e1a', strokeThickness: 6,
-    dropShadow: true, dropShadowDistance: 2, dropShadowAlpha: 0.7
+    fill: color, stroke: '#090e1a', strokeThickness: 5.5
   });
   t.anchor.set(0.5); t.x = x; t.y = y; layers.vfx.addChild(t);
-  game.floats.push({ sprite: t, vy: -70, life: 1.05, maxLife: 1.05 });
+  game.floats.push({ sprite: t, vy: -70, life: 1.0, maxLife: 1.0, isOwnedText: true });
 }
 
 function spawnSealStamp(x, y) {
-  const sp = new PIXI.Sprite(textures.icon_seal);
-  sp.anchor.set(0.5); sp.x = x; sp.y = y - 16; sp.scale.set(2.4); sp.rotation = -0.18;
+  const sp = acquireSprite(textures.icon_seal);
+  sp.x = x; sp.y = y - 16; sp.scale.set(2.4); sp.rotation = -0.18;
   layers.vfx.addChild(sp);
-  game.stamps.push({ sp, life: 0.95, maxLife: 0.95 });
-  spawnShockwave(x, y - 16, 0xfbbf24, 4.6);
+  game.stamps.push({ sp, life: 0.92, maxLife: 0.92 });
+  spawnShockwave(x, y - 16, 0xfbbf24, 4.4);
 }
 
 // =========================================================================
@@ -904,7 +1080,9 @@ function followPath(ent, speed, dt) {
     ent.y += (dy / dist) * speed * dt;
     ent.walkPhase += dt * 15;
   }
-  ent.node.root.x = ent.x; ent.node.root.y = ent.y; ent.node.root.zIndex = ent.y;
+  ent.node.root.x = ent.x; ent.node.root.y = ent.y;
+  const rz = Math.round(ent.y);
+  if (ent.node.root.zIndex !== rz) ent.node.root.zIndex = rz;
   return ent.path.length === 0;
 }
 
@@ -930,10 +1108,11 @@ function spawnMaleGuest(forceVip = false, forcedIndex = -1) {
   else type = MALE_GUEST_CATALOG[3];
 
   const node = makeCharNode(type.key, type.isVip ? 0.43 : 0.40, { isVip: type.isVip });
-  node.root.x = WP.ENTRANCE.x; node.root.y = WP.ENTRANCE.y; node.root.zIndex = node.root.y;
+  node.root.x = WP.ENTRANCE.x; node.root.y = WP.ENTRANCE.y; node.root.zIndex = Math.round(node.root.y);
   layers.entities.addChild(node.root);
 
   game.doorFlareAlpha = type.isVip ? 1.0 : 0.55;
+  game.doorFlare.visible = true;
   if (type.isVip) { AudioEngine.play('vip'); spawnSparkles(WP.ENTRANCE.x, WP.ENTRANCE.y + 10, 0xfbbf24, 14); }
   else AudioEngine.play('door');
 
@@ -982,13 +1161,13 @@ function seatMaleGuestInRoom(guestUid, roomId, vipEscortBonus = false, bonusAmt 
 }
 
 function mountMaleSeatedPoses(room) {
-  room.maleNodes.forEach((n) => layers.entities.removeChild(n.root));
+  room.maleNodes.forEach((n) => destroyDisplayTree(n.root));
   room.maleNodes = [];
   if (!room.guest) return;
   for (let i = 0; i < room.guest.count; i++) {
     const st = room.maleSeats[i];
     const node = makeCharNode(room.guest.seatKey, 0.38);
-    node.root.x = st.x; node.root.y = st.y; node.root.zIndex = st.y;
+    node.root.x = st.x; node.root.y = st.y; node.root.zIndex = Math.round(st.y);
     node.facing = st.flip; node.shadow.visible = false;
     layers.entities.addChild(node.root);
     room.maleNodes.push(node);
@@ -1293,7 +1472,7 @@ function finalizeBill(room, playerStamped) {
   addFever(playerStamped ? 24 : 10);
 
   releaseRoomGirls(room);
-  room.maleNodes.forEach((n) => layers.entities.removeChild(n.root));
+  room.maleNodes.forEach((n) => destroyDisplayTree(n.root));
   room.maleNodes = [];
   room.guest = null; room.neededGirls = 0; room.state = 'dirty';
 
@@ -1309,6 +1488,7 @@ function finalizeBill(room, playerStamped) {
     spawnCoinMagnet(cx, cy, game.feverTimer > 0 ? 10 : 6);
     spawnNumPop(cx, cy - 22, `+${total}`, '#fde68a', 24);
   }
+  syncHudDom(false);
 }
 
 function dispatchStaffToRoom(staff, isLucy, r) {
@@ -1539,9 +1719,15 @@ function drawDashedLine(g, x1, y1, x2, y2, col, offset) {
 
 function updateRoomsVisuals(dt) {
   const hasFreeGirl = getAvailableGirls(true).length > 0;
-  const exitingGirls = game.girls.filter((g) => g.state === 'exiting_free');
+  let firstExitingGirl = null;
+  for (let i = 0; i < game.girls.length; i++) {
+    if (game.girls[i].state === 'exiting_free') { firstExitingGirl = game.girls[i]; break; }
+  }
   let alertF1 = false, alertF2 = false;
-  game.linkGfx.clear();
+  if (game.linkGfx._hadLink) {
+    game.linkGfx.clear();
+    game.linkGfx._hadLink = false;
+  }
 
   // Ambient Club Spotlight Beams when Lighting facility is installed OR Fever active!
   const showBeams = game.feverTimer > 0 || game.facilities.lighting > 0;
@@ -1553,31 +1739,71 @@ function updateRoomsVisuals(dt) {
     game.beamR.rotation = 0.35 - Math.sin(game.animTime * (game.feverTimer > 0 ? 3.1 : 1.6)) * 0.42;
   }
 
+  const visTop = game.camY - 90;
+  const visBot = game.camY + VIEW_H + 90;
+  const isFever = game.feverTimer > 0;
+
   game.rooms.forEach((r) => {
+    const onScreen = (r.rect.y + r.rect.h >= visTop) && (r.rect.y <= visBot);
+
     if (!r.unlocked) {
-      r.glow.alpha = 0.04;
-      drawStraightTV(r.tv, false, 0, false, game.animTime, r.id);
+      r.glow.visible = false;
+      r.tv.c.visible = false;
       r.rolePie.visible = false;
       const canBuy = game.mode === 'playing' && game.cash >= r.lockCost;
+      if (canBuy && r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
       const lo = r.lockOverlay;
+      if (!onScreen) {
+        lo.c.visible = false;
+        return;
+      }
+      lo.c.visible = true;
       lo.sunburst.visible = canBuy; lo.hand.visible = canBuy;
+      if (lo.lastCanBuy !== canBuy) {
+        lo.lastCanBuy = canBuy;
+        lo.priceTxt.style.fill = canBuy ? '#4ade80' : '#fde68a';
+        if (!canBuy) { lo.lockWrap.rotation = 0; lo.lockWrap.scale.set(1); }
+      }
       if (canBuy) {
-        if (r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
         lo.sunburst.rotation += dt * 1.4;
         lo.lockWrap.rotation = Math.sin(game.animTime * 11) * 0.14;
         lo.lockWrap.scale.set(1.06 + Math.sin(game.animTime * 7) * 0.06);
-        lo.priceTxt.style.fill = '#4ade80';
         const tap = Math.abs(Math.sin(game.animTime * 6.5));
         lo.hand.y = r.rect.y + r.rect.h / 2 + 34 - tap * 14;
-      } else {
-        lo.lockWrap.rotation = 0; lo.lockWrap.scale.set(1); lo.priceTxt.style.fill = '#fde68a';
       }
       return;
     }
 
-    const isFever = game.feverTimer > 0;
     const occupied = Boolean(r.guest);
-    // TV Karaoke Equalizer ONLY turns on when Karaoke facility is installed (Lv >= 1)!
+    const isPartialNeed = occupied && r.state !== 'drink_first' && r.state !== 'need_choice' && r.state !== 'choosing' &&
+                          r.assignedGirls.length < r.neededGirls && r.choiceGirls.length === 0;
+
+    // Active Interactive Bubble mode (evaluated before culling so offscreen 1F/2F alerts stay exact!)
+    let bMode = null;
+    if (r.state === 'trouble') bMode = { tex: 'icon_trouble', sun: 'sunburstRed', ring: 0xef4444, badge: null, segs: false };
+    else if (r.state === 'champagne_rush') bMode = { tex: 'prop_champagne', sun: 'sunburstGold', ring: 0xf59e0b, badge: String(5 - r.champagneTaps), segs: true };
+    else if (r.state === 'bill_seal') bMode = { tex: 'icon_seal', sun: 'sunburstGold', ring: 0x10b981, badge: null, segs: false };
+    else if (r.state === 'drink_first' && r.maleNodes.length > 0) bMode = { tex: 'icon_whiskey', sun: 'sunburstGold', ring: 0xf59e0b, badge: null, segs: false, hideHand: true, scale: 0.76 };
+    else if (r.state === 'need_choice' && r.maleNodes.length > 0 && hasFreeGirl) bMode = { tex: 'icon_choice', sun: 'sunburstPink', ring: 0xec4899, badge: `0/${r.neededGirls}`, segs: false };
+    else if (isPartialNeed && hasFreeGirl) bMode = { tex: 'icon_choice', sun: 'sunburstPink', ring: 0xec4899, badge: `${r.assignedGirls.length}/${r.neededGirls}`, segs: false, isRechoice: true };
+
+    if (bMode && !bMode.hideHand) {
+      if (r.floor === 1 && r.rect.y + r.rect.h < game.camY + 80) alertF1 = true;
+      if (r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
+    }
+
+    // Cull offscreen rooms completely from GPU draw & animation math!
+    r.glow.visible = onScreen;
+    r.tv.c.visible = onScreen;
+    if (!onScreen) {
+      r.emptySeatRing.visible = false;
+      r.playBar.visible = false;
+      r.rolePie.visible = false;
+      r.bubble.c.visible = false;
+      return;
+    }
+
+    // TV Karaoke Equalizer (12Hz throttled & dirty-cached!)
     drawStraightTV(r.tv, occupied && r.assignedGirls.length > 0, game.facilities.karaoke, isFever, game.animTime, r.id);
 
     // Subtle speaker bass thump when playing & speakers installed!
@@ -1598,56 +1824,41 @@ function updateRoomsVisuals(dt) {
       n.sprite.y = -Math.abs(gr) * 2;
     });
 
-    const noteProb = (isFever ? 0.04 : 0.016) + game.facilities.speaker * 0.008;
+    const noteProb = (isFever ? 0.035 : 0.014) + game.facilities.speaker * 0.006;
     if (occupied && r.assignedGirls.length > 0 && Math.random() < noteProb) {
       const syms = r.state === 'trouble' ? ['!', '⚡'] : (game.facilities.karaoke > 0 ? ['♪', '♫', '♥', '✦'] : ['♥', '✦']);
       const cols = r.state === 'trouble' ? ['#f87171', '#fbbf24'] : ['#fde68a', '#f472b6', '#7dd3fc', '#c084fc'];
       const k = Math.floor(Math.random() * syms.length);
       spawnEmote(r.tablePos.x, r.tablePos.y - 26, syms[k], cols[k % cols.length]);
     }
-    if (r.tableDrink.visible && Math.random() < 0.05) spawnIceMist(r.tablePos.x, r.tablePos.y - 10);
+    if (r.tableDrink.visible && Math.random() < 0.035) spawnIceMist(r.tablePos.x, r.tablePos.y - 10);
 
-    const isPartialNeed = occupied && r.state !== 'drink_first' && r.state !== 'need_choice' && r.state !== 'choosing' &&
-                          r.assignedGirls.length < r.neededGirls && r.choiceGirls.length === 0;
-
-    r.emptySeatRing.clear();
+    // Sprite-based empty seat indicator (zero Graphics.clear!)
     if (isPartialNeed) {
-      r.emptySeatRing.visible = true;
       const es = r.girlSeats[r.assignedGirls.length];
-      const p = 0.55 + Math.sin(game.animTime * 8) * 0.35;
-      r.emptySeatRing.lineStyle(3.5, 0xec4899, p);
-      r.emptySeatRing.beginFill(0xec4899, 0.16);
-      r.emptySeatRing.drawCircle(es.x, es.y - 34, 23);
-      r.emptySeatRing.endFill();
-      if (exitingGirls.length > 0) {
-        drawDashedLine(game.linkGfx, exitingGirls[0].x, exitingGirls[0].y - 30, r.bubblePos.x, r.bubblePos.y, 0xf472b6, game.animTime * 48);
+      r.emptySeatRing.visible = true;
+      r.emptySeatRing.x = es.x;
+      r.emptySeatRing.y = es.y - 34;
+      r.emptySeatRing.alpha = 0.55 + Math.sin(game.animTime * 8) * 0.35;
+      if (firstExitingGirl) {
+        drawDashedLine(game.linkGfx, firstExitingGirl.x, firstExitingGirl.y - 30, r.bubblePos.x, r.bubblePos.y, 0xf472b6, game.animTime * 48);
+        game.linkGfx._hadLink = true;
       }
     } else {
       r.emptySeatRing.visible = false;
     }
 
-    // Play console bar
-    r.playBar.clear();
+    // Sprite-based play console bar (zero Graphics.clear!)
     if (r.state === 'playing' && r.maxTimer > 0) {
       r.playBar.visible = true;
       const pct = Math.max(0, Math.min(1, 1 - r.timer / r.maxTimer));
-      const bx = r.tv.x + 17, by = r.tv.y + r.tv.h + 7;
-      r.playBar.beginFill(0x090e1d, 0.88); r.playBar.drawRoundedRect(bx, by, 68, 7, 3.5); r.playBar.endFill();
-      r.playBar.beginFill(isFever ? 0xfbbf24 : 0x38bdf8, 0.96); r.playBar.drawRoundedRect(bx + 1, by + 1, 66 * pct, 5, 2.5); r.playBar.endFill();
+      r.playBar.fill.width = Math.max(1, 66 * pct);
+      r.playBar.fill.tint = isFever ? 0xfbbf24 : 0x38bdf8;
     } else {
       r.playBar.visible = false;
     }
 
-    // Active Interactive Bubble
-    let bMode = null;
-    if (r.state === 'trouble') bMode = { tex: 'icon_trouble', sun: 'sunburstRed', ring: 0xef4444, badge: null, segs: false };
-    else if (r.state === 'champagne_rush') bMode = { tex: 'prop_champagne', sun: 'sunburstGold', ring: 0xf59e0b, badge: String(5 - r.champagneTaps), segs: true };
-    else if (r.state === 'bill_seal') bMode = { tex: 'icon_seal', sun: 'sunburstGold', ring: 0x10b981, badge: null, segs: false };
-    else if (r.state === 'drink_first' && r.maleNodes.length > 0) bMode = { tex: 'icon_whiskey', sun: 'sunburstGold', ring: 0xf59e0b, badge: null, segs: false, hideHand: true, scale: 0.76 };
-    else if (r.state === 'need_choice' && r.maleNodes.length > 0 && hasFreeGirl) bMode = { tex: 'icon_choice', sun: 'sunburstPink', ring: 0xec4899, badge: `0/${r.neededGirls}`, segs: false };
-    else if (isPartialNeed && hasFreeGirl) bMode = { tex: 'icon_choice', sun: 'sunburstPink', ring: 0xec4899, badge: `${r.assignedGirls.length}/${r.neededGirls}`, segs: false, isRechoice: true };
-
-    // Room Circular Pie Gauge (Choice Selection Countdown OR Playing Session Progress!)
+    // Room Circular Pie Gauge (quantized dirty-cached!)
     if (r.state === 'choosing' && r.choiceMaxTimer > 0) {
       const ratio = 1 - Math.max(0, r.choiceTimer / r.choiceMaxTimer);
       r.rolePie.x = r.tablePos.x;
@@ -1658,8 +1869,8 @@ function updateRoomsVisuals(dt) {
       r.rolePie.x = r.tablePos.x + (r.id % 2 === 0 ? 44 : -44);
       r.rolePie.y = r.tablePos.y - 34;
       drawActionPie(r.rolePie, ratio, isFever ? 0xfacc15 : 0x38bdf8, 17);
-    } else {
-      r.rolePie.visible = false;
+    } else if (r.rolePie.visible) {
+      drawActionPie(r.rolePie, 0);
     }
 
     const b = r.bubble;
@@ -1667,10 +1878,6 @@ function updateRoomsVisuals(dt) {
       b.c.visible = false; b.pop = 0; b.punch = 0;
     } else {
       b.c.visible = true;
-      if (!bMode.hideHand) {
-        if (r.floor === 1 && r.rect.y + r.rect.h < game.camY + 80) alertF1 = true;
-        if (r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
-      }
 
       b.pop = Math.min(1, b.pop + dt * 7);
       b.punch = Math.max(0, b.punch - dt * 5);
@@ -1681,49 +1888,74 @@ function updateRoomsVisuals(dt) {
       b.c.x = r.bubblePos.x + sx; b.c.y = r.bubblePos.y + bob;
       b.c.scale.set(b.pop * hb * (1 + b.punch * 0.34) * (bMode.scale || 1));
 
-      b.sunburst.texture = textures[bMode.sun];
+      if (b.sunburst.texture !== textures[bMode.sun]) b.sunburst.texture = textures[bMode.sun];
       b.sunburst.rotation += dt * 1.9;
 
-      const rt = (game.animTime * 1.35 + r.id * 0.3) % 1;
-      b.radar.clear();
+      // Sprite-based radar ripple (zero Graphics.clear!)
       if (!bMode.hideHand) {
-        b.radar.lineStyle(3.5, bMode.ring, (1 - rt) * 0.9);
-        b.radar.drawCircle(0, -2, 36 + rt * 34);
+        const rt = (game.animTime * 1.35 + r.id * 0.3) % 1;
+        b.radar.visible = true;
+        b.radar.tint = bMode.ring;
+        b.radar.alpha = (1 - rt) * 0.9;
+        b.radar.scale.set((36 + rt * 34) / 40);
+      } else {
+        b.radar.visible = false;
       }
 
-      b.body.clear();
-      b.body.beginFill(0x000000, 0.38); b.body.drawCircle(0, 5, 38); b.body.endFill();
-      b.body.beginFill(0xfffbeb, 0.99); b.body.lineStyle(3.5, bMode.ring, 1);
-      b.body.drawCircle(0, -2, 37);
-      b.body.moveTo(-10, 33); b.body.lineTo(0, 47); b.body.lineTo(10, 33);
-      b.body.endFill();
+      // Draw static white speech bubble body ONLY when ring color changes!
+      if (b.lastRing !== bMode.ring) {
+        b.lastRing = bMode.ring;
+        b.body.clear();
+        b.body.beginFill(0x000000, 0.38); b.body.drawCircle(0, 5, 38); b.body.endFill();
+        b.body.beginFill(0xfffbeb, 0.99); b.body.lineStyle(3.5, bMode.ring, 1);
+        b.body.drawCircle(0, -2, 37);
+        b.body.moveTo(-10, 33); b.body.lineTo(0, 47); b.body.lineTo(10, 33);
+        b.body.endFill();
+      }
 
-      b.icon.texture = textures[bMode.tex];
+      if (b.icon.texture !== textures[bMode.tex]) b.icon.texture = textures[bMode.tex];
 
-      b.arc.clear();
+      // Redraw progress arc ONLY when quantized step or tap count changes!
+      let arcKey = '';
       if (bMode.segs) {
-        for (let s = 0; s < 5; s++) {
-          const a0 = -Math.PI / 2 + (s * Math.PI * 2) / 5 + 0.08;
-          const a1 = -Math.PI / 2 + ((s + 1) * Math.PI * 2) / 5 - 0.08;
-          const filled = s < r.champagneTaps;
-          b.arc.lineStyle(6, filled ? 0xfbbf24 : 0x1e293b, filled ? 1 : 0.55);
-          b.arc.arc(0, -2, 42, a0, a1);
-        }
-      } else if (['bill_seal', 'trouble'].includes(r.state) && r.maxEventTimer > 0) {
+        arcKey = `seg|${r.champagneTaps}`;
+      } else if ((r.state === 'bill_seal' || r.state === 'trouble') && r.maxEventTimer > 0) {
         const ratio = Math.max(0, Math.min(1, r.eventTimer / r.maxEventTimer));
-        b.arc.lineStyle(5, ratio < 0.3 ? 0xef4444 : bMode.ring, 1);
-        b.arc.arc(0, -2, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+        const step = Math.round(ratio * 32);
+        arcKey = `tm|${step}|${ratio < 0.3 ? 1 : 0}|${bMode.ring}`;
+      }
+      if (b.lastArcKey !== arcKey) {
+        b.lastArcKey = arcKey;
+        b.arc.clear();
+        if (bMode.segs) {
+          for (let s = 0; s < 5; s++) {
+            const a0 = -Math.PI / 2 + (s * Math.PI * 2) / 5 + 0.08;
+            const a1 = -Math.PI / 2 + ((s + 1) * Math.PI * 2) / 5 - 0.08;
+            const filled = s < r.champagneTaps;
+            b.arc.lineStyle(6, filled ? 0xfbbf24 : 0x1e293b, filled ? 1 : 0.55);
+            b.arc.arc(0, -2, 42, a0, a1);
+          }
+        } else if (arcKey) {
+          const ratio = Math.max(0, Math.min(1, r.eventTimer / r.maxEventTimer));
+          b.arc.lineStyle(5, ratio < 0.3 ? 0xef4444 : bMode.ring, 1);
+          b.arc.arc(0, -2, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+        }
       }
 
+      // Redraw badge pill ONLY when badge text/color changes!
       if (bMode.badge) {
         b.numBadge.visible = true;
-        b.nbTxt.text = bMode.badge;
-        const bw = bMode.badge.length > 1 ? 38 : 28;
-        b.nbBg.clear();
-        b.nbBg.beginFill(bMode.isRechoice ? 0xec4899 : 0xf43f5e);
-        b.nbBg.lineStyle(2.2, 0xfef08a);
-        b.nbBg.drawRoundedRect(-bw / 2, -13, bw, 26, 13);
-        b.nbBg.endFill();
+        const badgeKey = `${bMode.badge}|${bMode.isRechoice ? 1 : 0}`;
+        if (b.lastBadgeKey !== badgeKey) {
+          b.lastBadgeKey = badgeKey;
+          b.nbTxt.text = bMode.badge;
+          const bw = bMode.badge.length > 1 ? 38 : 28;
+          b.nbBg.clear();
+          b.nbBg.beginFill(bMode.isRechoice ? 0xec4899 : 0xf43f5e);
+          b.nbBg.lineStyle(2.2, 0xfef08a);
+          b.nbBg.drawRoundedRect(-bw / 2, -13, bw, 26, 13);
+          b.nbBg.endFill();
+        }
       } else {
         b.numBadge.visible = false;
       }
@@ -1736,21 +1968,24 @@ function updateRoomsVisuals(dt) {
     }
   });
 
-  document.getElementById('alert-f1').classList.toggle('hidden', !alertF1);
-  document.getElementById('alert-f2').classList.toggle('hidden', !alertF2);
+  syncFloorAlerts(alertF1, alertF2);
 }
 
 function updateTick(deltaFrames) {
-  const dt = Math.min(0.05, deltaFrames / 60);
+  // Allow up to 0.10s per frame so transient mobile dips NEVER turn gameplay into slow-motion!
+  const dt = Math.min(0.1, deltaFrames / 60);
   game.animTime += dt;
 
   game.camY += (game.targetCamY - game.camY) * Math.min(1, dt * 11);
   layers.world.y = -game.camY;
 
-  game.barGlow.alpha = 0.36 + Math.sin(game.animTime * 3.2) * 0.1;
+  const barVis = game.camY < 340;
+  game.barGlow.visible = barVis;
+  if (barVis) game.barGlow.alpha = 0.36 + Math.sin(game.animTime * 3.2) * 0.1;
   if (game.doorFlareAlpha > 0) {
     game.doorFlareAlpha = Math.max(0, game.doorFlareAlpha - dt * 1.4);
     game.doorFlare.alpha = game.doorFlareAlpha * 0.85;
+    if (game.doorFlareAlpha <= 0) game.doorFlare.visible = false;
   }
 
   if (game.mode !== 'playing') {
@@ -1798,8 +2033,8 @@ function updateTick(deltaFrames) {
     g.waitAge += dt;
     if (openEmptyRoom && i === 0 && !g.type.isVip && arrived) {
       drawActionPie(g.node.workRing, Math.min(0.95, g.waitAge / 0.6), 0xfbbf24, 16);
-    } else {
-      g.node.workRing.visible = false;
+    } else if (g.node.workRing.visible) {
+      drawActionPie(g.node.workRing, 0);
     }
   }
   if (game.autoSeatTimer <= 0 && game.waiting.length > 0 && openEmptyRoom) {
@@ -1813,7 +2048,7 @@ function updateTick(deltaFrames) {
     const done = followPath(wg, 330, dt);
     animateChar(wg.node, !done, wg.walkPhase, game.animTime, false, false);
     if (done) {
-      layers.entities.removeChild(wg.node.root);
+      destroyDisplayTree(wg.node.root);
       game.walkingGuests.splice(i, 1);
       const rm = game.rooms[wg.roomId];
       if (rm && rm.guest) mountMaleSeatedPoses(rm);
@@ -1861,7 +2096,7 @@ function updateTick(deltaFrames) {
           else r.state = 'bill_auto';
         }
       }
-    } else if (['champagne_rush', 'bill_seal', 'trouble'].includes(r.state)) {
+    } else if (r.state === 'champagne_rush' || r.state === 'bill_seal' || r.state === 'trouble') {
       r.eventTimer -= dt;
       if (r.eventTimer <= 0) r.state = 'bill_auto';
     }
@@ -1874,14 +2109,14 @@ function updateTick(deltaFrames) {
   updateMadams(dt);
   updateRoomsVisuals(dt);
 
-  // Update VFX
+  // Update Pooled VFX (zero GPU texture leaks!)
   for (let i = game.vfxList.length - 1; i >= 0; i--) {
     const v = game.vfxList[i]; v.life -= dt;
     const t = Math.max(0, v.life / v.maxLife);
-    if (v.ripple) { v.sprite.scale.set(1 + (1 - t) * (v.maxScale || 2.5)); v.sprite.alpha = t * 0.9; }
+    if (v.ripple) { v.sprite.scale.set(v.baseScale * (1 + (1 - t) * (v.maxScale || 2.5))); v.sprite.alpha = t * 0.9; }
     else if (v.mist) { v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt; v.sprite.scale.set(v.baseScale * (1.3 - t * 0.5)); v.sprite.alpha = t * 0.36; }
     else { v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt; v.vy += 200 * dt; v.sprite.rotation += v.vr * dt; v.sprite.alpha = t; v.sprite.scale.set(v.baseScale * (0.45 + t * 0.55)); }
-    if (v.life <= 0) { layers.vfx.removeChild(v.sprite); game.vfxList.splice(i, 1); }
+    if (v.life <= 0) { releaseSprite(v.sprite); game.vfxList.splice(i, 1); }
   }
   for (let i = game.coins.length - 1; i >= 0; i--) {
     const cn = game.coins[i]; cn.t += dt / cn.dur; if (cn.t < 0) continue;
@@ -1889,23 +2124,32 @@ function updateTick(deltaFrames) {
     cn.sprite.x = inv * inv * cn.sx + 2 * inv * p * cn.cx + p * p * cn.tx;
     cn.sprite.y = inv * inv * cn.sy + 2 * inv * p * cn.cy + p * p * cn.ty;
     cn.sprite.scale.set(0.27 * (1 - p * 0.3)); cn.sprite.rotation += dt * 10;
-    if (p >= 1) { layers.vfx.removeChild(cn.sprite); game.coins.splice(i, 1); }
+    if (p >= 1) { releaseSprite(cn.sprite); game.coins.splice(i, 1); }
   }
   for (let i = game.floats.length - 1; i >= 0; i--) {
     const f = game.floats[i]; f.life -= dt; f.sprite.y += f.vy * dt; f.vy *= 0.95;
     if (f.sway !== undefined) f.sprite.x += Math.sin(game.animTime * 6 + f.sway) * 0.5;
     f.sprite.alpha = Math.min(1, (f.life / f.maxLife) * 1.6);
-    if (f.life <= 0) { layers.vfx.removeChild(f.sprite); game.floats.splice(i, 1); }
+    if (f.life <= 0) {
+      if (f.isOwnedText) destroyDisplayTree(f.sprite);
+      else releaseSprite(f.sprite);
+      game.floats.splice(i, 1);
+    }
   }
   for (let i = game.stamps.length - 1; i >= 0; i--) {
     const st = game.stamps[i]; st.life -= dt;
     const el = st.maxLife - st.life;
     st.sp.scale.set(el < 0.13 ? 2.4 - (el / 0.13) * 1.4 : 1.0);
     st.sp.alpha = Math.min(1, st.life * 2.5);
-    if (st.life <= 0) { layers.vfx.removeChild(st.sp); game.stamps.splice(i, 1); }
+    if (st.life <= 0) { releaseSprite(st.sp); game.stamps.splice(i, 1); }
   }
 
-  syncHudDom();
+  // Throttle HUD DOM updates to ~8Hz instead of 60Hz (cashouts & clicks sync immediately!)
+  game.hudTimer += dt;
+  if (game.hudTimer >= 0.12) {
+    game.hudTimer = 0;
+    syncHudDom(false);
+  }
 }
 
 // =========================================================================
@@ -1983,6 +2227,7 @@ function handleRoomTapAction(r) {
       spawnShockwave(cx, cy - 20, 0xfbbf24, 4.4); spawnSparkles(cx, cy - 20, 0xfbbf24, 24);
       spawnCoinMagnet(cx, cy - 20, 11); spawnNumPop(cx, cy - 60, `+${finale}`, '#6ee7b7', 32);
     }
+    syncHudDom(false);
     return;
   }
   if (r.state === 'bill_seal') {
@@ -2046,8 +2291,11 @@ function tryUpgradeRoom(room) {
 
 function setFloor(floorNum) {
   game.targetCamY = floorNum === 2 ? MAX_CAM_Y : 0;
-  document.getElementById('btn-floor-1').classList.toggle('floor-active', floorNum === 1);
-  document.getElementById('btn-floor-2').classList.toggle('floor-active', floorNum === 2);
+  const h = getHudRefs();
+  const isF2 = floorNum === 2;
+  hudCache.isF2 = isF2;
+  h.floor1.classList.toggle('floor-active', !isF2);
+  h.floor2.classList.toggle('floor-active', isF2);
 }
 
 // =========================================================================
@@ -2225,9 +2473,43 @@ function getItemCost(item) {
   return item.costs[item.lv] || 0;
 }
 
+const FAC_COSTS = {
+  karaoke: [45, 110, 210],
+  lighting: [60, 130, 240],
+  speaker: [70, 150, 260],
+  valet: [85, 170, 290],
+  liquor: [0, 90, 190, 320],
+  sofa: [0, 100, 210]
+};
+const STAFF_COSTS = { sales: [55, 160], madams: [115, 260] };
+
+// Zero-allocation affordability check (replaces 1,080+/sec catalog object allocations!)
 function tabHasAffordable(tab) {
   if (!game || game.mode !== 'playing') return false;
-  return getCatalogForTab(tab).some((it) => it.lv < it.max && game.cash >= getItemCost(it));
+  const cash = game.cash;
+  if (tab === 'facility') {
+    const f = game.facilities;
+    return (f.karaoke < 3 && cash >= FAC_COSTS.karaoke[f.karaoke])
+        || (f.lighting < 3 && cash >= FAC_COSTS.lighting[f.lighting])
+        || (f.speaker < 3 && cash >= FAC_COSTS.speaker[f.speaker])
+        || (f.valet < 3 && cash >= FAC_COSTS.valet[f.valet])
+        || (f.liquor < 4 && cash >= FAC_COSTS.liquor[f.liquor])
+        || (f.sofa < 3 && cash >= FAC_COSTS.sofa[f.sofa]);
+  }
+  if (tab === 'staff') {
+    const u = game.upgrades;
+    return (u.sales < 2 && cash >= STAFF_COSTS.sales[u.sales])
+        || (u.madams < 2 && cash >= STAFF_COSTS.madams[u.madams])
+        || (u.girls < 12 && cash >= 65 + (u.girls - 3) * 45)
+        || (u.waiters < 4 && cash >= 85 + (u.waiters - 1) * 105);
+  }
+  for (let i = 0; i < game.rooms.length; i++) {
+    const r = game.rooms[i];
+    if (r.lv >= 3) continue;
+    const cost = !r.unlocked ? r.lockCost : (r.lv === 1 ? 120 + r.id * 35 : 240 + r.id * 55);
+    if (cash >= cost) return true;
+  }
+  return false;
 }
 
 function getCompletionPct() {
@@ -2394,44 +2676,131 @@ function buySelectedDrawerItem() {
 }
 
 // =========================================================================
-// 14. HUD SYNC
+// 14. CACHED & DIRTY-CHECKED HUD SYNC (Zero 60fps DOM Thrashing!)
 // =========================================================================
+let HUD = null;
+const hudCache = {};
+
+function getHudRefs() {
+  if (HUD) return HUD;
+  HUD = {
+    clock: document.getElementById('hud-clock'),
+    cash: document.getElementById('hud-cash'),
+    girlsFree: document.getElementById('hud-girls-free'),
+    timeBar: document.getElementById('hud-time-bar'),
+    floor1: document.getElementById('btn-floor-1'),
+    floor2: document.getElementById('btn-floor-2'),
+    alertF1: document.getElementById('alert-f1'),
+    alertF2: document.getElementById('alert-f2'),
+    feverFill: document.getElementById('fever-fill'),
+    feverBtn: document.getElementById('btn-fever'),
+    feverLbl: document.getElementById('fever-btn-label'),
+    cntFacility: document.getElementById('cnt-facility'),
+    cntStaff: document.getElementById('cnt-staff'),
+    cntRooms: document.getElementById('cnt-rooms'),
+    tabFacility: document.getElementById('dock-tab-facility'),
+    dotFacility: document.getElementById('dot-facility'),
+    tabStaff: document.getElementById('dock-tab-staff'),
+    dotStaff: document.getElementById('dot-staff'),
+    tabRooms: document.getElementById('dock-tab-rooms'),
+    dotRooms: document.getElementById('dot-rooms')
+  };
+  return HUD;
+}
+
+function syncFloorAlerts(alertF1, alertF2) {
+  const h = getHudRefs();
+  if (hudCache.alertF1 !== alertF1) {
+    hudCache.alertF1 = alertF1;
+    h.alertF1.classList.toggle('hidden', !alertF1);
+  }
+  if (hudCache.alertF2 !== alertF2) {
+    hudCache.alertF2 = alertF2;
+    h.alertF2.classList.toggle('hidden', !alertF2);
+  }
+}
+
 function syncHudDom(forceDrawer = false) {
+  const h = getHudRefs();
   const mins = Math.floor((game.elapsed / GAME_DURATION) * 660);
   const hh = (18 + Math.floor(mins / 60)) % 24;
   const mm = Math.floor((mins % 60) / 5) * 5;
-  document.getElementById('hud-clock').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-  document.getElementById('hud-cash').textContent = game.cash.toLocaleString();
-  const freeGirls = game.girls.filter((g) => g.state === 'idle' || g.state === 'exiting_free').length;
-  document.getElementById('hud-girls-free').textContent = `${freeGirls}/${game.girls.length}`;
-  document.getElementById('hud-time-bar').style.width = `${Math.min(100, (game.elapsed / GAME_DURATION) * 100).toFixed(1)}%`;
+  const clockStr = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  if (hudCache.clock !== clockStr) { hudCache.clock = clockStr; h.clock.textContent = clockStr; }
+
+  if (hudCache.cash !== game.cash) { hudCache.cash = game.cash; h.cash.textContent = game.cash.toLocaleString(); }
+
+  let freeGirls = 0;
+  for (let i = 0; i < game.girls.length; i++) {
+    const st = game.girls[i].state;
+    if (st === 'idle' || st === 'exiting_free') freeGirls++;
+  }
+  const girlsStr = `${freeGirls}/${game.girls.length}`;
+  if (hudCache.girlsStr !== girlsStr) { hudCache.girlsStr = girlsStr; h.girlsFree.textContent = girlsStr; }
+
+  const timeScale = Math.min(1, game.elapsed / GAME_DURATION).toFixed(3);
+  if (hudCache.timeScale !== timeScale) {
+    hudCache.timeScale = timeScale;
+    h.timeBar.style.transform = `scaleX(${timeScale})`;
+  }
 
   const isF2 = MAX_CAM_Y > 0 && game.camY >= MAX_CAM_Y * 0.5;
-  document.getElementById('btn-floor-1').classList.toggle('floor-active', !isF2);
-  document.getElementById('btn-floor-2').classList.toggle('floor-active', isF2);
+  if (hudCache.isF2 !== isF2) {
+    hudCache.isF2 = isF2;
+    h.floor1.classList.toggle('floor-active', !isF2);
+    h.floor2.classList.toggle('floor-active', isF2);
+  }
 
-  document.getElementById('fever-fill').style.width = `${Math.round(game.feverGauge)}%`;
-  const fBtn = document.getElementById('btn-fever'), fLbl = document.getElementById('fever-btn-label');
-  if (game.feverTimer > 0) { fBtn.disabled = true; fLbl.textContent = `${Math.ceil(game.feverTimer)}s`; fBtn.classList.add('fever-hot'); }
-  else if (game.feverGauge >= 100 && game.mode === 'playing') { fBtn.disabled = false; fLbl.textContent = 'FEVER!'; fBtn.classList.add('fever-hot'); }
-  else { fBtn.disabled = true; fLbl.textContent = 'x2'; fBtn.classList.remove('fever-hot'); }
+  const feverScale = Math.max(0, Math.min(1, game.feverGauge / 100)).toFixed(2);
+  if (hudCache.feverScale !== feverScale) {
+    hudCache.feverScale = feverScale;
+    h.feverFill.style.transform = `scaleX(${feverScale})`;
+  }
 
-  // 3-Tab Bottom Dock Counters & Affordability Glow
-  const facInstalled = ['karaoke', 'lighting', 'speaker', 'valet', 'liquor', 'sofa'].filter((k) => game.facilities[k] > 0).length;
+  let fState, fDisabled, fText, fHot;
+  if (game.feverTimer > 0) {
+    fText = `${Math.ceil(game.feverTimer)}s`; fDisabled = true; fHot = true; fState = `act|${fText}`;
+  } else if (game.feverGauge >= 100 && game.mode === 'playing') {
+    fText = 'FEVER!'; fDisabled = false; fHot = true; fState = 'ready';
+  } else {
+    fText = 'x2'; fDisabled = true; fHot = false; fState = 'idle';
+  }
+  if (hudCache.fState !== fState) {
+    hudCache.fState = fState;
+    h.feverBtn.disabled = fDisabled;
+    h.feverLbl.textContent = fText;
+    h.feverBtn.classList.toggle('fever-hot', fHot);
+  }
+
+  // 3-Tab Bottom Dock Counters & Affordability Glow (zero allocations!)
+  const f = game.facilities;
+  const facInstalled = (f.karaoke > 0 ? 1 : 0) + (f.lighting > 0 ? 1 : 0) + (f.speaker > 0 ? 1 : 0)
+                     + (f.valet > 0 ? 1 : 0) + (f.liquor > 0 ? 1 : 0) + (f.sofa > 0 ? 1 : 0);
   const totalStaff = game.upgrades.girls + game.upgrades.waiters + game.upgrades.sales + game.upgrades.madams;
-  document.getElementById('cnt-facility').textContent = `${facInstalled}/6`;
-  document.getElementById('cnt-staff').textContent = `${totalStaff}명`;
-  document.getElementById('cnt-rooms').textContent = `${game.upgrades.openRooms}/8`;
+  const openRooms = game.upgrades.openRooms;
+
+  if (hudCache.facInstalled !== facInstalled) { hudCache.facInstalled = facInstalled; h.cntFacility.textContent = `${facInstalled}/6`; }
+  if (hudCache.totalStaff !== totalStaff) { hudCache.totalStaff = totalStaff; h.cntStaff.textContent = `${totalStaff}명`; }
+  if (hudCache.openRooms !== openRooms) { hudCache.openRooms = openRooms; h.cntRooms.textContent = `${openRooms}/8`; }
 
   const canFac = tabHasAffordable('facility');
   const canStf = tabHasAffordable('staff');
   const canRm  = tabHasAffordable('rooms');
-  document.getElementById('dock-tab-facility').classList.toggle('dock-can-buy', canFac);
-  document.getElementById('dot-facility').classList.toggle('hidden', !canFac);
-  document.getElementById('dock-tab-staff').classList.toggle('dock-can-buy', canStf);
-  document.getElementById('dot-staff').classList.toggle('hidden', !canStf);
-  document.getElementById('dock-tab-rooms').classList.toggle('dock-can-buy', canRm);
-  document.getElementById('dot-rooms').classList.toggle('hidden', !canRm);
+  if (hudCache.canFac !== canFac) {
+    hudCache.canFac = canFac;
+    h.tabFacility.classList.toggle('dock-can-buy', canFac);
+    h.dotFacility.classList.toggle('hidden', !canFac);
+  }
+  if (hudCache.canStf !== canStf) {
+    hudCache.canStf = canStf;
+    h.tabStaff.classList.toggle('dock-can-buy', canStf);
+    h.dotStaff.classList.toggle('hidden', !canStf);
+  }
+  if (hudCache.canRm !== canRm) {
+    hudCache.canRm = canRm;
+    h.tabRooms.classList.toggle('dock-can-buy', canRm);
+    h.dotRooms.classList.toggle('hidden', !canRm);
+  }
 
   if (drawerState.open) renderDrawer(forceDrawer);
 }
@@ -2887,7 +3256,7 @@ function beginLiveShift() {
   setFloor(1);
   spawnMaleGuest(false, 0);
   setTimeout(() => { if (game && game.mode === 'playing') spawnMaleGuest(true); }, 1800);
-  syncHudDom();
+  syncHudDom(true);
 }
 
 function startNewRun(showGuideIfFirst = true) {
@@ -2895,8 +3264,10 @@ function startNewRun(showGuideIfFirst = true) {
   closeDrawer(true);
   closeRankModal();
   drawerState.firstInstallDone = false;
+  Object.keys(hudCache).forEach((k) => { delete hudCache[k]; });
   game = createWorldState();
   syncFacilityVisuals();
+  syncHudDom(true);
   document.getElementById('overlay-pause').classList.add('hidden');
   document.getElementById('overlay-end').classList.add('hidden');
 
@@ -2934,10 +3305,16 @@ async function boot() {
     MAX_CAM_Y = Math.max(0, WORLD_H - VIEW_H);
   }
 
+  // Cap WebGL backing resolution cleanly to actual phone physical pixels (max 1.15x of 720px = ~828px wide, >2x CSS sharpness!)
+  // Eliminates 4x MSAA & 3.78MP oversampling that stalled mobile GPUs
+  const cssStageW = Math.max(320, initRect.width || window.innerWidth || 390);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const targetRes = Math.min(1.15, Math.max(1, Number(((cssStageW * dpr) / VIEW_W).toFixed(2))));
+
   app = new PIXI.Application({
     width: VIEW_W, height: VIEW_H, backgroundColor: 0x090d1a,
-    antialias: true, resolution: Math.min(window.devicePixelRatio || 1, 2),
-    autoDensity: true, powerPreference: 'high-performance'
+    antialias: false, resolution: targetRes,
+    autoDensity: false, powerPreference: 'high-performance'
   });
   mount.innerHTML = ''; mount.appendChild(app.view);
 
@@ -2945,7 +3322,7 @@ async function boot() {
     const rect = mount.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const nextH = Math.max(540, Math.min(WORLD_H, Math.round(VIEW_W * (rect.height / rect.width))));
-    if (nextH !== VIEW_H || app.renderer.height !== nextH) {
+    if (nextH !== VIEW_H || Math.round(app.renderer.screen.height) !== nextH) {
       VIEW_H = nextH;
       MAX_CAM_Y = Math.max(0, WORLD_H - VIEW_H);
       app.renderer.resize(VIEW_W, VIEW_H);
@@ -2981,34 +3358,41 @@ async function boot() {
   app.stage.addChild(world);
   layers = { world, mapLayer, tvs, lights, bars, entities, locks, links, bubbles, vfx };
 
-  // Touch-Drag Scroll vs Tap Detection
-  let dragActive = false, dragMoved = false, startClientX = 0, startClientY = 0, startCamY = 0;
+  // Crisp Mobile Touch-Drag Scroll vs Tap Detection (18px thumb jitter tolerance + pointerId tracking)
+  let dragActive = false, dragMoved = false, activePointerId = null;
+  let startClientX = 0, startClientY = 0, startCamY = 0, cachedStageRect = null;
   app.view.addEventListener('pointerdown', (evt) => {
     if (!game || game.mode !== 'playing') return;
     if (drawerState.open) { closeDrawer(); return; }
-    dragActive = true; dragMoved = false;
+    dragActive = true; dragMoved = false; activePointerId = evt.pointerId;
     startClientX = evt.clientX; startClientY = evt.clientY;
     startCamY = game.targetCamY;
+    cachedStageRect = app.view.getBoundingClientRect();
   });
   window.addEventListener('pointermove', (evt) => {
-    if (!dragActive || !game || game.mode !== 'playing') return;
-    const rect = app.view.getBoundingClientRect();
+    if (!dragActive || evt.pointerId !== activePointerId || !game || game.mode !== 'playing') return;
+    const dxPx = evt.clientX - startClientX;
     const dyPx = evt.clientY - startClientY;
-    if (Math.abs(dyPx) > 10 || Math.abs(evt.clientX - startClientX) > 10) dragMoved = true;
-    if (dragMoved) {
-      const dyWorld = (dyPx / rect.height) * VIEW_H;
+    if (!dragMoved && (Math.abs(dyPx) > 18 || Math.hypot(dxPx, dyPx) > 22)) dragMoved = true;
+    if (dragMoved && MAX_CAM_Y > 0) {
+      const rect = cachedStageRect || app.view.getBoundingClientRect();
+      const dyWorld = (dyPx / Math.max(1, rect.height)) * VIEW_H;
       game.targetCamY = Math.max(0, Math.min(MAX_CAM_Y, startCamY - dyWorld));
     }
-  });
+  }, { passive: true });
   window.addEventListener('pointerup', (evt) => {
-    if (!dragActive) return;
-    dragActive = false;
+    if (!dragActive || evt.pointerId !== activePointerId) return;
+    dragActive = false; activePointerId = null;
     if (!dragMoved && game && game.mode === 'playing') {
-      const rect = app.view.getBoundingClientRect();
-      const wx = ((evt.clientX - rect.left) / rect.width) * VIEW_W;
-      const wy = ((evt.clientY - rect.top) / rect.height) * VIEW_H + game.camY;
+      const rect = cachedStageRect || app.view.getBoundingClientRect();
+      const wx = ((evt.clientX - rect.left) / Math.max(1, rect.width)) * VIEW_W;
+      const wy = ((evt.clientY - rect.top) / Math.max(1, rect.height)) * VIEW_H + game.camY;
       handleWorldTap(wx, wy);
     }
+    cachedStageRect = null;
+  });
+  window.addEventListener('pointercancel', (evt) => {
+    if (evt.pointerId === activePointerId) { dragActive = false; activePointerId = null; cachedStageRect = null; }
   });
   app.view.addEventListener('wheel', (evt) => {
     if (!game || game.mode !== 'playing') return;
@@ -3018,7 +3402,7 @@ async function boot() {
 
   game = createWorldState();
   syncFacilityVisuals();
-  syncHudDom();
+  syncHudDom(true);
   app.ticker.add((delta) => updateTick(delta));
 
   // Reveal OPEN + Live Ranking button on Intro Splash & pre-fetch live #1 score!
