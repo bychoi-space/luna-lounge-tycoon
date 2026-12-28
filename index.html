@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d1a" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>루시의 강남 라운지 타이쿤 — 8룸 초이스 &amp; 재초이스</title>
-  <meta name="description" content="1룸에서 8룸 메가 라운지까지! 루시 실장과 함께하는 초이스·로테이션 재초이스 2.5D 모바일 타이쿤." />
+  <title>루시의 강남 라운지 타이쿤 — 8룸 초이스 &amp; 시설 확장</title>
+  <meta name="description" content="1룸에서 8룸 메가 라운지까지! 노래방·영업진·마담 설치부터 초이스·재초이스까지 2.5D 모바일 라운지 타이쿤." />
 
   <!-- Open Graph / KakaoTalk / Telegram Share Preview -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="루시의 강남 라운지 타이쿤" />
-  <meta property="og:description" content="설치 없이 1초 플레이! 8룸 확장·초이스·재초이스 2.5D 라운지 타이쿤" />
+  <meta property="og:description" content="설치 없이 1초 플레이! 8룸 확장·시설 설치·영업진·마담·초이스 2.5D 타이쿤" />
   <meta property="og:url" content="https://bychoi-space.github.io/luna-lounge-tycoon/" />
   <meta property="og:image" content="https://bychoi-space.github.io/luna-lounge-tycoon/og-cover.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -22,10 +22,42 @@
 
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="apple-touch-icon" href="./favicon.png" />
-  <link rel="stylesheet" href="./css/game.css?v=20261228b" />
+  <link rel="stylesheet" href="./css/game.css?v=20261228c" />
 </head>
 <body>
   <div class="phone-frame">
+
+    <!-- 0. Full-Screen Illustrated Splash Intro (Reference 1) -->
+    <div id="intro-screen" class="intro-screen">
+      <img src="./assets/intro_splash.webp" alt="Luna Lounge Tycoon" class="intro-bg" />
+      <div class="intro-vignette"></div>
+
+      <div class="intro-logo-wrap">
+        <div class="intro-sunburst"></div>
+        <div class="logo-ribbon-top">IDLE</div>
+        <div class="logo-plaque">
+          <div class="logo-main">LUNA LOUNGE</div>
+        </div>
+        <div class="logo-ribbon-bot">TYCOON</div>
+        <div class="logo-kr-tag">루시의 강남 라운지 · 8 ROOMS</div>
+      </div>
+
+      <div class="intro-bottom">
+        <div id="intro-load-wrap" class="intro-load-wrap">
+          <div class="intro-load-track">
+            <div id="intro-load-fill" class="intro-load-fill"></div>
+          </div>
+          <div id="intro-load-text" class="intro-load-text">라운지 오픈 준비 중... 0%</div>
+        </div>
+
+        <button id="btn-start" type="button" class="gold-cta btn-intro-open hidden">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          영업 시작 · OPEN
+        </button>
+
+        <div class="intro-version">v2.0 · LUNA SECRET LOUNGE EDITION</div>
+      </div>
+    </div>
 
     <!-- 1. Compact Non-Overlapping Icon-Only Top Bar -->
     <header class="top-bar">
@@ -51,6 +83,7 @@
       </div>
 
       <div class="top-right">
+        <button id="btn-guide" type="button" aria-label="Guide" class="hud-icon-btn btn-guide" title="게임 가이드">?</button>
         <button id="btn-audio" type="button" aria-label="Sound" class="hud-icon-btn">
           <svg id="svg-sound-on" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
           <svg id="svg-sound-off" class="hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
@@ -70,7 +103,7 @@
     <div class="stage-viewport">
       <div id="pixi-mount"></div>
 
-      <!-- Floating 1F / 2F Elevator -->
+      <!-- Floating 1F / 2F Elevator (Centered inside marble corridor) -->
       <div id="floor-nav" class="floor-nav hidden">
         <button id="btn-floor-1" type="button" class="floor-btn floor-active">
           1F
@@ -82,25 +115,14 @@
         </button>
       </div>
 
-      <!-- Minimal Start Overlay -->
-      <div id="overlay-start" class="overlay overlay-start">
-        <div class="start-hero-wrap">
-          <div class="start-hero-glow"></div>
-          <img src="./assets/lucy_serve_walk.webp" alt="Lucy" class="start-hero-img" />
-        </div>
-        <h1 class="start-title">루시의 강남 라운지</h1>
-        <div class="start-sub">8 ROOMS · CHOICE TYCOON</div>
-        <button id="btn-start" type="button" class="gold-cta btn-open">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-          OPEN
-        </button>
-      </div>
-
       <!-- Pause Overlay -->
       <div id="overlay-pause" class="overlay overlay-pause hidden">
         <button id="btn-resume" type="button" class="gold-cta btn-pause-play">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
           PLAY
+        </button>
+        <button id="btn-guide-pause" type="button" class="btn-pause-restart">
+          게임 방법 보기
         </button>
         <button id="btn-restart-mid" type="button" class="btn-pause-restart">
           RESTART
@@ -161,7 +183,7 @@
       </div>
     </div>
 
-    <!-- 3. Pure Icon + Number Bottom Dock -->
+    <!-- 3. Compact Bottom Action Dock (Opens Slide-Up Install/Upgrade Drawer!) -->
     <section class="bottom-dock">
       <div class="fever-row">
         <img src="./assets/icon_fever.webp" alt="" class="fever-icon" />
@@ -173,53 +195,119 @@
         </button>
       </div>
 
-      <div class="upg-grid">
-        <button id="upg-girl" type="button" class="upg-btn" disabled>
-          <span id="arrow-girl" class="up-arrow hidden">▲</span>
-          <span id="lbl-girl" class="upg-lvl lvl-pink">3/12</span>
-          <img src="./assets/icon_recruit.webp" alt="" class="upg-icon" />
-          <div class="upg-cost-row">
-            <img src="./assets/icon_coin.webp" alt="" />
-            <span id="cost-girl" class="upg-cost">65</span>
-          </div>
+      <div class="dock-tabs">
+        <button id="dock-tab-facility" type="button" class="dock-btn">
+          <span id="dot-facility" class="dock-ready-dot hidden">▲</span>
+          <span id="cnt-facility" class="dock-cnt lvl-gold">2/6</span>
+          <img src="./assets/prop_karaoke.webp" alt="" class="dock-icon" />
+          <span class="dock-label">시설 설치</span>
         </button>
 
-        <button id="upg-waiter" type="button" class="upg-btn" disabled>
-          <span id="arrow-waiter" class="up-arrow hidden">▲</span>
-          <span id="lbl-waiter" class="upg-lvl lvl-sky">1/4</span>
-          <img src="./assets/waiter.webp" alt="" class="upg-icon" />
-          <div class="upg-cost-row">
-            <img src="./assets/icon_coin.webp" alt="" />
-            <span id="cost-waiter" class="upg-cost">90</span>
-          </div>
+        <button id="dock-tab-staff" type="button" class="dock-btn">
+          <span id="dot-staff" class="dock-ready-dot hidden">▲</span>
+          <span id="cnt-staff" class="dock-cnt lvl-pink">4명</span>
+          <img src="./assets/staff_sales.webp" alt="" class="dock-icon" />
+          <span class="dock-label">인력 채용</span>
         </button>
 
-        <button id="upg-room" type="button" class="upg-btn" disabled>
-          <span id="arrow-room" class="up-arrow hidden">▲</span>
-          <span id="lbl-room" class="upg-lvl lvl-gold">1/8</span>
-          <img src="./assets/icon_lock.webp" alt="" class="upg-icon" />
-          <div class="upg-cost-row">
-            <img src="./assets/icon_coin.webp" alt="" />
-            <span id="cost-room" class="upg-cost">75</span>
-          </div>
-        </button>
-
-        <button id="upg-menu" type="button" class="upg-btn" disabled>
-          <span id="arrow-menu" class="up-arrow hidden">▲</span>
-          <span id="lbl-menu" class="upg-lvl lvl-emerald">Lv1</span>
-          <img src="./assets/prop_champagne.webp" alt="" class="upg-icon" />
-          <div class="upg-cost-row">
-            <img src="./assets/icon_coin.webp" alt="" />
-            <span id="cost-menu" class="upg-cost">95</span>
-          </div>
+        <button id="dock-tab-rooms" type="button" class="dock-btn">
+          <span id="dot-rooms" class="dock-ready-dot hidden">▲</span>
+          <span id="cnt-rooms" class="dock-cnt lvl-sky">1/8</span>
+          <img src="./assets/prop_vipdoor.webp" alt="" class="dock-icon" />
+          <span class="dock-label">룸 확장</span>
         </button>
       </div>
     </section>
+
+    <!-- 4. Slide-Up Tabbed Install & Upgrade Panel (Reference 4) -->
+    <div id="install-drawer" class="install-drawer hidden">
+      <div class="drawer-tabs-row">
+        <button id="btn-drawer-close" type="button" class="drawer-back-btn" aria-label="닫기">←</button>
+        <button type="button" class="drawer-tab active" data-tab="facility">시설 설치</button>
+        <button type="button" class="drawer-tab" data-tab="staff">인력 채용</button>
+        <button type="button" class="drawer-tab" data-tab="rooms">룸 확장</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="drawer-head-row">
+          <div id="drawer-cat-title" class="drawer-cat-title">라운지 시설</div>
+          <div class="drawer-meta-pill">
+            <span>완성도</span>
+            <strong id="drawer-pct">12%</strong>
+          </div>
+        </div>
+
+        <div class="drawer-progress-wrap">
+          <div class="drawer-progress-track">
+            <div id="drawer-progress-fill" class="drawer-progress-fill"></div>
+          </div>
+          <div class="drawer-milestone-row">
+            <span id="drawer-stat-mult" class="dm-chip">수익 x1.0</span>
+            <span id="drawer-stat-staff" class="dm-chip">스태프 4명</span>
+            <span id="drawer-stat-rooms" class="dm-chip">룸 1/8</span>
+          </div>
+        </div>
+
+        <!-- Crisp White Selected Item Detail Card (Reference 4 style) -->
+        <div class="drawer-detail-card">
+          <div id="drawer-guide-arrow" class="guide-down-arrow hidden">▼</div>
+          <div class="detail-top">
+            <div id="detail-name" class="detail-name">노래방 기기</div>
+            <div id="detail-lv-pill" class="detail-lv-pill">미설치</div>
+          </div>
+          <div class="detail-mid">
+            <div class="detail-icon-box">
+              <img id="detail-icon" src="./assets/prop_karaoke.webp" alt="" />
+            </div>
+            <div class="detail-copy">
+              <div id="detail-desc" class="detail-desc">모든 룸에 노래방 기기를 설치해 수익과 파티 속도를 높입니다.</div>
+              <div id="detail-effect" class="detail-effect">수익 +20% · TV 점등</div>
+            </div>
+            <button id="btn-detail-buy" type="button" class="detail-buy-btn">
+              <span class="buy-price-row">
+                <img src="./assets/icon_coin.webp" alt="" />
+                <span id="detail-cost">45</span>
+              </span>
+              <span id="detail-action-txt" class="buy-action-txt">설치</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Square Icon Tile Grid (Installed vs Dark + Badge) -->
+        <div id="drawer-tile-grid" class="drawer-tile-grid"></div>
+      </div>
+    </div>
+
+    <!-- 5. Character Speech-Bubble Onboarding Guide (Reference 2) -->
+    <div id="tutorial-overlay" class="tutorial-overlay hidden">
+      <button id="btn-tut-skip" type="button" class="tut-skip-btn">건너뛰기</button>
+
+      <div id="tut-dock-arrow" class="tut-dock-arrow hidden">▼</div>
+
+      <div class="tut-stage-wrap">
+        <img id="tut-portrait" src="./assets/lucy_serve_walk.webp" alt="루시 실장" class="tut-portrait" />
+
+        <div id="tut-card" class="tut-card" role="button" tabindex="0">
+          <div class="tut-tail"></div>
+          <div class="tut-header-row">
+            <span class="tut-speaker">루시 실장</span>
+            <span id="tut-step-badge" class="tut-step-badge">1 / 4</span>
+          </div>
+          <div id="tut-visual" class="tut-visual"></div>
+          <p id="tut-text" class="tut-text"></p>
+          <div class="tut-footer-row">
+            <span class="tut-hint">화면을 터치해 계속</span>
+            <span class="tut-next-arrow">▶</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <!-- Zero External CDN: Self-hosted PixiJS 7.4.2 + CSP-safe Eval Patch + Game Logic -->
-  <script src="./js/pixi.min.js?v=20261228b"></script>
-  <script src="./js/unsafe-eval.min.js?v=20261228b"></script>
-  <script src="./js/game.js?v=20261228b"></script>
+  <script src="./js/pixi.min.js?v=20261228c"></script>
+  <script src="./js/unsafe-eval.min.js?v=20261228c"></script>
+  <script src="./js/game.js?v=20261228c"></script>
 </body>
 </html>
