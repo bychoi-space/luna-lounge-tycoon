@@ -2241,8 +2241,11 @@ function getCompletionPct() {
   return Math.min(100, Math.round(((facNow + stNow + rmNow) / (facMax + stMax + rmMax)) * 100));
 }
 
+let drawerCloseTimer = null;
+
 function openDrawer(tab) {
   if (!game || (game.mode !== 'playing' && game.mode !== 'tutorial')) return;
+  if (drawerCloseTimer) { clearTimeout(drawerCloseTimer); drawerCloseTimer = null; }
   AudioEngine.play('tap');
   drawerState.open = true;
   drawerState.tab = tab;
@@ -2252,13 +2255,35 @@ function openDrawer(tab) {
              || items.find((i) => i.lv < i.max && game.cash >= getItemCost(i))
              || items[0];
   if (smart) drawerState.selectedId = smart.id;
-  document.getElementById('install-drawer').classList.remove('hidden');
+  const drawerEl = document.getElementById('install-drawer');
+  const bgEl = document.getElementById('drawer-backdrop');
+  drawerEl.classList.remove('hidden', 'drawer-closing');
+  bgEl.classList.remove('hidden', 'backdrop-closing');
   renderDrawer(true);
 }
 
-function closeDrawer() {
+function closeDrawer(instant = false) {
+  const drawerEl = document.getElementById('install-drawer');
+  const bgEl = document.getElementById('drawer-backdrop');
+  if (!drawerState.open && !instant) return;
   drawerState.open = false;
-  document.getElementById('install-drawer').classList.add('hidden');
+  if (drawerCloseTimer) { clearTimeout(drawerCloseTimer); drawerCloseTimer = null; }
+  if (instant) {
+    drawerEl.classList.add('hidden');
+    drawerEl.classList.remove('drawer-closing');
+    bgEl.classList.add('hidden');
+    bgEl.classList.remove('backdrop-closing');
+    return;
+  }
+  drawerEl.classList.add('drawer-closing');
+  bgEl.classList.add('backdrop-closing');
+  drawerCloseTimer = setTimeout(() => {
+    drawerEl.classList.add('hidden');
+    drawerEl.classList.remove('drawer-closing');
+    bgEl.classList.add('hidden');
+    bgEl.classList.remove('backdrop-closing');
+    drawerCloseTimer = null;
+  }, 190);
 }
 
 function renderDrawer(force = false) {
@@ -2487,7 +2512,287 @@ function finishTutorial() {
 }
 
 // =========================================================================
-// 16. ENDING & SHAREABLE PNG
+// 16. LIVE GLOBAL REVENUE LEADERBOARD (Supabase + localStorage Fallback, 0원)
+// =========================================================================
+const Leaderboard = (() => {
+  const SB_URL = 'https://cxgvharfkzdqiiquroqz.supabase.co';
+  const SB_KEY = 'sb_publishable_N5Xy5DP47wg4vOuK9Vu1Yg_crTzHNpH';
+  const RANK_SLUG = 'ls_comm_tycoon_rank';
+  const RANK_EVENT = 'tycoon_rank';
+  const LS_ENTRIES = 'luna_tycoon_ranks_v1';
+  const LS_MY_IDS = 'luna_tycoon_my_ids_v1';
+  const LS_LAST_NAME = 'luna_tycoon_last_name_v1';
+
+  const STARTER_RIVALS = [
+    { id: 'npc_1', name: '강남전설 루시', revenue: 4200, rooms: 8, rechoices: 14, grade: 'S', date: '명예', isNpc: true },
+    { id: 'npc_2', name: '바빌론 VIP',   revenue: 2950, rooms: 8, rechoices: 10, grade: 'S', date: '명예', isNpc: true },
+    { id: 'npc_3', name: '역삼 에이스',   revenue: 1980, rooms: 6, rechoices: 7,  grade: 'A', date: '명예', isNpc: true },
+    { id: 'npc_4', name: '논현 마스터',   revenue: 1280, rooms: 4, rechoices: 4,  grade: 'A', date: '명예', isNpc: true },
+    { id: 'npc_5', name: '오픈 루키',     revenue: 680,  rooms: 2, rechoices: 2,  grade: 'B', date: '명예', isNpc: true }
+  ];
+
+  let cachedList = [...STARTER_RIVALS];
+  let lastSubmittedId = null;
+
+  function escHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function kstDate() {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date()); }
+    catch (e) { return new Date().toISOString().slice(0, 10); }
+  }
+  function shortDate(iso) {
+    if (!iso || iso === '명예') return '명예';
+    const m = String(iso).match(/\d{4}-(\d{2})-(\d{2})/);
+    return m ? `${m[1]}/${m[2]}` : String(iso).slice(0, 5);
+  }
+  function gradeColor(g) {
+    return g === 'S' ? '#fbbf24' : g === 'A' ? '#34d399' : g === 'B' ? '#38bdf8' : '#c084fc';
+  }
+  function readJson(key, fallback) {
+    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+    catch (e) { return fallback; }
+  }
+  function writeJson(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+  }
+  function getMyIds() { return new Set(readJson(LS_MY_IDS, [])); }
+  function addMyId(id) {
+    const arr = readJson(LS_MY_IDS, []);
+    if (!arr.includes(id)) { arr.push(id); writeJson(LS_MY_IDS, arr.slice(-40)); }
+  }
+  function getLastName() {
+    try { return localStorage.getItem(LS_LAST_NAME) || ''; } catch (e) { return ''; }
+  }
+  function setLastName(nm) {
+    try { localStorage.setItem(LS_LAST_NAME, nm); } catch (e) {}
+  }
+
+  function mergeAndSort(remoteItems) {
+    const localItems = readJson(LS_ENTRIES, []);
+    const byId = new Map();
+    [...STARTER_RIVALS, ...localItems, ...remoteItems].forEach((it) => {
+      if (!it || !it.id || !it.name) return;
+      const rev = Math.max(0, Math.min(999999, Math.round(Number(it.revenue) || 0)));
+      byId.set(it.id, {
+        id: String(it.id),
+        name: String(it.name).trim().slice(0, 16),
+        revenue: rev,
+        rooms: Math.max(1, Math.min(8, Math.round(Number(it.rooms) || 1))),
+        rechoices: Math.max(0, Math.round(Number(it.rechoices) || 0)),
+        grade: ['S', 'A', 'B', 'C'].includes(it.grade) ? it.grade : 'C',
+        date: shortDate(it.date || it.created_at),
+        isNpc: Boolean(it.isNpc)
+      });
+    });
+    cachedList = [...byId.values()]
+      .sort((a, b) => (b.revenue - a.revenue) || (b.rooms - a.rooms) || (b.rechoices - a.rechoices))
+      .slice(0, 30);
+    updateIntroTop1Chip();
+    return cachedList;
+  }
+
+  function updateIntroTop1Chip() {
+    const chip = document.getElementById('intro-top1-chip');
+    if (!chip || !cachedList.length) return;
+    const top1 = cachedList[0];
+    chip.textContent = `1위 ${top1.revenue.toLocaleString()}만`;
+  }
+
+  async function fetchRanks() {
+    try {
+      const url = `${SB_URL}/rest/v1/boston_click_events?select=id,user_agent,clicked_date,created_at&slug=eq.${RANK_SLUG}&event_type=eq.${RANK_EVENT}&order=created_at.desc&limit=150`;
+      const res = await fetch(url, {
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = await res.json();
+      const parsed = [];
+      (rows || []).forEach((r) => {
+        try {
+          const d = JSON.parse(r.user_agent || '{}');
+          if (d && d.name && Number.isFinite(Number(d.revenue))) {
+            parsed.push({
+              id: d.id || r.id,
+              name: d.name,
+              revenue: Number(d.revenue),
+              rooms: Number(d.rooms || 1),
+              rechoices: Number(d.rechoices || 0),
+              grade: d.grade || 'C',
+              date: r.clicked_date || r.created_at
+            });
+          }
+        } catch (e) {}
+      });
+      return mergeAndSort(parsed);
+    } catch (e) {
+      return mergeAndSort([]);
+    }
+  }
+
+  async function submitScore(rawName, payload) {
+    const cleanName = String(rawName || '').trim().slice(0, 16);
+    if (!cleanName) return { ok: false, reason: '이름을 입력해 주세요.' };
+    setLastName(cleanName);
+
+    const recId = `rk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const today = kstDate();
+    const record = {
+      v: 1,
+      id: recId,
+      name: cleanName,
+      revenue: Math.max(0, Math.round(Number(payload.revenue) || 0)),
+      rooms: Math.max(1, Math.min(8, Math.round(Number(payload.rooms) || 1))),
+      rechoices: Math.max(0, Math.round(Number(payload.rechoices) || 0)),
+      grade: payload.grade || 'C',
+      date: today
+    };
+
+    // Save locally immediately so UI updates instantly even offline
+    const localItems = readJson(LS_ENTRIES, []);
+    localItems.push(record);
+    writeJson(LS_ENTRIES, localItems.slice(-40));
+    addMyId(recId);
+    lastSubmittedId = recId;
+    mergeAndSort([record]);
+
+    // Sync to live global Supabase leaderboard
+    let syncedRemote = false;
+    try {
+      const res = await fetch(`${SB_URL}/rest/v1/boston_click_events`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SB_KEY,
+          Authorization: `Bearer ${SB_KEY}`,
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify({
+          slug: RANK_SLUG,
+          event_type: RANK_EVENT,
+          clicked_date: today,
+          user_agent: JSON.stringify(record)
+        })
+      });
+      syncedRemote = res.ok;
+    } catch (e) {}
+
+    const rankIdx = cachedList.findIndex((x) => x.id === recId);
+    const rankPos = rankIdx >= 0 ? rankIdx + 1 : getProjectedRank(record.revenue);
+    fetchRanks().then(() => {
+      if (!document.getElementById('overlay-end').classList.contains('hidden')) renderEndingTop5();
+    });
+    return { ok: true, rankPos, record, syncedRemote };
+  }
+
+  function getProjectedRank(revenue) {
+    let pos = 1;
+    for (const r of cachedList) {
+      if (r.revenue > revenue) pos += 1;
+    }
+    return pos;
+  }
+
+  function renderRowHtml(item, idx, myIds) {
+    const pos = idx + 1;
+    const isMine = myIds.has(item.id) || item.id === lastSubmittedId;
+    const topCls = pos <= 3 ? ` top-${pos}` : '';
+    const mineCls = isMine ? ' rank-mine' : '';
+    return `
+      <div class="rank-row${topCls}${mineCls}">
+        <div class="rank-num">#${pos}</div>
+        <div class="rank-info">
+          <div class="rank-name-line">
+            <span class="rank-player-name">${escHtml(item.name)}</span>
+            ${isMine ? '<span class="rank-my-tag">MY</span>' : ''}
+          </div>
+          <div class="rank-sub-meta">룸 ${item.rooms}/8 · 재초이스 ${item.rechoices}회 · ${escHtml(item.date)}</div>
+        </div>
+        <div class="rank-score-col">
+          <span class="rank-rev-val">${item.revenue.toLocaleString()}만</span>
+          <span class="rank-grade-pill" style="background:${gradeColor(item.grade)}">${escHtml(item.grade)}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderModal() {
+    const myIds = getMyIds();
+    const podium = document.getElementById('rank-podium');
+    const listEl = document.getElementById('rank-list');
+    const myValEl = document.getElementById('rank-my-val');
+
+    const top3 = cachedList.slice(0, 3);
+    const order = [1, 0, 2]; // 2nd (left), 1st (center elevated), 3rd (right)
+    podium.innerHTML = order.map((idx) => {
+      const it = top3[idx];
+      if (!it) return '<div class="podium-card"><div class="podium-rank">-</div><div class="podium-name">도전 대기</div></div>';
+      const rankNum = idx + 1;
+      return `
+        <div class="podium-card p-${rankNum}">
+          <div class="podium-rank">${rankNum}위</div>
+          <div class="podium-name">${escHtml(it.name)}</div>
+          <div class="podium-rev">${it.revenue.toLocaleString()}만</div>
+          <div class="podium-sub">룸 ${it.rooms}/8 · ${escHtml(it.grade)}등급</div>
+        </div>
+      `;
+    }).join('');
+
+    listEl.innerHTML = cachedList.map((it, i) => renderRowHtml(it, i, myIds)).join('');
+
+    const myIdx = cachedList.findIndex((it) => myIds.has(it.id));
+    if (myIdx >= 0) {
+      const best = cachedList[myIdx];
+      myValEl.textContent = `${best.name} · ${best.revenue.toLocaleString()}만 (전체 ${myIdx + 1}위)`;
+    } else {
+      const localBest = readJson(LS_ENTRIES, []).sort((a, b) => b.revenue - a.revenue)[0];
+      myValEl.textContent = localBest
+        ? `${localBest.name} · ${Number(localBest.revenue).toLocaleString()}만`
+        : '영업 마감 후 이름을 등록해 보세요!';
+    }
+  }
+
+  function renderEndingTop5() {
+    const myIds = getMyIds();
+    const box = document.getElementById('end-top5-list');
+    if (!box) return;
+    box.innerHTML = cachedList.slice(0, 5).map((it, i) => renderRowHtml(it, i, myIds)).join('');
+  }
+
+  return {
+    fetchRanks, submitScore, getProjectedRank, renderModal, renderEndingTop5,
+    getLastName, getList: () => cachedList
+  };
+})();
+
+let rankPrevMode = null;
+
+async function openRankModal() {
+  AudioEngine.play('tap');
+  closeDrawer(true);
+  if (game && game.mode === 'playing') {
+    rankPrevMode = 'playing';
+    game.mode = 'paused';
+  } else {
+    rankPrevMode = null;
+  }
+  document.getElementById('rank-modal').classList.remove('hidden');
+  Leaderboard.renderModal();
+  await Leaderboard.fetchRanks();
+  Leaderboard.renderModal();
+}
+
+function closeRankModal() {
+  document.getElementById('rank-modal').classList.add('hidden');
+  if (rankPrevMode === 'playing' && game && game.mode === 'paused') {
+    game.mode = 'playing';
+    if (AudioEngine.isEnabled()) AudioEngine.startBgm();
+  }
+  rankPrevMode = null;
+}
+
+// =========================================================================
+// 17. ENDING & SHAREABLE PNG
 // =========================================================================
 function getEnding() {
   if (game.upgrades.openRooms >= 6 || game.totalEarned >= 2600) return { grade: 'S', title: '강남 8룸 메가 라운지', color: '#fbbf24' };
@@ -2496,7 +2801,7 @@ function getEnding() {
   return { grade: 'C', title: '오픈 루키 라운지', color: '#c084fc' };
 }
 
-function drawShareCard(ending) {
+function drawShareCard(ending, rankName = '', rankPos = 0) {
   const c = document.getElementById('share-canvas'), g = c.getContext('2d');
   const sw = c.width, sh = c.height;
   const grad = g.createLinearGradient(0, 0, sw, sh);
@@ -2508,7 +2813,8 @@ function drawShareCard(ending) {
   g.fillStyle = ending.color; g.beginPath(); g.arc(92, 114, 42, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#090e1a'; g.font = '900 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ending.grade, 92, 116);
   g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  g.fillStyle = '#fde68a'; g.font = '700 14px sans-serif'; g.fillText('LUNA LOUNGE TYCOON · 8 ROOMS', 152, 92);
+  const topTag = rankName ? `RANK #${rankPos} · ${rankName}` : 'LUNA LOUNGE TYCOON · 8 ROOMS';
+  g.fillStyle = '#fde68a'; g.font = '800 15px sans-serif'; g.fillText(topTag, 152, 92);
   g.fillStyle = '#ffffff'; g.font = '900 26px sans-serif'; g.fillText(ending.title, 152, 130);
 
   const boxes = [
@@ -2524,14 +2830,18 @@ function drawShareCard(ending) {
     g.fillStyle = '#fbbf24'; g.font = '900 22px monospace'; g.fillText(b.v, bx + 87, 238);
   });
   g.fillStyle = '#94a3b8'; g.font = '600 13px sans-serif'; g.textAlign = 'center';
-  g.fillText('lunasecret.kr', sw / 2, sh - 34);
+  g.fillText('bychoi-space.github.io/luna-lounge-tycoon', sw / 2, sh - 34);
 }
 
-function finishGame() {
-  closeDrawer();
-  game.mode = 'ended'; AudioEngine.stopBgm(); AudioEngine.play('cash');
+async function finishGame() {
+  closeDrawer(true);
+  game.mode = 'ended';
+  game.rankSubmitted = false;
+  AudioEngine.stopBgm(); AudioEngine.play('cash');
+  document.getElementById('overlay-pause').classList.add('hidden');
   document.getElementById('btn-pause').classList.add('hidden');
   document.getElementById('floor-nav').classList.add('hidden');
+
   const ending = getEnding();
   document.getElementById('end-grade').textContent = ending.grade;
   document.getElementById('end-grade').style.background = ending.color;
@@ -2540,9 +2850,33 @@ function finishGame() {
   document.getElementById('end-rechoices').textContent = `${game.rechoiceCount}`;
   document.getElementById('end-rooms').textContent = `${game.upgrades.openRooms}/8`;
   document.getElementById('save-msg').classList.add('hidden');
+
+  // Reset free custom nickname registration form
+  const nameInput = document.getElementById('rank-name-input');
+  const submitBtn = document.getElementById('btn-rank-submit');
+  const rankMsg = document.getElementById('end-rank-msg');
+  nameInput.value = Leaderboard.getLastName();
+  nameInput.disabled = false;
+  submitBtn.disabled = false;
+  submitBtn.textContent = '랭킹 등록';
+  rankMsg.classList.add('hidden');
+
   drawShareCard(ending);
   document.getElementById('overlay-end').classList.remove('hidden');
   syncHudDom();
+
+  const paintBanner = () => {
+    if (!game || game.rankSubmitted) return;
+    const proj = Leaderboard.getProjectedRank(game.totalEarned);
+    const banner = document.getElementById('end-rank-banner');
+    if (proj === 1) banner.textContent = '축하합니다! 전체 1위 신기록 달성!';
+    else if (proj <= 3) banner.textContent = `전체 ${proj}위 TOP 3 진입! 이름을 남겨주세요`;
+    else banner.textContent = `예상 순위 전체 ${proj}위 · 이름을 남겨 기록하세요`;
+    Leaderboard.renderEndingTop5();
+  };
+  paintBanner();
+  await Leaderboard.fetchRanks();
+  paintBanner();
 }
 
 function beginLiveShift() {
@@ -2551,7 +2885,6 @@ function beginLiveShift() {
   document.getElementById('btn-pause').classList.remove('hidden');
   document.getElementById('floor-nav').classList.remove('hidden');
   setFloor(1);
-  // Opening Room 1 team: guaranteed 2-man Business pair!
   spawnMaleGuest(false, 0);
   setTimeout(() => { if (game && game.mode === 'playing') spawnMaleGuest(true); }, 1800);
   syncHudDom();
@@ -2559,7 +2892,8 @@ function beginLiveShift() {
 
 function startNewRun(showGuideIfFirst = true) {
   AudioEngine.init();
-  closeDrawer();
+  closeDrawer(true);
+  closeRankModal();
   drawerState.firstInstallDone = false;
   game = createWorldState();
   syncFacilityVisuals();
@@ -2583,7 +2917,7 @@ function startNewRun(showGuideIfFirst = true) {
 }
 
 // =========================================================================
-// 17. BOOT PIXIJS 7 + DYNAMIC 100DVH FIT + UI BINDINGS
+// 18. BOOT PIXIJS 7 + DYNAMIC 100DVH FIT + UI & SWIPE BINDINGS
 // =========================================================================
 async function boot() {
   await preloadAll((pct) => {
@@ -2651,6 +2985,7 @@ async function boot() {
   let dragActive = false, dragMoved = false, startClientX = 0, startClientY = 0, startCamY = 0;
   app.view.addEventListener('pointerdown', (evt) => {
     if (!game || game.mode !== 'playing') return;
+    if (drawerState.open) { closeDrawer(); return; }
     dragActive = true; dragMoved = false;
     startClientX = evt.clientX; startClientY = evt.clientY;
     startCamY = game.targetCamY;
@@ -2686,16 +3021,80 @@ async function boot() {
   syncHudDom();
   app.ticker.add((delta) => updateTick(delta));
 
-  // Reveal OPEN button cleanly on Intro Splash!
+  // Reveal OPEN + Live Ranking button on Intro Splash & pre-fetch live #1 score!
   document.getElementById('intro-load-wrap').classList.add('hidden');
   document.getElementById('btn-start').classList.remove('hidden');
+  document.getElementById('btn-intro-rank').classList.remove('hidden');
+  Leaderboard.fetchRanks();
 }
 
-// Button Bindings
+// Button & Gesture Bindings
 document.getElementById('btn-start').addEventListener('click', () => startNewRun(true));
 document.getElementById('btn-replay').addEventListener('click', () => startNewRun(false));
 document.getElementById('btn-restart-mid').addEventListener('click', () => startNewRun(false));
 
+// Leaderboard Open/Close/Submit Bindings
+document.getElementById('btn-intro-rank').addEventListener('click', openRankModal);
+document.getElementById('btn-rank').addEventListener('click', openRankModal);
+document.getElementById('btn-rank-pause').addEventListener('click', openRankModal);
+document.getElementById('btn-end-full-rank').addEventListener('click', openRankModal);
+document.getElementById('btn-rank-close').addEventListener('click', closeRankModal);
+document.getElementById('rank-backdrop').addEventListener('click', closeRankModal);
+document.getElementById('btn-rank-refresh').addEventListener('click', async () => {
+  AudioEngine.play('tap');
+  await Leaderboard.fetchRanks();
+  Leaderboard.renderModal();
+});
+document.getElementById('btn-finish-now').addEventListener('click', () => {
+  if (game && (game.mode === 'paused' || game.mode === 'playing')) finishGame();
+});
+
+document.getElementById('end-rank-form').addEventListener('submit', async (evt) => {
+  evt.preventDefault();
+  if (!game || game.rankSubmitted) return;
+  const input = document.getElementById('rank-name-input');
+  const btn = document.getElementById('btn-rank-submit');
+  const msg = document.getElementById('end-rank-msg');
+  const name = input.value.trim();
+  if (!name) {
+    msg.textContent = '랭킹에 남길 이름을 입력해 주세요.';
+    msg.style.color = '#fbbf24';
+    msg.classList.remove('hidden');
+    input.focus();
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = '등록 중...';
+  const ending = getEnding();
+  const res = await Leaderboard.submitScore(name, {
+    revenue: game.totalEarned,
+    rooms: game.upgrades.openRooms,
+    rechoices: game.rechoiceCount,
+    grade: ending.grade
+  });
+
+  if (res.ok) {
+    game.rankSubmitted = true;
+    input.disabled = true;
+    btn.textContent = '등록 완료';
+    AudioEngine.play('upgrade');
+    msg.style.color = '#6ee7b7';
+    msg.textContent = `등록 완료! [${res.record.name}] 전체 ${res.rankPos}위 기록!`;
+    msg.classList.remove('hidden');
+    document.getElementById('end-rank-banner').textContent = `전체 ${res.rankPos}위 등록 완료!`;
+    Leaderboard.renderEndingTop5();
+    drawShareCard(ending, res.record.name, res.rankPos);
+  } else {
+    btn.disabled = false;
+    btn.textContent = '랭킹 등록';
+    msg.style.color = '#f87171';
+    msg.textContent = res.reason || '등록에 실패했습니다.';
+    msg.classList.remove('hidden');
+  }
+});
+
+// Guide & Floor Controls
 document.getElementById('btn-guide').addEventListener('click', () => {
   if (!game || game.mode === 'intro') return;
   openTutorial('resume');
@@ -2707,15 +3106,36 @@ document.getElementById('btn-tut-skip').addEventListener('click', finishTutorial
 document.getElementById('btn-floor-1').addEventListener('click', () => setFloor(1));
 document.getElementById('btn-floor-2').addEventListener('click', () => setFloor(2));
 
+// Drawer Open, Upper-Area Tap-to-Dismiss & Swipe-Down Dismiss
 document.getElementById('dock-tab-facility').addEventListener('click', () => openDrawer('facility'));
 document.getElementById('dock-tab-staff').addEventListener('click', () => openDrawer('staff'));
 document.getElementById('dock-tab-rooms').addEventListener('click', () => openDrawer('rooms'));
-document.getElementById('btn-drawer-close').addEventListener('click', closeDrawer);
+document.getElementById('btn-drawer-close').addEventListener('click', () => closeDrawer());
+document.getElementById('drawer-backdrop').addEventListener('click', () => {
+  AudioEngine.play('tap');
+  closeDrawer();
+});
 document.querySelectorAll('.drawer-tab').forEach((btn) => {
   btn.addEventListener('click', () => openDrawer(btn.dataset.tab));
 });
 document.getElementById('btn-detail-buy').addEventListener('click', buySelectedDrawerItem);
 
+// Swipe down on drawer header tabs to dismiss smoothly on mobile
+(() => {
+  const header = document.getElementById('drawer-tabs-row');
+  let sy = null;
+  header.addEventListener('pointerdown', (e) => { sy = e.clientY; });
+  window.addEventListener('pointermove', (e) => {
+    if (sy !== null && drawerState.open && e.clientY - sy > 42) {
+      sy = null;
+      AudioEngine.play('tap');
+      closeDrawer();
+    }
+  });
+  window.addEventListener('pointerup', () => { sy = null; });
+})();
+
+// Fever, Audio, Pause, Save Card
 document.getElementById('btn-fever').addEventListener('click', () => {
   if (game.mode !== 'playing' || game.feverGauge < 100 || game.feverTimer > 0) return;
   game.feverTimer = 15; AudioEngine.play('fever'); triggerShake(10, 0.35);
@@ -2732,7 +3152,7 @@ document.getElementById('btn-audio').addEventListener('click', () => {
 });
 document.getElementById('btn-pause').addEventListener('click', () => {
   if (game && game.mode === 'playing') {
-    closeDrawer();
+    closeDrawer(true);
     game.mode = 'paused';
     AudioEngine.stopBgm();
     document.getElementById('overlay-pause').classList.remove('hidden');

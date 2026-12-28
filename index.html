@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090d1a" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>루시의 강남 라운지 타이쿤 — 8룸 초이스 &amp; 시설 확장</title>
-  <meta name="description" content="1룸에서 8룸 메가 라운지까지! 노래방·영업진·마담 설치부터 초이스·재초이스까지 2.5D 모바일 라운지 타이쿤." />
+  <title>루시의 강남 라운지 타이쿤 — 8룸 초이스 &amp; 실시간 매출 랭킹</title>
+  <meta name="description" content="1룸에서 8룸 메가 라운지까지! 노래방·영업진·마담 설치부터 실시간 매출 랭킹 도전까지 2.5D 모바일 라운지 타이쿤." />
 
   <!-- Open Graph / KakaoTalk / Telegram Share Preview -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="루시의 강남 라운지 타이쿤" />
-  <meta property="og:description" content="설치 없이 1초 플레이! 8룸 확장·시설 설치·영업진·마담·초이스 2.5D 타이쿤" />
+  <meta property="og:description" content="설치 없이 1초 플레이! 8룸 확장·시설 설치·실시간 매출 랭킹 2.5D 타이쿤" />
   <meta property="og:url" content="https://bychoi-space.github.io/luna-lounge-tycoon/" />
   <meta property="og:image" content="https://bychoi-space.github.io/luna-lounge-tycoon/og-cover.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -22,12 +22,12 @@
 
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="apple-touch-icon" href="./favicon.png" />
-  <link rel="stylesheet" href="./css/game.css?v=20261228c" />
+  <link rel="stylesheet" href="./css/game.css?v=20261228d" />
 </head>
 <body>
   <div class="phone-frame">
 
-    <!-- 0. Full-Screen Illustrated Splash Intro (Reference 1) -->
+    <!-- 0. Full-Screen Illustrated Splash Intro -->
     <div id="intro-screen" class="intro-screen">
       <img src="./assets/intro_splash.webp" alt="Luna Lounge Tycoon" class="intro-bg" />
       <div class="intro-vignette"></div>
@@ -55,11 +55,17 @@
           영업 시작 · OPEN
         </button>
 
-        <div class="intro-version">v2.0 · LUNA SECRET LOUNGE EDITION</div>
+        <button id="btn-intro-rank" type="button" class="intro-rank-btn hidden">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fde047" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          <span>실시간 매출 랭킹</span>
+          <span id="intro-top1-chip" class="intro-top1-chip">TOP 1 도전</span>
+        </button>
+
+        <div class="intro-version">v2.1 · LUNA SECRET LOUNGE EDITION</div>
       </div>
     </div>
 
-    <!-- 1. Compact Non-Overlapping Icon-Only Top Bar -->
+    <!-- 1. Compact Non-Overlapping Top Bar -->
     <header class="top-bar">
       <div class="top-left">
         <div class="hud-avatar">
@@ -83,6 +89,9 @@
       </div>
 
       <div class="top-right">
+        <button id="btn-rank" type="button" aria-label="Ranking" class="hud-icon-btn btn-rank" title="매출 순위표">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        </button>
         <button id="btn-guide" type="button" aria-label="Guide" class="hud-icon-btn btn-guide" title="게임 가이드">?</button>
         <button id="btn-audio" type="button" aria-label="Sound" class="hud-icon-btn">
           <svg id="svg-sound-on" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
@@ -103,7 +112,7 @@
     <div class="stage-viewport">
       <div id="pixi-mount"></div>
 
-      <!-- Floating 1F / 2F Elevator (Centered inside marble corridor) -->
+      <!-- Floating 1F / 2F Elevator -->
       <div id="floor-nav" class="floor-nav hidden">
         <button id="btn-floor-1" type="button" class="floor-btn floor-active">
           1F
@@ -119,17 +128,23 @@
       <div id="overlay-pause" class="overlay overlay-pause hidden">
         <button id="btn-resume" type="button" class="gold-cta btn-pause-play">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-          PLAY
+          계속 플레이
+        </button>
+        <button id="btn-rank-pause" type="button" class="btn-pause-restart btn-pause-gold">
+          실시간 매출 순위표
+        </button>
+        <button id="btn-finish-now" type="button" class="btn-pause-restart">
+          지금 마감 · 랭킹 등록
         </button>
         <button id="btn-guide-pause" type="button" class="btn-pause-restart">
           게임 방법 보기
         </button>
         <button id="btn-restart-mid" type="button" class="btn-pause-restart">
-          RESTART
+          처음부터 다시 시작
         </button>
       </div>
 
-      <!-- Ending Overlay -->
+      <!-- Ending Overlay + Live Leaderboard Nickname Registration -->
       <div id="overlay-end" class="overlay overlay-end hidden">
         <div class="end-wrap">
           <div class="end-header">
@@ -158,6 +173,22 @@
             </div>
           </div>
 
+          <!-- Free Custom Nickname Leaderboard Registration Card -->
+          <div class="end-rank-box">
+            <div class="end-rank-top">
+              <span id="end-rank-banner" class="end-rank-banner">실시간 순위 계산 중...</span>
+              <button id="btn-end-full-rank" type="button" class="end-rank-link-btn">전체 순위표</button>
+            </div>
+
+            <form id="end-rank-form" class="end-rank-form">
+              <input id="rank-name-input" type="text" maxlength="16" autocomplete="off" placeholder="랭킹에 남길 이름 자유 입력 (예: 강남전설)" class="rank-name-input" />
+              <button id="btn-rank-submit" type="submit" class="gold-cta rank-submit-btn">랭킹 등록</button>
+            </form>
+            <div id="end-rank-msg" class="end-rank-msg hidden"></div>
+
+            <div id="end-top5-list" class="end-top5-list"></div>
+          </div>
+
           <div class="share-canvas-wrap">
             <canvas id="share-canvas" width="640" height="320"></canvas>
           </div>
@@ -183,7 +214,7 @@
       </div>
     </div>
 
-    <!-- 3. Compact Bottom Action Dock (Opens Slide-Up Install/Upgrade Drawer!) -->
+    <!-- 3. Compact Bottom Action Dock -->
     <section class="bottom-dock">
       <div class="fever-row">
         <img src="./assets/icon_fever.webp" alt="" class="fever-icon" />
@@ -219,9 +250,12 @@
       </div>
     </section>
 
-    <!-- 4. Slide-Up Tabbed Install & Upgrade Panel (Reference 4) -->
+    <!-- 4A. Upper-Area Tap-to-Dismiss Backdrop for Bottom Drawer -->
+    <div id="drawer-backdrop" class="drawer-backdrop hidden" aria-label="상단 터치 시 닫기"></div>
+
+    <!-- 4B. Slide-Up Tabbed Install & Upgrade Panel -->
     <div id="install-drawer" class="install-drawer hidden">
-      <div class="drawer-tabs-row">
+      <div id="drawer-tabs-row" class="drawer-tabs-row">
         <button id="btn-drawer-close" type="button" class="drawer-back-btn" aria-label="닫기">←</button>
         <button type="button" class="drawer-tab active" data-tab="facility">시설 설치</button>
         <button type="button" class="drawer-tab" data-tab="staff">인력 채용</button>
@@ -248,7 +282,6 @@
           </div>
         </div>
 
-        <!-- Crisp White Selected Item Detail Card (Reference 4 style) -->
         <div class="drawer-detail-card">
           <div id="drawer-guide-arrow" class="guide-down-arrow hidden">▼</div>
           <div class="detail-top">
@@ -273,12 +306,11 @@
           </div>
         </div>
 
-        <!-- Square Icon Tile Grid (Installed vs Dark + Badge) -->
         <div id="drawer-tile-grid" class="drawer-tile-grid"></div>
       </div>
     </div>
 
-    <!-- 5. Character Speech-Bubble Onboarding Guide (Reference 2) -->
+    <!-- 5. Character Speech-Bubble Onboarding Guide -->
     <div id="tutorial-overlay" class="tutorial-overlay hidden">
       <button id="btn-tut-skip" type="button" class="tut-skip-btn">건너뛰기</button>
 
@@ -303,11 +335,40 @@
       </div>
     </div>
 
+    <!-- 6. Live Global Revenue Leaderboard Modal -->
+    <div id="rank-modal" class="rank-modal hidden">
+      <div id="rank-backdrop" class="rank-backdrop"></div>
+      <div class="rank-dialog">
+        <div class="rank-header">
+          <div class="rank-title-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fde047" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            <span class="rank-title">강남 라운지 매출 랭킹</span>
+            <span class="rank-live-dot">LIVE</span>
+          </div>
+          <button id="btn-rank-close" type="button" class="rank-close-btn" aria-label="닫기">×</button>
+        </div>
+
+        <div id="rank-podium" class="rank-podium"></div>
+
+        <div id="rank-list-wrap" class="rank-list-wrap">
+          <div id="rank-list" class="rank-list"></div>
+        </div>
+
+        <div id="rank-my-footer" class="rank-my-footer">
+          <div class="rank-my-left">
+            <span class="rank-my-lbl">내 최고 기록</span>
+            <strong id="rank-my-val" class="rank-my-val">기록 없음</strong>
+          </div>
+          <button id="btn-rank-refresh" type="button" class="rank-refresh-btn">새로고침</button>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <!-- Zero External CDN: Self-hosted PixiJS 7.4.2 + CSP-safe Eval Patch + Game Logic -->
-  <script src="./js/pixi.min.js?v=20261228c"></script>
-  <script src="./js/unsafe-eval.min.js?v=20261228c"></script>
-  <script src="./js/game.js?v=20261228c"></script>
+  <script src="./js/pixi.min.js?v=20261228d"></script>
+  <script src="./js/unsafe-eval.min.js?v=20261228d"></script>
+  <script src="./js/game.js?v=20261228d"></script>
 </body>
 </html>
