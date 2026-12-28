@@ -1,5 +1,5 @@
 // =========================================================================
-// 1. SELF-HOSTED WEBP ATLAS (49 sprites: 8-room map, roles, facilities, icons)
+// 1. SELF-HOSTED 3D TOY WEBP ATLAS (50 sprites: 8-room diorama, toy chars, icons)
 // =========================================================================
 const ASSET_URIS = {
   bg: './assets/lounge_8rooms_bg.webp',
@@ -38,6 +38,7 @@ const ASSET_URIS = {
   icon_lock: './assets/icon_lock.webp',
   icon_fever: './assets/icon_fever.webp',
   icon_coin: './assets/icon_coin.webp',
+  icon_diamond: './assets/icon_diamond.webp',
   icon_hand: './assets/icon_hand.webp',
   icon_choice: './assets/icon_choice.webp',
   icon_recruit: './assets/icon_recruit.webp',
@@ -48,184 +49,211 @@ const ASSET_URIS = {
 };
 
 // =========================================================================
-// 2. LOUNGE BGM & JUICY SFX ENGINE (Web Audio API, 0원)
+// 2. MELODIC TRAP MP3 BGM + JUICY WEBAUDIO SFX ENGINE (0원, Hardware Decoded!)
 // =========================================================================
 const AudioEngine = (() => {
-  let ctx = null, enabled = true, bgmTimer = null, step = 0;
+  let ctx = null, enabled = true, bgmEl = null, bgmWanted = false;
   const lastSfxAt = {};
-  const CHORDS = [
-    [261.63, 311.13, 392.00],
-    [207.65, 261.63, 392.00],
-    [174.61, 207.65, 311.13],
-    [196.00, 246.94, 349.23]
-  ];
-  const BASS = [130.81, 103.83, 87.31, 98.00];
+
+  function ensureBgm() {
+    if (!bgmEl) {
+      bgmEl = new Audio('./assets/bgm_lounge_trap.mp3?v=20261228f');
+      bgmEl.loop = true;
+      bgmEl.preload = 'auto';
+      bgmEl.volume = 0.44;
+    }
+    return bgmEl;
+  }
 
   function init() {
     if (!enabled) return null;
-    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) ctx = new AC();
+    }
     if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
   }
+
   function startBgm() {
-    if (bgmTimer || !enabled) return;
+    bgmWanted = true;
+    if (!enabled || document.hidden) return;
     init();
-    bgmTimer = setInterval(() => {
-      if (!enabled || !ctx || ctx.state !== 'running' || document.hidden) return;
-      const now = ctx.currentTime, bar = Math.floor(step / 8) % 4, beat = step % 8;
-      if (beat === 0 || beat === 3) {
-        CHORDS[bar].forEach((f, i) => {
-          const o = ctx.createOscillator(), g = ctx.createGain();
-          o.type = 'sine'; o.frequency.setValueAtTime(f, now + i * 0.01);
-          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.013, now + 0.04);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
-          o.connect(g); g.connect(ctx.destination);
-          o.onended = () => { o.disconnect(); g.disconnect(); };
-          o.start(now + i * 0.01); o.stop(now + 0.76);
-        });
-      }
-      if (beat === 0 || beat === 4 || beat === 6) {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'triangle'; o.frequency.setValueAtTime(BASS[bar], now);
-        g.gain.setValueAtTime(0.025, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
-        o.connect(g); g.connect(ctx.destination);
-        o.onended = () => { o.disconnect(); g.disconnect(); };
-        o.start(now); o.stop(now + 0.26);
-      }
-      step++;
-    }, 260);
+    const a = ensureBgm();
+    if (a.paused) a.play().catch(() => {});
   }
-  function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
-  function play(sfx) {
+
+  function stopBgm() {
+    bgmWanted = false;
+    if (bgmEl && !bgmEl.paused) bgmEl.pause();
+  }
+
+  function syncAudioButtons() {
+    const on = enabled;
+    const onSvg = document.getElementById('svg-sound-on');
+    const offSvg = document.getElementById('svg-sound-off');
+    if (onSvg) onSvg.classList.toggle('hidden', !on);
+    if (offSvg) offSvg.classList.toggle('hidden', on);
+    const introBtn = document.getElementById('btn-intro-sound');
+    if (introBtn) introBtn.style.opacity = on ? '1' : '0.45';
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!bgmEl) return;
+    if (document.hidden) {
+      if (!bgmEl.paused) bgmEl.pause();
+    } else if (bgmWanted && enabled) {
+      bgmEl.play().catch(() => {});
+    }
+  });
+
+  function play(sfx, pitchMul = 1.0) {
     if (!enabled) return;
     const nowMs = performance.now();
-    if (lastSfxAt[sfx] && nowMs - lastSfxAt[sfx] < 40) return;
+    if (lastSfxAt[sfx] && nowMs - lastSfxAt[sfx] < 38) return;
     lastSfxAt[sfx] = nowMs;
     const c = init(); if (!c) return;
     const now = c.currentTime;
     const tone = (t, f1, f2, d, v, dl = 0) => {
       const o = c.createOscillator(), g = c.createGain();
-      o.type = t; o.frequency.setValueAtTime(f1, now + dl);
-      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, now + dl + d);
+      o.type = t; o.frequency.setValueAtTime(f1 * pitchMul, now + dl);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2 * pitchMul, now + dl + d);
       g.gain.setValueAtTime(v, now + dl); g.gain.exponentialRampToValueAtTime(0.0001, now + dl + d);
       o.connect(g); g.connect(c.destination);
       o.onended = () => { o.disconnect(); g.disconnect(); };
       o.start(now + dl); o.stop(now + dl + d + 0.02);
     };
-    if (sfx === 'tap') tone('triangle', 680, 960, 0.06, 0.06);
-    else if (sfx === 'heart') { tone('sine', 784, 1046, 0.10, 0.07); tone('sine', 1046, 1568, 0.16, 0.075, 0.06); }
-    else if (sfx === 'rechoice') [587, 784, 988, 1318].forEach((f, i) => tone('sine', f, f * 1.02, 0.14, 0.075, i * 0.045));
-    else if (sfx === 'pop') { tone('sine', 460, 1280, 0.09, 0.09); tone('triangle', 1340, 1780, 0.08, 0.06, 0.04); }
-    else if (sfx === 'stamp') { tone('triangle', 175, 70, 0.14, 0.14); tone('sine', 880, 1320, 0.15, 0.08, 0.05); tone('sine', 1760, 1760, 0.2, 0.06, 0.11); }
-    else if (sfx === 'door') { tone('sine', 784, 784, 0.10, 0.04); tone('sine', 1046.5, 1046.5, 0.16, 0.05, 0.06); }
-    else if (sfx === 'vip') [659, 880, 1108, 1318].forEach((f, i) => tone('sine', f, f, 0.16, 0.065, i * 0.05));
-    else if (sfx === 'serve') { tone('sine', 587, 784, 0.08, 0.05); tone('sine', 880, 1175, 0.12, 0.05, 0.05); }
-    else if (sfx === 'cash') [1046, 1318, 1568, 2093].forEach((f, i) => tone('triangle', f, f, 0.14, 0.07, i * 0.045));
-    else if (sfx === 'upgrade') [523, 659, 784, 1046, 1318].forEach((f, i) => tone('triangle', f, f * 1.03, 0.17, 0.07, i * 0.05));
-    else if (sfx === 'alert') { tone('sawtooth', 330, 210, 0.11, 0.04); tone('sawtooth', 295, 185, 0.14, 0.04, 0.12); }
-    else if (sfx === 'fever') [440, 554, 659, 880, 1108, 1318].forEach((f, i) => tone('sawtooth', f, f * 1.04, 0.18, 0.045, i * 0.045));
+    if (sfx === 'tap') tone('triangle', 680, 960, 0.055, 0.055);
+    else if (sfx === 'levelup') { tone('triangle', 587, 880, 0.075, 0.065); tone('sine', 1175, 1318, 0.08, 0.05, 0.03); }
+    else if (sfx === 'milestone') [659, 880, 1046, 1318, 1760].forEach((f, i) => tone('triangle', f, f * 1.02, 0.16, 0.07, i * 0.045));
+    else if (sfx === 'heart') { tone('sine', 784, 1046, 0.10, 0.065); tone('sine', 1046, 1568, 0.14, 0.07, 0.055); }
+    else if (sfx === 'rechoice') [587, 784, 988, 1318].forEach((f, i) => tone('sine', f, f * 1.02, 0.14, 0.07, i * 0.045));
+    else if (sfx === 'pop') { tone('sine', 460, 1280, 0.085, 0.08); tone('triangle', 1340, 1780, 0.075, 0.055, 0.04); }
+    else if (sfx === 'stamp') { tone('triangle', 175, 70, 0.14, 0.12); tone('sine', 880, 1320, 0.14, 0.075, 0.05); tone('sine', 1760, 1760, 0.18, 0.055, 0.10); }
+    else if (sfx === 'door') { tone('sine', 784, 784, 0.09, 0.035); tone('sine', 1046.5, 1046.5, 0.14, 0.045, 0.055); }
+    else if (sfx === 'vip') [659, 880, 1108, 1318].forEach((f, i) => tone('sine', f, f, 0.14, 0.06, i * 0.048));
+    else if (sfx === 'serve') { tone('sine', 587, 784, 0.075, 0.045); tone('sine', 880, 1175, 0.11, 0.045, 0.045); }
+    else if (sfx === 'cash') [1046, 1318, 1568, 2093].forEach((f, i) => tone('triangle', f, f, 0.12, 0.06, i * 0.04));
+    else if (sfx === 'upgrade') [523, 659, 784, 1046, 1318].forEach((f, i) => tone('triangle', f, f * 1.03, 0.16, 0.068, i * 0.048));
+    else if (sfx === 'alert') { tone('sawtooth', 330, 210, 0.10, 0.035); tone('sawtooth', 295, 185, 0.12, 0.035, 0.11); }
+    else if (sfx === 'fever') [440, 554, 659, 880, 1108, 1318].forEach((f, i) => tone('sawtooth', f, f * 1.04, 0.16, 0.042, i * 0.042));
   }
+
   return {
-    init, play, startBgm, stopBgm,
-    toggle() { enabled = !enabled; if (enabled) { init(); startBgm(); } else stopBgm(); return enabled; },
+    init, play, startBgm, stopBgm, syncAudioButtons,
+    toggle() {
+      enabled = !enabled;
+      if (enabled) {
+        init();
+        if (bgmWanted || (game && game.mode === 'playing')) startBgm();
+      } else {
+        if (bgmEl && !bgmEl.paused) bgmEl.pause();
+      }
+      syncAudioButtons();
+      return enabled;
+    },
     isEnabled: () => enabled
   };
 })();
 
 // =========================================================================
-// 3. 8-ROOM VERTICAL MAP (720 x 1776) & WAYPOINT GRAPH
+// 3. 8-ROOM 3D TOY DIORAMA MAP (720 x 1998) & EXACT WAYPOINT GRAPH
 // =========================================================================
 const VIEW_W = 720;
-let VIEW_H = 1080;
-const WORLD_H = 1776;
+let VIEW_H = 1140;
+const WORLD_H = 1998;
 let MAX_CAM_Y = WORLD_H - VIEW_H;
-const GAME_DURATION = 180; // 3-minute rich growth shift
+const GAME_DURATION = 180;
+const ROOM_MAX_LV = 25;
+const ROOM_MILESTONES = [5, 10, 15, 25];
 
 const WP = {
-  ENTRANCE:   { x: 146, y: 118 },
-  LOBBY_BOT:  { x: 146, y: 278 },
-  BAR_CORNER: { x: 360, y: 256 },
-  BAR:        { x: 486, y: 254 },
-  GIRL_HUB:   { x: 560, y: 268 },
-  HALL_ARCH:  { x: 360, y: 368 },
-  HALL_TOP:   { x: 360, y: 425 },
-  HALL_MID:   { x: 360, y: 668 },
-  HALL_R01:   { x: 360, y: 518 },
-  HALL_R23:   { x: 360, y: 834 },
-  HALL_R45:   { x: 360, y: 518 + 696 },
-  HALL_R67:   { x: 360, y: 834 + 696 }
+  ENTRANCE:   { x: 198, y: 88 },
+  LOBBY_BOT:  { x: 198, y: 392 },
+  BAR_CORNER: { x: 360, y: 392 },
+  BAR:        { x: 525, y: 298 },
+  GIRL_HUB:   { x: 560, y: 358 },
+  HALL_ARCH:  { x: 360, y: 440 },
+  HALL_TOP:   { x: 360, y: 500 },
+  HALL_MID:   { x: 360, y: 820 },
+  HALL_R01:   { x: 360, y: 644 },
+  HALL_R23:   { x: 360, y: 1020 },
+  HALL_R45:   { x: 360, y: 644 + 754 },
+  HALL_R67:   { x: 360, y: 1020 + 754 }
 };
 
 const WAIT_SLOTS = [
-  { x: 146, y: 284 },
-  { x: 146, y: 244 },
-  { x: 146, y: 204 },
-  { x: 146, y: 164 }
+  { x: 198, y: 386 },
+  { x: 198, y: 344 },
+  { x: 198, y: 302 },
+  { x: 268, y: 344 }
 ];
 
 const GIRL_LOUNGE_SLOTS = [
-  { x: 430, y: 266 }, { x: 472, y: 272 }, { x: 514, y: 266 }, { x: 556, y: 272 },
-  { x: 598, y: 266 }, { x: 640, y: 272 }, { x: 452, y: 294 }, { x: 494, y: 294 },
-  { x: 536, y: 294 }, { x: 578, y: 294 }, { x: 620, y: 294 }, { x: 662, y: 294 }
+  { x: 468, y: 342 }, { x: 514, y: 346 }, { x: 560, y: 342 }, { x: 606, y: 346 },
+  { x: 650, y: 342 }, { x: 468, y: 384 }, { x: 514, y: 388 }, { x: 560, y: 384 },
+  { x: 606, y: 388 }, { x: 650, y: 384 }, { x: 492, y: 364 }, { x: 628, y: 364 }
 ];
 
 const SALES_DESK_SLOTS = [
-  { x: 224, y: 236 },
-  { x: 224, y: 186 }
+  { x: 282, y: 196 },
+  { x: 112, y: 242 }
 ];
 
 const MADAM_PATROL_SLOTS = [
-  { x: 360, y: 590 },
-  { x: 360, y: 590 + 696 }
+  { x: 360, y: 600 },
+  { x: 360, y: 600 + 754 }
 ];
 
 function build8RoomConfigs() {
-  const base4 = [
+  const base8 = [
     { name: '101호', side: 'L', row: 0, yOff: 0,   glow: 0xf43f5e, unlocked: true,  cost: 0,   hall: 'HALL_R01', mult: 1.0 },
-    { name: '102호', side: 'R', row: 0, yOff: 0,   glow: 0x38bdf8, unlocked: false, cost: 75,  hall: 'HALL_R01', mult: 1.15 },
-    { name: '103호', side: 'L', row: 1, yOff: 0,   glow: 0xfbbf24, unlocked: false, cost: 130, hall: 'HALL_R23', mult: 1.3 },
-    { name: '104호', side: 'R', row: 1, yOff: 0,   glow: 0xc084fc, unlocked: false, cost: 200, hall: 'HALL_R23', mult: 1.45 },
-    { name: '201호', side: 'L', row: 0, yOff: 696, glow: 0x10b981, unlocked: false, cost: 280, hall: 'HALL_R45', mult: 1.65 },
-    { name: '202호', side: 'R', row: 0, yOff: 696, glow: 0xf472b6, unlocked: false, cost: 380, hall: 'HALL_R45', mult: 1.85 },
-    { name: '203호', side: 'L', row: 1, yOff: 696, glow: 0x22d3ee, unlocked: false, cost: 500, hall: 'HALL_R67', mult: 2.1 },
-    { name: '204호', side: 'R', row: 1, yOff: 696, glow: 0xfb7185, unlocked: false, cost: 640, hall: 'HALL_R67', mult: 2.4 }
+    { name: '102호', side: 'R', row: 0, yOff: 0,   glow: 0x38bdf8, unlocked: false, cost: 75,  hall: 'HALL_R01', mult: 1.2 },
+    { name: '103호', side: 'L', row: 1, yOff: 0,   glow: 0xf59e0b, unlocked: false, cost: 140, hall: 'HALL_R23', mult: 1.4 },
+    { name: '104호', side: 'R', row: 1, yOff: 0,   glow: 0xa855f7, unlocked: false, cost: 220, hall: 'HALL_R23', mult: 1.65 },
+    { name: '201호', side: 'L', row: 0, yOff: 754, glow: 0x10b981, unlocked: false, cost: 320, hall: 'HALL_R45', mult: 1.95 },
+    { name: '202호', side: 'R', row: 0, yOff: 754, glow: 0xec4899, unlocked: false, cost: 450, hall: 'HALL_R45', mult: 2.3 },
+    { name: '203호', side: 'L', row: 1, yOff: 754, glow: 0x06b6d4, unlocked: false, cost: 620, hall: 'HALL_R67', mult: 2.7 },
+    { name: '204호', side: 'R', row: 1, yOff: 754, glow: 0xf97316, unlocked: false, cost: 820, hall: 'HALL_R67', mult: 3.2 }
   ];
 
-  return base4.map((b, id) => {
+  return base8.map((b, id) => {
     const isL = b.side === 'L';
-    const ry = (b.row === 0 ? 354 : 702) + b.yOff;
-    const tvY = (b.row === 0 ? 386 : 732) + b.yOff;
-    const tabY = (b.row === 0 ? 510 : 844) + b.yOff;
-    const doorY = (b.row === 0 ? 518 : 834) + b.yOff;
-    const seatBaseY = (b.row === 0 ? 548 : 882) + b.yOff;
+    const ry = (b.row === 0 ? 428 : 804) + b.yOff;
+    const tvY = (b.row === 0 ? 444 : 820) + b.yOff;
+    const tabY = (b.row === 0 ? 624 : 1000) + b.yOff;
+    const doorY = (b.row === 0 ? 644 : 1020) + b.yOff;
+    const seatBaseY = (b.row === 0 ? 620 : 996) + b.yOff;
     const floor = id < 4 ? 1 : 2;
 
-    // 1:1 Side-by-Side Couple Seating
+    // 1:1 Side-by-Side Couple Seating centered cleanly on the U-shaped Toy Sofas
     const maleSeats = isL
-      ? [{ x: 80, y: seatBaseY + 4, flip: 1 }, { x: 142, y: seatBaseY + 124, flip: 1 }]
-      : [{ x: 640, y: seatBaseY + 4, flip: -1 }, { x: 578, y: seatBaseY + 124, flip: -1 }];
+      ? [{ x: 84, y: seatBaseY + 34, flip: 1 },  { x: 118, y: seatBaseY + 146, flip: 1 }]
+      : [{ x: 636, y: seatBaseY + 34, flip: -1 }, { x: 602, y: seatBaseY + 146, flip: -1 }];
 
     const girlSeats = isL
-      ? [{ x: 80, y: seatBaseY + 64, flip: 1 }, { x: 202, y: seatBaseY + 124, flip: -1 }]
-      : [{ x: 640, y: seatBaseY + 64, flip: -1 }, { x: 518, y: seatBaseY + 124, flip: 1 }];
+      ? [{ x: 84, y: seatBaseY + 100, flip: 1 }, { x: 186, y: seatBaseY + 146, flip: -1 }]
+      : [{ x: 636, y: seatBaseY + 100, flip: -1 }, { x: 534, y: seatBaseY + 146, flip: 1 }];
 
     const choiceSpots = isL
-      ? [{ x: 118, y: seatBaseY - 46 }, { x: 164, y: seatBaseY - 46 }, { x: 210, y: seatBaseY - 46 }]
-      : [{ x: 510, y: seatBaseY - 46 }, { x: 556, y: seatBaseY - 46 }, { x: 602, y: seatBaseY - 46 }];
+      ? [{ x: 102, y: seatBaseY - 46 }, { x: 152, y: seatBaseY - 46 }, { x: 202, y: seatBaseY - 46 }]
+      : [{ x: 518, y: seatBaseY - 46 }, { x: 568, y: seatBaseY - 46 }, { x: 618, y: seatBaseY - 46 }];
 
+    const tablePos = { x: isL ? 152 : 568, y: tabY + 46 };
     return {
       id, name: b.name, floor, unlocked: b.unlocked, lockCost: b.cost, glowColor: b.glow, mult: b.mult,
       hallNode: b.hall,
-      rect: { x: isL ? 18 : 436, y: ry, w: 266, h: b.row === 0 ? 336 : 338 },
-      tv: { x: isL ? 112 : 506, y: tvY, w: 102, h: 45 },
-      karaokePos: { x: isL ? 228 : 492, y: tvY + 66 },
-      speakerPos: { x: isL ? 264 : 456, y: tvY + 70 },
-      door: { x: isL ? 278 : 442, y: doorY },
-      servePos: { x: isL ? 236 : 484, y: doorY - 14 },
+      rect: { x: isL ? 26 : 464, y: ry, w: 230, h: 368 },
+      tv: { x: isL ? 92 : 518, y: tvY, w: 110, h: 44 },
+      karaokePos: { x: isL ? 216 : 504, y: tvY + 72 },
+      speakerPos: { x: isL ? 66 : 654, y: tvY + 72 },
+      door: { x: isL ? 266 : 454, y: doorY },
+      servePos: { x: isL ? 222 : 498, y: doorY - 8 },
       maleSeats, girlSeats, choiceSpots,
-      tableFg: { key: `table_${id}`, x: isL ? 124 : 516, y: tabY, z: tabY + 96 },
-      tablePos: { x: isL ? 164 : 556, y: tabY + 52 },
-      bubblePos: { x: isL ? 164 : 556, y: tabY + 4 }
+      tableFg: { key: `table_${id}`, x: isL ? 122 : 538, y: tabY, z: tabY + 86 },
+      tablePos,
+      bubblePos: { x: tablePos.x, y: tabY + 8 },
+      upBadgePos: { x: tablePos.x + (isL ? -36 : 36), y: tabY + 8 }
     };
   });
 }
@@ -233,17 +261,17 @@ function build8RoomConfigs() {
 const ROOM_CONFIGS = build8RoomConfigs();
 
 const MALE_GUEST_CATALOG = [
-  { key: 'guest_biz',    seatKey: 'seat_biz',   pay: 65,  count: 2, isVip: false, trouble: 0.08 },
-  { key: 'guest_vip',    seatKey: 'seat_vip',   pay: 135, count: 2, isVip: true,  trouble: 0.08 },
-  { key: 'guest_rowdy',  seatKey: 'seat_rowdy', pay: 85,  count: 2, isVip: false, trouble: 0.45 },
-  { key: 'guest_rookie', seatKey: 'seat_biz',   pay: 55,  count: 1, isVip: false, trouble: 0.00 }
+  { key: 'guest_biz',    seatKey: 'seat_biz',   pay: 55,  count: 2, isVip: false, trouble: 0.08 },
+  { key: 'guest_vip',    seatKey: 'seat_vip',   pay: 115, count: 2, isVip: true,  trouble: 0.08 },
+  { key: 'guest_rowdy',  seatKey: 'seat_rowdy', pay: 75,  count: 2, isVip: false, trouble: 0.42 },
+  { key: 'guest_rookie', seatKey: 'seat_biz',   pay: 45,  count: 1, isVip: false, trouble: 0.00 }
 ];
 
 const GIRL_STYLES = [
   { stand: 'girl_wine',  seat: 'seat_wine',  accent: 0xf43f5e },
-  { stand: 'girl_ivory', seat: 'seat_ivory', accent: 0xfbbf24 },
+  { stand: 'girl_ivory', seat: 'seat_ivory', accent: 0xf59e0b },
   { stand: 'girl_blue',  seat: 'seat_blue',  accent: 0x38bdf8 },
-  { stand: 'girl_mint',  seat: 'seat_mint',  accent: 0x34d399 }
+  { stand: 'girl_mint',  seat: 'seat_mint',  accent: 0x10b981 }
 ];
 
 function buildPath(fromZone, toZone, roomObj, customEnd) {
@@ -280,30 +308,30 @@ function buildPath(fromZone, toZone, roomObj, customEnd) {
 }
 
 // =========================================================================
-// 4. PIXIJS 7 PROCEDURAL TEXTURES & BUILDERS
+// 4. PIXIJS 7 PROCEDURAL TEXTURES, POOLING & ZERO-LEAK CLEANUP
 // =========================================================================
 let app = null, textures = {}, layers = {}, game = null, nextUid = 1;
 
-function makeRadialGlow(hex, radius = 160) {
+function makeRadialGlow(hex, radius = 140) {
   const c = document.createElement('canvas'); c.width = radius * 2; c.height = radius * 2;
   const g = c.getContext('2d');
   const r = (hex >> 16) & 255, gr = (hex >> 8) & 255, b = hex & 255;
   const grad = g.createRadialGradient(radius, radius, 6, radius, radius, radius);
-  grad.addColorStop(0, `rgba(${r},${gr},${b},0.62)`);
-  grad.addColorStop(0.5, `rgba(${r},${gr},${b},0.18)`);
+  grad.addColorStop(0, `rgba(${r},${gr},${b},0.48)`);
+  grad.addColorStop(0.5, `rgba(${r},${gr},${b},0.14)`);
   grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
   g.fillStyle = grad; g.fillRect(0, 0, radius * 2, radius * 2);
   return PIXI.Texture.from(c);
 }
 
-function makeSunburstTex(rgba = 'rgba(254, 240, 138, 0.65)') {
-  const c = document.createElement('canvas'); c.width = 200; c.height = 200;
-  const g = c.getContext('2d'); g.translate(100, 100);
+function makeSunburstTex(rgba = 'rgba(253, 224, 71, 0.55)') {
+  const c = document.createElement('canvas'); c.width = 180; c.height = 180;
+  const g = c.getContext('2d'); g.translate(90, 90);
   for (let i = 0; i < 12; i++) {
     g.save(); g.rotate((Math.PI * 2 * i) / 12);
-    const grad = g.createLinearGradient(0, 0, 0, -96);
+    const grad = g.createLinearGradient(0, 0, 0, -86);
     grad.addColorStop(0, rgba); grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad; g.beginPath(); g.moveTo(0, 0); g.lineTo(-13, -96); g.lineTo(13, -96); g.closePath(); g.fill();
+    g.fillStyle = grad; g.beginPath(); g.moveTo(0, 0); g.lineTo(-12, -86); g.lineTo(12, -86); g.closePath(); g.fill();
     g.restore();
   }
   return PIXI.Texture.from(c);
@@ -312,8 +340,8 @@ function makeSunburstTex(rgba = 'rgba(254, 240, 138, 0.65)') {
 function makeShadowTex() {
   const c = document.createElement('canvas'); c.width = 96; c.height = 42;
   const g = c.getContext('2d');
-  const grad = g.createRadialGradient(48, 21, 4, 48, 21, 44);
-  grad.addColorStop(0, 'rgba(0,0,0,0.52)'); grad.addColorStop(0.65, 'rgba(0,0,0,0.2)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+  const grad = g.createRadialGradient(48, 21, 4, 48, 21, 42);
+  grad.addColorStop(0, 'rgba(30,41,59,0.36)'); grad.addColorStop(0.65, 'rgba(30,41,59,0.12)'); grad.addColorStop(1, 'rgba(30,41,59,0)');
   g.fillStyle = grad; g.fillRect(0, 0, 96, 42);
   return PIXI.Texture.from(c);
 }
@@ -331,7 +359,7 @@ function makeMistTex() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
   const g = c.getContext('2d');
   const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grad.addColorStop(0, 'rgba(224,242,254,0.45)'); grad.addColorStop(1, 'rgba(224,242,254,0)');
+  grad.addColorStop(0, 'rgba(255,255,255,0.52)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
   return PIXI.Texture.from(c);
 }
@@ -339,8 +367,7 @@ function makeMistTex() {
 function makeRingTex() {
   const c = document.createElement('canvas'); c.width = 96; c.height = 96;
   const g = c.getContext('2d');
-  g.strokeStyle = '#ffffff';
-  g.lineWidth = 8;
+  g.strokeStyle = '#ffffff'; g.lineWidth = 8;
   g.beginPath(); g.arc(48, 48, 40, 0, Math.PI * 2); g.stroke();
   return PIXI.Texture.from(c);
 }
@@ -349,13 +376,29 @@ function makeSeatRingTex() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
   const g = c.getContext('2d');
   g.fillStyle = 'rgba(236, 72, 153, 0.22)';
-  g.strokeStyle = '#ec4899';
-  g.lineWidth = 4;
+  g.strokeStyle = '#ec4899'; g.lineWidth = 4;
   g.beginPath(); g.arc(32, 32, 24, 0, Math.PI * 2); g.fill(); g.stroke();
   return PIXI.Texture.from(c);
 }
 
-// Leak-free display tree cleanup (frees private PIXI.Text textures & PIXI.Graphics geometry without touching shared sprite atlases)
+// Exact Screenshot 4 Red Circle with White Upward Arrow Badge!
+function makeUpBadgeTex() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  g.beginPath(); g.arc(32, 36, 25, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.arc(32, 31, 25, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ef4444';
+  g.beginPath(); g.arc(32, 31, 21, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.moveTo(32, 17); g.lineTo(44, 30); g.lineTo(37, 30);
+  g.lineTo(37, 43); g.lineTo(27, 43); g.lineTo(27, 30); g.lineTo(20, 30);
+  g.closePath(); g.fill();
+  return PIXI.Texture.from(c);
+}
+
 function destroyDisplayTree(obj) {
   if (!obj || obj.destroyed) return;
   if (obj.parent) obj.parent.removeChild(obj);
@@ -363,46 +406,31 @@ function destroyDisplayTree(obj) {
     const kids = obj.children.slice();
     for (let i = 0; i < kids.length; i++) destroyDisplayTree(kids[i]);
   }
-  if (obj instanceof PIXI.Text) {
-    obj.destroy({ texture: true, baseTexture: true });
-  } else if (obj instanceof PIXI.Graphics) {
-    obj.destroy(true);
-  } else {
-    obj.destroy({ children: false, texture: false, baseTexture: false });
-  }
+  if (obj instanceof PIXI.Text) obj.destroy({ texture: true, baseTexture: true });
+  else if (obj instanceof PIXI.Graphics) obj.destroy(true);
+  else obj.destroy({ children: false, texture: false, baseTexture: false });
 }
 
 function clearLayer(layer) {
   if (!layer || !layer.children || !layer.children.length) return;
   const kids = layer.children.slice();
   for (let i = 0; i < kids.length; i++) {
-    const child = kids[i];
-    if (child._pooled) {
-      releaseSprite(child);
-    } else {
-      destroyDisplayTree(child);
-    }
+    if (kids[i]._pooled) releaseSprite(kids[i]);
+    else destroyDisplayTree(kids[i]);
   }
 }
 
-// Sprite Pool + Cached Emote Texture Atlas (eliminates per-emote PIXI.Text GPU texture leaks!)
 const spritePool = [];
 const emoteTexCache = new Map();
-const MAX_VFX = 64;
+const MAX_VFX = 60;
 const MAX_COINS = 24;
 const MAX_FLOATS = 22;
 
 function acquireSprite(tex) {
   const sp = spritePool.length > 0 ? spritePool.pop() : new PIXI.Sprite(tex);
-  sp.texture = tex;
-  sp.visible = true;
-  sp.alpha = 1;
-  sp.tint = 0xffffff;
-  sp.rotation = 0;
-  sp.scale.set(1);
-  sp.anchor.set(0.5);
-  sp.blendMode = PIXI.BLEND_MODES.NORMAL;
-  sp._pooled = true;
+  sp.texture = tex; sp.visible = true; sp.alpha = 1; sp.tint = 0xffffff;
+  sp.rotation = 0; sp.scale.set(1); sp.anchor.set(0.5);
+  sp.blendMode = PIXI.BLEND_MODES.NORMAL; sp._pooled = true;
   return sp;
 }
 
@@ -410,11 +438,8 @@ function releaseSprite(sp) {
   if (!sp || sp.destroyed) return;
   if (sp.parent) sp.parent.removeChild(sp);
   sp.visible = false;
-  if (spritePool.length < 140) {
-    spritePool.push(sp);
-  } else {
-    sp.destroy({ children: false, texture: false, baseTexture: false });
-  }
+  if (spritePool.length < 140) spritePool.push(sp);
+  else sp.destroy({ children: false, texture: false, baseTexture: false });
 }
 
 function getEmoteTexture(sym, col, size) {
@@ -424,15 +449,11 @@ function getEmoteTexture(sym, col, size) {
   const pad = 12;
   const dim = Math.ceil(size * (sym.length > 1 ? 2.1 : 1.5)) + pad * 2;
   const h = Math.ceil(size * 1.5) + pad * 2;
-  const c = document.createElement('canvas');
-  c.width = dim; c.height = h;
+  const c = document.createElement('canvas'); c.width = dim; c.height = h;
   const g = c.getContext('2d');
   g.font = `900 ${size}px sans-serif`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  g.lineWidth = 4;
-  g.strokeStyle = '#090e1a';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = 4; g.strokeStyle = '#1e293b';
   g.strokeText(sym, dim / 2, h / 2);
   g.fillStyle = col;
   g.fillText(sym, dim / 2, h / 2);
@@ -460,27 +481,25 @@ function preloadAll(onProgress) {
     textures.mist = makeMistTex();
     textures.ring = makeRingTex();
     textures.seatRing = makeSeatRingTex();
-    textures.sunburstGold = makeSunburstTex('rgba(254, 240, 138, 0.68)');
-    textures.sunburstPink = makeSunburstTex('rgba(244, 114, 182, 0.72)');
-    textures.sunburstRed  = makeSunburstTex('rgba(252, 165, 165, 0.70)');
-    textures.glowAmber  = makeRadialGlow(0xfbbf24, 155);
-    textures.glowRose   = makeRadialGlow(0xf43f5e, 160);
-    textures.glowCyan   = makeRadialGlow(0x38bdf8, 160);
-    textures.glowViolet = makeRadialGlow(0xc084fc, 160);
-    textures.glowGreen  = makeRadialGlow(0x10b981, 160);
+    textures.upBadge = makeUpBadgeTex();
+    textures.sunburstGold = makeSunburstTex('rgba(250, 204, 21, 0.56)');
+    textures.sunburstPink = makeSunburstTex('rgba(244, 114, 182, 0.58)');
+    textures.sunburstRed  = makeSunburstTex('rgba(248, 113, 113, 0.58)');
+    textures.glowAmber  = makeRadialGlow(0xfbbf24, 140);
+    textures.glowRose   = makeRadialGlow(0xf43f5e, 140);
+    textures.glowCyan   = makeRadialGlow(0x38bdf8, 140);
+    textures.glowViolet = makeRadialGlow(0xc084fc, 140);
+    textures.glowGreen  = makeRadialGlow(0x10b981, 140);
   });
 }
 
 // =========================================================================
-// 5. UNIVERSAL ROLE CIRCULAR PIE LOADING GAUGE (Quantized Dirty-Cached!)
+// 5. EATVENTURE-STYLE CIRCULAR PIE LOADER & TOY SPEECH BUBBLES
 // =========================================================================
-function drawActionPie(gfx, ratio, color = 0xfacc15, radius = 19) {
+// Exact Screenshot 3 Dark-Circle + Lime-Green Wedge Pie Loader!
+function drawActionPie(gfx, ratio, color = 0x84cc16, radius = 19) {
   if (ratio <= 0.01 || ratio >= 1) {
-    if (gfx.visible) {
-      gfx.visible = false;
-      gfx.clear();
-      gfx._pieKey = '';
-    }
+    if (gfx.visible) { gfx.visible = false; gfx.clear(); gfx._pieKey = ''; }
     return;
   }
   const step = Math.max(1, Math.min(23, Math.round(ratio * 24)));
@@ -490,70 +509,62 @@ function drawActionPie(gfx, ratio, color = 0xfacc15, radius = 19) {
   gfx._pieKey = key;
 
   gfx.clear();
-  gfx.beginFill(0x0b1122, 0.8);
-  gfx.lineStyle(2.2, 0xffffff, 0.42);
+  gfx.beginFill(0x1e293b, 0.92);
+  gfx.lineStyle(2.5, 0xffffff, 0.92);
   gfx.drawCircle(0, 0, radius);
   gfx.endFill();
 
   const start = -Math.PI / 2;
   const end = start + Math.PI * 2 * (step / 24);
   gfx.lineStyle(0);
-  gfx.beginFill(color, 0.96);
+  gfx.beginFill(color, 1.0);
   gfx.moveTo(0, 0);
   gfx.arc(0, 0, radius - 3, start, end);
   gfx.lineTo(0, 0);
   gfx.endFill();
-
-  gfx.lineStyle(2.5, 0xffffff, 0.78);
-  gfx.arc(0, 0, radius - 1.5, start, end);
 }
 
-// Character Node with Centered Overhead Circular Pie Loading Bar!
-function makeCharNode(texKey, scale = 0.40, opts = {}) {
+function makeCharNode(texKey, scale = 0.42, opts = {}) {
   const root = new PIXI.Container();
   let halo = null, badge = null;
 
   if (opts.isVip || opts.isGirl || opts.isMadam) {
     halo = new PIXI.Sprite(opts.isGirl || opts.isMadam ? textures.sunburstPink : textures.sunburstGold);
-    halo.anchor.set(0.5); halo.y = -46; halo.scale.set(0.6);
-    halo.blendMode = PIXI.BLEND_MODES.ADD;
+    halo.anchor.set(0.5); halo.y = -44; halo.scale.set(0.55);
     halo.visible = Boolean(opts.isVip || opts.isMadam);
     root.addChild(halo);
   }
 
   const shadow = new PIXI.Sprite(textures.shadow);
-  shadow.anchor.set(0.5); shadow.scale.set(0.62, 0.48); shadow.y = 2;
+  shadow.anchor.set(0.5); shadow.scale.set(0.68, 0.52); shadow.y = 3;
   root.addChild(shadow);
 
   const sprite = new PIXI.Sprite(textures[texKey]);
   sprite.anchor.set(0.5, 0.94); sprite.scale.set(scale);
   root.addChild(sprite);
 
-  // Overhead Role Loading Pie (centered above head, Reference 3!)
   const workRing = new PIXI.Graphics();
-  workRing.x = 0;
-  workRing.y = -Math.round(230 * scale) - 22;
-  workRing.visible = false;
-  workRing._pieKey = '';
+  workRing.x = 0; workRing.y = -Math.round(210 * scale) - 22;
+  workRing.visible = false; workRing._pieKey = '';
   root.addChild(workRing);
 
   if (opts.isVip) {
     badge = new PIXI.Container();
-    badge.y = -Math.round(230 * scale) - 14;
+    badge.y = -Math.round(210 * scale) - 14;
     const ring = new PIXI.Graphics();
-    ring.beginFill(0xfffbeb, 0.96); ring.lineStyle(3, 0xf59e0b); ring.drawCircle(0, 0, 20); ring.endFill();
-    const seal = new PIXI.Sprite(textures.icon_seal); seal.anchor.set(0.5); seal.scale.set(0.28);
-    const x2 = new PIXI.Sprite(getEmoteTexture('x2', '#fef08a', 12));
+    ring.beginFill(0xffffff, 0.98); ring.lineStyle(3, 0x1e293b); ring.drawCircle(0, 0, 20); ring.endFill();
+    const seal = new PIXI.Sprite(textures.icon_seal); seal.anchor.set(0.5); seal.scale.set(0.24);
+    const x2 = new PIXI.Sprite(getEmoteTexture('x2', '#fde047', 12));
     x2.anchor.set(0.5); x2.x = 16; x2.y = 12;
     badge.addChild(ring, seal, x2);
     root.addChild(badge);
   } else if (opts.isGirl) {
     badge = new PIXI.Container();
-    badge.y = -Math.round(230 * scale) - 16;
+    badge.y = -Math.round(210 * scale) - 16;
     badge.visible = false;
     const ring = new PIXI.Graphics();
-    ring.beginFill(0xfff1f2, 0.98); ring.lineStyle(3, 0xec4899); ring.drawCircle(0, 0, 21); ring.endFill();
-    const ic = new PIXI.Sprite(textures.icon_choice); ic.anchor.set(0.5); ic.scale.set(0.32);
+    ring.beginFill(0xffffff, 0.98); ring.lineStyle(3, 0xec4899); ring.drawCircle(0, 0, 20); ring.endFill();
+    const ic = new PIXI.Sprite(textures.icon_choice); ic.anchor.set(0.5); ic.scale.set(0.26);
     badge.addChild(ring, ic);
     root.addChild(badge);
   }
@@ -561,16 +572,15 @@ function makeCharNode(texKey, scale = 0.40, opts = {}) {
   return { root, shadow, sprite, workRing, baseScale: scale, facing: 1, halo, badge };
 }
 
+// Exact Screenshot 3 Crisp White Speech Bubble + Dark Outline + Blue Count Badge!
 function makeActionBubble(x, y) {
   const c = new PIXI.Container();
   c.x = x; c.y = y; c.visible = false;
 
   const sunburst = new PIXI.Sprite(textures.sunburstGold);
-  sunburst.anchor.set(0.5); sunburst.scale.set(0.86);
-  sunburst.blendMode = PIXI.BLEND_MODES.ADD;
+  sunburst.anchor.set(0.5); sunburst.scale.set(0.8);
   c.addChild(sunburst);
 
-  // Sprite-based radar ring (zero per-frame Graphics.clear!)
   const radar = new PIXI.Sprite(textures.ring);
   radar.anchor.set(0.5); radar.y = -2;
   c.addChild(radar);
@@ -582,11 +592,11 @@ function makeActionBubble(x, y) {
   c.addChild(arc);
 
   const icon = new PIXI.Sprite(textures.icon_choice);
-  icon.anchor.set(0.5); icon.scale.set(0.58); icon.y = -2;
+  icon.anchor.set(0.5); icon.scale.set(0.40); icon.y = -2;
   c.addChild(icon);
 
   const numBadge = new PIXI.Container();
-  numBadge.x = 28; numBadge.y = -28; numBadge.visible = false;
+  numBadge.x = 26; numBadge.y = 22; numBadge.visible = false;
   const nbBg = new PIXI.Graphics();
   const nbTxt = new PIXI.Text('1/2', { fontFamily: 'monospace', fontSize: 13, fontWeight: '900', fill: '#ffffff' });
   nbTxt.anchor.set(0.5);
@@ -594,8 +604,8 @@ function makeActionBubble(x, y) {
   c.addChild(numBadge);
 
   const hand = new PIXI.Sprite(textures.icon_hand);
-  hand.anchor.set(0.45, 0.9);
-  hand.x = 34; hand.y = 42; hand.scale.set(0.56); hand.rotation = -0.22;
+  hand.anchor.set(0.35, 0.2);
+  hand.x = 28; hand.y = 32; hand.scale.set(0.38); hand.rotation = -0.18;
   c.addChild(hand);
 
   return {
@@ -609,7 +619,7 @@ function makeStraightTV(room) {
   const screen = new PIXI.Graphics(); c.addChild(screen);
   const glow = new PIXI.Sprite(room.id % 2 === 0 ? textures.glowRose : textures.glowCyan);
   glow.anchor.set(0.5); glow.x = room.tv.x + room.tv.w / 2; glow.y = room.tv.y + room.tv.h / 2;
-  glow.scale.set(0.46, 0.32); glow.alpha = 0; glow.visible = false; glow.blendMode = PIXI.BLEND_MODES.ADD;
+  glow.scale.set(0.46, 0.30); glow.alpha = 0; glow.visible = false; glow.blendMode = PIXI.BLEND_MODES.ADD;
   c.addChild(glow);
   return { c, screen, glow, tv: room.tv, color: room.glowColor, wasActive: false, lastFrameBucket: -1 };
 }
@@ -618,84 +628,124 @@ function drawStraightTV(tvObj, active, karaokeLv, fever, animTime, seed) {
   if (!active || karaokeLv <= 0) {
     if (tvObj.wasActive) {
       tvObj.screen.clear();
-      tvObj.glow.alpha = 0;
-      tvObj.glow.visible = false;
-      tvObj.wasActive = false;
-      tvObj.lastFrameBucket = -1;
+      tvObj.glow.alpha = 0; tvObj.glow.visible = false;
+      tvObj.wasActive = false; tvObj.lastFrameBucket = -1;
     }
     return;
   }
-  // Throttle animated VU equalizer to crisp 12Hz (5x fewer Graphics rebuilds, punchy LED look!)
   const bucket = Math.floor(animTime * 12);
   if (tvObj.wasActive && tvObj.lastFrameBucket === bucket) return;
-  tvObj.wasActive = true;
-  tvObj.lastFrameBucket = bucket;
+  tvObj.wasActive = true; tvObj.lastFrameBucket = bucket;
 
   tvObj.screen.clear();
   const { x, y, w, h } = tvObj.tv;
-  tvObj.screen.beginFill(fever ? 0x2e1065 : 0x091328, 0.94);
-  tvObj.screen.drawRoundedRect(x, y, w, h, 3); tvObj.screen.endFill();
+  tvObj.screen.beginFill(fever ? 0x3b0764 : 0x0f172a, 0.95);
+  tvObj.screen.drawRoundedRect(x, y, w, h, 4); tvObj.screen.endFill();
   const bars = karaokeLv >= 2 ? 10 : 7, gap = 2.5, bw = (w - gap * (bars + 1)) / bars;
   const pal = (fever || karaokeLv >= 3)
-    ? [0xf43f5e, 0xfbbf24, 0x34d399, 0x38bdf8, 0xc084fc]
-    : [tvObj.color, 0xfbbf24, 0x38bdf8, tvObj.color];
+    ? [0xf43f5e, 0xfbbf24, 0x4ade80, 0x38bdf8, 0xc084fc]
+    : [tvObj.color, 0xfbbf24, 0x38bdf8, 0x4ade80];
   for (let i = 0; i < bars; i++) {
     const bh = 6 + Math.abs(Math.sin(animTime * (fever ? 12 : 6.8 + karaokeLv) + i * 0.95 + seed * 2)) * (h - 10);
     tvObj.screen.beginFill(pal[i % pal.length], 0.96);
     tvObj.screen.drawRoundedRect(x + gap + i * (bw + gap), y + h - 3 - bh, bw, bh, 2);
     tvObj.screen.endFill();
   }
-  tvObj.screen.beginFill(0xffffff, 0.14);
-  tvObj.screen.drawPolygon([x + 2, y + 2, x + w * 0.55, y + 2, x + w * 0.28, y + h - 2, x + 2, y + h - 2]);
-  tvObj.screen.endFill();
   tvObj.glow.visible = true;
-  tvObj.glow.alpha = (fever ? 0.52 : 0.24 + karaokeLv * 0.08) + Math.sin(animTime * 8 + seed) * 0.08;
+  tvObj.glow.alpha = (fever ? 0.48 : 0.22 + karaokeLv * 0.06) + Math.sin(animTime * 8 + seed) * 0.06;
 }
 
 function makeLockOverlay(room) {
   const c = new PIXI.Container();
   const { x, y, w, h } = room.rect;
   const dim = new PIXI.Graphics();
-  dim.beginFill(0x050914, 0.64); dim.lineStyle(2.5, room.glowColor, 0.45);
-  dim.drawRoundedRect(x, y, w, h, 8); dim.endFill();
+  dim.beginFill(0x1e293b, 0.42);
+  dim.lineStyle(3, 0xffffff, 0.65);
+  dim.drawRoundedRect(x + 4, y + 4, w - 8, h - 8, 14);
+  dim.endFill();
   c.addChild(dim);
 
   const cx = x + w / 2, cy = y + h / 2;
   const sunburst = new PIXI.Sprite(textures.sunburstGold);
-  sunburst.anchor.set(0.5); sunburst.x = cx; sunburst.y = cy - 10;
-  sunburst.scale.set(1.08); sunburst.visible = false; sunburst.blendMode = PIXI.BLEND_MODES.ADD;
+  sunburst.anchor.set(0.5); sunburst.x = cx; sunburst.y = cy - 16;
+  sunburst.scale.set(0.95); sunburst.visible = false;
   c.addChild(sunburst);
 
   const lockWrap = new PIXI.Container();
-  lockWrap.x = cx; lockWrap.y = cy - 12;
+  lockWrap.x = cx; lockWrap.y = cy - 16;
   const lockIcon = new PIXI.Sprite(textures.icon_lock);
-  lockIcon.anchor.set(0.5); lockIcon.scale.set(0.76);
+  lockIcon.anchor.set(0.5); lockIcon.scale.set(0.56);
   lockWrap.addChild(lockIcon); c.addChild(lockWrap);
 
-  const pill = new PIXI.Container(); pill.x = cx; pill.y = cy + 52;
+  const pill = new PIXI.Container(); pill.x = cx; pill.y = cy + 48;
   const pBg = new PIXI.Graphics();
-  pBg.beginFill(0x11172d, 0.96); pBg.lineStyle(2.5, 0xfbbf24, 0.95);
-  pBg.drawRoundedRect(-52, -18, 104, 36, 18); pBg.endFill();
-  const coin = new PIXI.Sprite(textures.icon_coin); coin.anchor.set(0.5); coin.scale.set(0.24); coin.x = -24;
-  const priceTxt = new PIXI.Text(String(room.lockCost), { fontFamily: 'monospace', fontSize: 19, fontWeight: '900', fill: '#fde68a' });
+  pBg.beginFill(0xffffff, 0.98); pBg.lineStyle(3, 0x1e293b, 1);
+  pBg.drawRoundedRect(-56, -20, 112, 40, 20); pBg.endFill();
+  const coin = new PIXI.Sprite(textures.icon_coin); coin.anchor.set(0.5); coin.scale.set(0.20); coin.x = -28;
+  const priceTxt = new PIXI.Text(String(room.lockCost), { fontFamily: 'monospace', fontSize: 19, fontWeight: '900', fill: '#0f172a' });
   priceTxt.anchor.set(0.5); priceTxt.x = 12; priceTxt.y = 1;
   pill.addChild(pBg, coin, priceTxt); c.addChild(pill);
 
   const hand = new PIXI.Sprite(textures.icon_hand);
-  hand.anchor.set(0.45, 0.9); hand.x = cx + 44; hand.y = cy + 36;
-  hand.scale.set(0.54); hand.rotation = -0.2; hand.visible = false;
+  hand.anchor.set(0.35, 0.2); hand.x = cx + 40; hand.y = cy + 36;
+  hand.scale.set(0.38); hand.rotation = -0.2; hand.visible = false;
   c.addChild(hand);
 
   return { c, sunburst, lockWrap, priceTxt, hand, lastCanBuy: null };
 }
 
 // =========================================================================
-// 6. WORLD STATE + NEW ROLES (SALES MD, MADAM) & PHYSICAL FACILITIES
+// 6. ROOM LEVEL-UP ECONOMY (Lv.1..25 + Milestones 5/10/15/25) & WORLD STATE
 // =========================================================================
+function getRoomNextLvCost(room) {
+  if (!room.unlocked) return room.lockCost;
+  if (room.lv >= ROOM_MAX_LV) return 0;
+  return Math.round((14 + room.id * 12) * Math.pow(1.22, room.lv - 1));
+}
+
+function getRoomMilestoneMult(lv) {
+  let m = 1;
+  if (lv >= 5) m *= 2;
+  if (lv >= 10) m *= 2;
+  if (lv >= 15) m *= 2;
+  if (lv >= 25) m *= 2;
+  return m;
+}
+
+function getNextMilestone(lv) {
+  for (let i = 0; i < ROOM_MILESTONES.length; i++) {
+    if (lv < ROOM_MILESTONES[i]) return { prev: i === 0 ? 1 : ROOM_MILESTONES[i - 1], next: ROOM_MILESTONES[i] };
+  }
+  return { prev: 25, next: 25 };
+}
+
+function getGlobalRevMult() {
+  const f = game.facilities;
+  return (1 + f.karaoke * 0.25) * (1 + (f.sofa - 1) * 0.25) * (1 + f.lighting * 0.15);
+}
+
+function getRoomProfitMult(room) {
+  const lvGrowth = 1 + Math.max(0, room.lv - 1) * 0.14;
+  const mileMult = getRoomMilestoneMult(room.lv);
+  const boostMult = (game.roomBoosts[room.id] ? 2 : 1) * (room.floor === 2 && game.roomBoosts.floor2 ? 2 : 1);
+  return room.mult * lvGrowth * mileMult * boostMult;
+}
+
+function getRoomDisplayRevenue(room) {
+  const liquorMult = 1 + (game.facilities.liquor - 1) * 0.30;
+  return Math.round(55 * getRoomProfitMult(room) * liquorMult * getGlobalRevMult());
+}
+
+function getRoomPlayDuration(room) {
+  const karaokeSpeed = 1 + game.facilities.karaoke * 0.18;
+  const lvSpeed = 1 + Math.max(0, room.lv - 1) * 0.025;
+  return Math.max(1.8, 3.8 / (karaokeSpeed * lvSpeed));
+}
+
 function createHostessEntity(idx) {
   const style = GIRL_STYLES[idx % GIRL_STYLES.length];
   const slot = GIRL_LOUNGE_SLOTS[idx % GIRL_LOUNGE_SLOTS.length];
-  const node = makeCharNode(style.stand, 0.38, { isGirl: true });
+  const node = makeCharNode(style.stand, 0.39, { isGirl: true });
   node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = Math.round(slot.y);
   layers.entities.addChild(node.root);
 
@@ -709,20 +759,20 @@ function createHostessEntity(idx) {
 
 function createSalesEntity(idx) {
   const slot = SALES_DESK_SLOTS[idx % SALES_DESK_SLOTS.length];
-  const node = makeCharNode('staff_sales', 0.40);
+  const node = makeCharNode('staff_sales', 0.42);
   node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = Math.round(slot.y);
-  node.facing = -1;
+  node.facing = 1;
   layers.entities.addChild(node.root);
   return {
     uid: nextUid++, node, x: slot.x, y: slot.y,
-    cycleMax: idx === 0 ? 4.2 : 3.6,
+    cycleMax: idx === 0 ? 4.2 : 3.5,
     cycleTimer: 1.4 + idx * 0.8
   };
 }
 
 function createMadamEntity(idx) {
   const slot = MADAM_PATROL_SLOTS[idx % MADAM_PATROL_SLOTS.length];
-  const node = makeCharNode('staff_madam', 0.41, { isMadam: true });
+  const node = makeCharNode('staff_madam', 0.42, { isMadam: true });
   node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = Math.round(slot.y);
   layers.entities.addChild(node.root);
   return {
@@ -743,18 +793,18 @@ function createWorldState() {
   clearLayer(layers.links);
 
   const barGlow = new PIXI.Sprite(textures.glowAmber);
-  barGlow.anchor.set(0.5); barGlow.x = 530; barGlow.y = 140;
-  barGlow.scale.set(1.15, 0.78); barGlow.alpha = 0.40; barGlow.blendMode = PIXI.BLEND_MODES.ADD;
+  barGlow.anchor.set(0.5); barGlow.x = 550; barGlow.y = 175;
+  barGlow.scale.set(1.0, 0.72); barGlow.alpha = 0.22; barGlow.blendMode = PIXI.BLEND_MODES.ADD;
   layers.lights.addChild(barGlow);
 
   const doorFlare = new PIXI.Sprite(textures.glowAmber);
-  doorFlare.anchor.set(0.5); doorFlare.x = 146; doorFlare.y = 95;
-  doorFlare.scale.set(0.9); doorFlare.alpha = 0; doorFlare.visible = false; doorFlare.blendMode = PIXI.BLEND_MODES.ADD;
+  doorFlare.anchor.set(0.5); doorFlare.x = 198; doorFlare.y = 80;
+  doorFlare.scale.set(0.85); doorFlare.alpha = 0; doorFlare.visible = false; doorFlare.blendMode = PIXI.BLEND_MODES.ADD;
   layers.lights.addChild(doorFlare);
 
   const makeBeam = (x, col) => {
     const g = new PIXI.Graphics();
-    g.beginFill(col, 0.14); g.moveTo(0, 0); g.lineTo(-115, 1080); g.lineTo(115, 1080); g.closePath();
+    g.beginFill(col, 0.12); g.moveTo(0, 0); g.lineTo(-105, 1080); g.lineTo(105, 1080); g.closePath();
     g.endFill(); g.x = x; g.y = -40; g.blendMode = PIXI.BLEND_MODES.ADD; g.visible = false;
     return g;
   };
@@ -762,31 +812,31 @@ function createWorldState() {
   const beamR = makeBeam(600, 0xfbbf24);
   layers.lights.addChild(beamL, beamR);
 
-  // Physical Lounge-Wide Facility Props (HIDDEN until player installs them!)
+  // Physical Lounge-Wide 3D Toy Facility Props (HIDDEN until installed!)
   const valetProp = new PIXI.Sprite(textures.prop_valet);
   valetProp.anchor.set(0.5, 0.9);
-  valetProp.x = 204; valetProp.y = 160; valetProp.scale.set(0.36); valetProp.zIndex = 160;
+  valetProp.x = 122; valetProp.y = 152; valetProp.scale.set(0.42); valetProp.zIndex = 152;
   valetProp.visible = false;
   layers.entities.addChild(valetProp);
 
   const lightRigProp = new PIXI.Sprite(textures.prop_lighting);
   lightRigProp.anchor.set(0.5, 0.5);
-  lightRigProp.x = 360; lightRigProp.y = 342; lightRigProp.scale.set(0.48); lightRigProp.zIndex = 342;
+  lightRigProp.x = 358; lightRigProp.y = 72; lightRigProp.scale.set(0.42); lightRigProp.zIndex = 80;
   lightRigProp.visible = false;
   layers.entities.addChild(lightRigProp);
 
-  // 8 Rooms (ONLY Room 0 / 101호 is unlocked at start!)
+  // 8 Rooms (ONLY Room 0 / 101호 starts unlocked at Lv.1!)
   const rooms = ROOM_CONFIGS.map((cfg) => {
     const gTex = cfg.id % 4 === 0 ? textures.glowRose : cfg.id % 4 === 1 ? textures.glowCyan : cfg.id % 4 === 2 ? textures.glowAmber : textures.glowViolet;
     const glow = new PIXI.Sprite(gTex);
     glow.anchor.set(0.5); glow.x = cfg.rect.x + cfg.rect.w / 2; glow.y = cfg.rect.y + cfg.rect.h / 2;
-    glow.scale.set(1.06, 0.98); glow.alpha = cfg.unlocked ? 0.20 : 0; glow.visible = cfg.unlocked; glow.blendMode = PIXI.BLEND_MODES.ADD;
+    glow.scale.set(0.95, 0.92); glow.alpha = cfg.unlocked ? 0.14 : 0; glow.visible = cfg.unlocked; glow.blendMode = PIXI.BLEND_MODES.ADD;
     layers.lights.addChild(glow);
 
     const tv = makeStraightTV(cfg);
     layers.tvs.addChild(tv.c);
 
-    // Physical Room Facility Sprites (HIDDEN until Karaoke / Speaker installed!)
+    // Physical Room Toy Props (Karaoke + Gold Speaker)
     const karaokeProp = new PIXI.Sprite(textures.prop_karaoke);
     karaokeProp.anchor.set(0.5, 0.9);
     karaokeProp.x = cfg.karaokePos.x; karaokeProp.y = cfg.karaokePos.y;
@@ -797,51 +847,56 @@ function createWorldState() {
     const speakerProp = new PIXI.Sprite(textures.prop_speaker);
     speakerProp.anchor.set(0.5, 0.9);
     speakerProp.x = cfg.speakerPos.x; speakerProp.y = cfg.speakerPos.y;
-    speakerProp.scale.set(0.31); speakerProp.zIndex = cfg.speakerPos.y;
+    speakerProp.scale.set(0.30); speakerProp.zIndex = cfg.speakerPos.y;
     speakerProp.visible = false;
     layers.entities.addChild(speakerProp);
 
-    // Room Star Badge (visible when room upgraded to Lv.2~3!)
-    const starTxt = new PIXI.Text('', { fontFamily: 'sans-serif', fontSize: 13, fontWeight: '900', fill: '#fde047', stroke: '#451a03', strokeThickness: 3.5 });
+    // Crisp Room Level Pill Label above TV (e.g. "101호 Lv.1")
+    const starTxt = new PIXI.Text(`${cfg.name} Lv.1`, {
+      fontFamily: 'sans-serif', fontSize: 12.5, fontWeight: '900',
+      fill: '#ffffff', stroke: '#1e293b', strokeThickness: 4
+    });
     starTxt.anchor.set(0.5);
-    starTxt.x = cfg.tv.x + cfg.tv.w / 2; starTxt.y = cfg.tv.y - 10;
-    starTxt.visible = false;
+    starTxt.x = cfg.tv.x + cfg.tv.w / 2; starTxt.y = cfg.tv.y - 12;
+    starTxt.visible = cfg.unlocked;
     layers.bars.addChild(starTxt);
 
-    // Foreground Table Depth Cutout
+    // Foreground Coffee Table Depth Cutout
     const tableFg = new PIXI.Sprite(textures[cfg.tableFg.key]);
     tableFg.x = cfg.tableFg.x; tableFg.y = cfg.tableFg.y; tableFg.zIndex = cfg.tableFg.z;
     layers.entities.addChild(tableFg);
 
     const tableDrink = new PIXI.Sprite(textures.icon_whiskey);
     tableDrink.anchor.set(0.5, 0.85);
-    tableDrink.x = cfg.tablePos.x; tableDrink.y = cfg.tablePos.y + 4;
-    tableDrink.scale.set(0.36); tableDrink.zIndex = cfg.tableFg.z + 2; tableDrink.visible = false;
+    tableDrink.x = cfg.tablePos.x; tableDrink.y = cfg.tablePos.y + 8;
+    tableDrink.scale.set(0.30); tableDrink.zIndex = cfg.tableFg.z + 2; tableDrink.visible = false;
     layers.entities.addChild(tableDrink);
 
-    // Sprite-based empty seat ring (zero per-frame Graphics.clear!)
+    // Exact Screenshot 4 Bouncing Red Circle Up-Arrow Badge on Room Table!
+    const upBadge = new PIXI.Sprite(textures.upBadge);
+    upBadge.anchor.set(0.5);
+    upBadge.x = cfg.upBadgePos.x; upBadge.y = cfg.upBadgePos.y;
+    upBadge.scale.set(0.56);
+    upBadge.visible = false;
+    layers.bubbles.addChild(upBadge);
+
     const emptySeatRing = new PIXI.Sprite(textures.seatRing);
-    emptySeatRing.anchor.set(0.5);
-    emptySeatRing.visible = false;
+    emptySeatRing.anchor.set(0.5); emptySeatRing.visible = false;
     layers.bars.addChild(emptySeatRing);
 
-    // Sprite-based play progress bar (zero per-frame Graphics.clear!)
     const playBar = new PIXI.Container();
-    playBar.x = cfg.tv.x + 17;
-    playBar.y = cfg.tv.y + cfg.tv.h + 7;
+    playBar.x = cfg.tv.x + 21; playBar.y = cfg.tv.y + cfg.tv.h + 6;
     playBar.visible = false;
     const pbBg = new PIXI.Sprite(PIXI.Texture.WHITE);
-    pbBg.width = 68; pbBg.height = 7; pbBg.tint = 0x090e1d; pbBg.alpha = 0.88;
+    pbBg.width = 68; pbBg.height = 7; pbBg.tint = 0x1e293b; pbBg.alpha = 0.9;
     const pbFill = new PIXI.Sprite(PIXI.Texture.WHITE);
-    pbFill.x = 1; pbFill.y = 1; pbFill.width = 1; pbFill.height = 5; pbFill.tint = 0x38bdf8; pbFill.alpha = 0.96;
+    pbFill.x = 1; pbFill.y = 1; pbFill.width = 1; pbFill.height = 5; pbFill.tint = 0x84cc16; pbFill.alpha = 1;
     playBar.addChild(pbBg, pbFill);
     playBar.fill = pbFill;
     layers.bars.addChild(playBar);
 
-    // Room Role Pie Gauge (shows during Choice lineup & active Playing!)
     const rolePie = new PIXI.Graphics();
-    rolePie.visible = false;
-    rolePie._pieKey = '';
+    rolePie.visible = false; rolePie._pieKey = '';
     layers.bars.addChild(rolePie);
 
     const bubble = makeActionBubble(cfg.bubblePos.x, cfg.bubblePos.y);
@@ -853,21 +908,19 @@ function createWorldState() {
 
     return {
       ...cfg,
-      lv: cfg.unlocked ? 1 : 0, // 0 = locked, 1..3 = unlocked & upgraded!
+      lv: cfg.unlocked ? 1 : 0,
       state: 'empty',
       guest: null,
       maleNodes: [],
       neededGirls: 0,
       assignedGirls: [],
       choiceGirls: [],
-      choiceTimer: 0,
-      choiceMaxTimer: 1.15,
-      autoChoiceDelay: 0,
+      choiceTimer: 0, choiceMaxTimer: 1.15, autoChoiceDelay: 0,
       timer: 0, maxTimer: 0,
       eventTimer: 0, maxEventTimer: 0,
       champagneTaps: 0, billAmount: 0, drinksServed: 0,
       glow, tv, karaokeProp, speakerProp, starTxt,
-      tableFg, tableDrink, emptySeatRing, playBar, rolePie, bubble, lockOverlay
+      tableFg, tableDrink, upBadge, emptySeatRing, playBar, rolePie, bubble, lockOverlay
     };
   });
 
@@ -875,47 +928,40 @@ function createWorldState() {
   linkGfx._hadLink = false;
   layers.links.addChild(linkGfx);
 
-  const lucyNode = makeCharNode('lucy_idle', 0.43);
+  const lucyNode = makeCharNode('lucy_idle', 0.44);
   lucyNode.root.x = WP.HALL_TOP.x; lucyNode.root.y = WP.HALL_TOP.y; lucyNode.root.zIndex = Math.round(lucyNode.root.y);
   layers.entities.addChild(lucyNode.root);
 
-  const wNode = makeCharNode('waiter', 0.41);
+  const wNode = makeCharNode('waiter', 0.42);
   wNode.root.x = WP.BAR.x; wNode.root.y = WP.BAR.y; wNode.root.zIndex = Math.round(wNode.root.y);
   layers.entities.addChild(wNode.root);
 
   const girls = [0, 1, 2].map((i) => createHostessEntity(i));
 
   return {
-    mode: 'intro', // intro | tutorial | playing | paused | ended
+    mode: 'intro',
     elapsed: 0, animTime: 0, hudTimer: 0,
     camY: 0, targetCamY: 0,
-    cash: 60, totalEarned: 60,
+    cash: 60, totalEarned: 60, gems: 0,
     combo: 0, maxCombo: 0, servedTeams: 0, rechoiceCount: 0, sealCount: 0,
     feverGauge: 15, feverTimer: 0,
     shakeTime: 0, shakePower: 0, doorFlareAlpha: 0,
-    spawnTimer: 1.6, autoSeatTimer: 0.25,
-    // Installable & Upgradable Facilities (0 = Not yet installed!)
-    facilities: {
-      karaoke: 0,   // Starts OFF! Install to turn on TV Karaoke + 3D Karaoke Machine!
-      lighting: 0,  // Starts OFF! Install to add Club Spotlight Rig + Fever boost!
-      speaker: 0,   // Starts OFF! Install to place 3D Gold Speakers in all open rooms!
-      valet: 0,     // Starts OFF! Install to place VIP Valet Podium at lobby entrance!
-      liquor: 1,    // Starts Lv.1 (Whiskey -> Champagne Tower)
-      sofa: 1       // Starts Lv.1 (VIP Sofa & Table payout)
-    },
+    spawnTimer: 1.5, autoSeatTimer: 0.25,
+    facilities: { karaoke: 0, lighting: 0, speaker: 0, valet: 0, liquor: 1, sofa: 1 },
+    roomBoosts: {}, // { 0: true, 1: true, ..., floor2: true } for Screenshot-5 x2 profit cards!
     upgrades: { girls: 3, waiters: 1, sales: 0, madams: 0, openRooms: 1 },
     rooms, linkGfx, barGlow, doorFlare, beamL, beamR, valetProp, lightRigProp,
     waiting: [], walkingGuests: [], girls,
     lucy: {
       node: lucyNode, x: WP.HALL_TOP.x, y: WP.HALL_TOP.y,
-      zone: 'HALL', path: [], walkPhase: 0, carryingDrink: false,
-      busyTimer: 0, busyMax: 0.55, busyKind: 'serve', busyColor: 0xfacc15,
+      zone: 'HALL', path: [], walkPhase: 0, carryingDrink: false, idleZTimer: 0,
+      busyTimer: 0, busyMax: 0.55, busyKind: 'serve', busyColor: 0x84cc16,
       pendingRoomId: undefined, task: null, priorityQueue: []
     },
     waiters: [{
       node: wNode, x: WP.BAR.x, y: WP.BAR.y,
-      zone: 'BAR', path: [], walkPhase: 0,
-      busyTimer: 0, busyMax: 0.55, busyKind: 'serve', busyColor: 0xfacc15,
+      zone: 'BAR', path: [], walkPhase: 0, idleZTimer: 0.8,
+      busyTimer: 0, busyMax: 0.55, busyKind: 'serve', busyColor: 0x84cc16,
       pendingRoomId: undefined, task: null
     }],
     salesTeam: [],
@@ -924,7 +970,6 @@ function createWorldState() {
   };
 }
 
-// Sync physical facility props on the PixiJS map whenever something is installed or unlocked!
 function syncFacilityVisuals() {
   if (!game) return;
   game.valetProp.visible = game.facilities.valet > 0;
@@ -932,10 +977,11 @@ function syncFacilityVisuals() {
   game.rooms.forEach((r) => {
     r.karaokeProp.visible = r.unlocked && game.facilities.karaoke > 0;
     r.speakerProp.visible = r.unlocked && game.facilities.speaker > 0;
-    if (r.unlocked && r.lv >= 2) {
+    if (r.unlocked) {
       r.starTxt.visible = true;
-      const stars = '★'.repeat(r.lv);
-      if (r.starTxt.text !== stars) r.starTxt.text = stars;
+      const stars = r.lv >= 25 ? ' ★★★' : r.lv >= 15 ? ' ★★' : r.lv >= 5 ? ' ★' : '';
+      const label = `${r.name} Lv.${r.lv}${stars}`;
+      if (r.starTxt.text !== label) r.starTxt.text = label;
     } else {
       r.starTxt.visible = false;
     }
@@ -946,7 +992,7 @@ function syncFacilityVisuals() {
 // =========================================================================
 // 7. POOLED, ZERO-LEAK JUICY VISUAL EFFECTS
 // =========================================================================
-function triggerShake(power = 7, dur = 0.22) {
+function triggerShake(power = 6, dur = 0.20) {
   game.shakePower = Math.max(game.shakePower, power);
   game.shakeTime = Math.max(game.shakeTime, dur);
 }
@@ -958,61 +1004,63 @@ function addFever(amt) {
 function spawnSparkles(x, y, tint = 0xfbbf24, count = 12) {
   const roomLeft = MAX_VFX - game.vfxList.length;
   if (roomLeft <= 0) return;
-  const n = Math.min(count, roomLeft, 18);
+  const n = Math.min(count, roomLeft, 16);
   for (let i = 0; i < n; i++) {
     const sp = acquireSprite(textures.sparkle);
     sp.x = x; sp.y = y; sp.tint = tint; sp.blendMode = PIXI.BLEND_MODES.ADD;
-    const sc = 0.28 + Math.random() * 0.46; sp.scale.set(sc);
+    const sc = 0.28 + Math.random() * 0.44; sp.scale.set(sc);
     const ang = (Math.PI * 2 * i) / n + Math.random() * 0.5;
-    const spd = 75 + Math.random() * 155;
+    const spd = 75 + Math.random() * 145;
     layers.vfx.addChild(sp);
-    game.vfxList.push({ sprite: sp, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 55, vr: (Math.random() - 0.5) * 9, life: 0.48 + Math.random() * 0.28, maxLife: 0.76, baseScale: sc });
+    game.vfxList.push({ sprite: sp, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 55, vr: (Math.random() - 0.5) * 9, life: 0.45 + Math.random() * 0.26, maxLife: 0.72, baseScale: sc });
   }
 }
 
-function spawnShockwave(x, y, color = 0xfbbf24, maxScale = 4.0) {
+function spawnShockwave(x, y, color = 0x38bdf8, maxScale = 3.6) {
   if (game.vfxList.length >= MAX_VFX) return;
   const sp = acquireSprite(textures.ring);
-  sp.x = x; sp.y = y; sp.tint = color; sp.alpha = 0.95;
+  sp.x = x; sp.y = y; sp.tint = color; sp.alpha = 0.92;
   sp.scale.set(0.55);
   layers.vfx.addChild(sp);
-  game.vfxList.push({ sprite: sp, vx: 0, vy: 0, vr: 0, life: 0.38, maxLife: 0.38, ripple: true, maxScale, baseScale: 0.55 });
+  game.vfxList.push({ sprite: sp, vx: 0, vy: 0, vr: 0, life: 0.36, maxLife: 0.36, ripple: true, maxScale, baseScale: 0.55 });
 }
 
 function spawnIceMist(x, y) {
   if (game.vfxList.length >= MAX_VFX) return;
   const sp = acquireSprite(textures.mist);
-  sp.x = x + (Math.random() - 0.5) * 26; sp.y = y - 10;
-  sp.scale.set(0.35); sp.alpha = 0.42;
+  sp.x = x + (Math.random() - 0.5) * 24; sp.y = y - 10;
+  sp.scale.set(0.32); sp.alpha = 0.38;
   layers.vfx.addChild(sp);
-  game.vfxList.push({ sprite: sp, vx: (Math.random() - 0.5) * 14, vy: -26 - Math.random() * 16, vr: 0.4, life: 0.85, maxLife: 0.85, baseScale: 0.55, mist: true });
+  game.vfxList.push({ sprite: sp, vx: (Math.random() - 0.5) * 14, vy: -24 - Math.random() * 14, vr: 0.4, life: 0.80, maxLife: 0.80, baseScale: 0.52, mist: true });
 }
 
 function spawnEmote(x, y, sym, col, size = 20) {
   if (game.floats.length >= MAX_FLOATS) return;
   const sp = acquireSprite(getEmoteTexture(sym, col, size));
-  sp.x = x + (Math.random() - 0.5) * 26; sp.y = y - 50;
+  sp.x = x + (Math.random() - 0.5) * 20; sp.y = y - 48;
   layers.vfx.addChild(sp);
-  game.floats.push({ sprite: sp, vy: -42, life: 0.92, maxLife: 0.92, sway: Math.random() * 6, isOwnedText: false });
+  game.floats.push({ sprite: sp, vy: -38, life: 0.90, maxLife: 0.90, sway: Math.random() * 6, isOwnedText: false });
 }
 
-function spawnCoinMagnet(x, y, count = 8) {
+function spawnCoinMagnet(x, y, count = 8, isDiamond = false) {
   const roomLeft = MAX_COINS - game.coins.length;
   if (roomLeft <= 0) return;
   const n = Math.min(count, roomLeft, 10);
+  const tex = isDiamond ? textures.icon_diamond : textures.icon_coin;
+  const tx = isDiamond ? 230 : 95;
   for (let i = 0; i < n; i++) {
-    const sp = acquireSprite(textures.icon_coin);
-    sp.x = x + (Math.random() - 0.5) * 44; sp.y = y + (Math.random() - 0.5) * 24;
-    sp.scale.set(0.27); layers.vfx.addChild(sp);
+    const sp = acquireSprite(tex);
+    sp.x = x + (Math.random() - 0.5) * 40; sp.y = y + (Math.random() - 0.5) * 22;
+    sp.scale.set(0.24); layers.vfx.addChild(sp);
     game.coins.push({
       sprite: sp, sx: sp.x, sy: sp.y,
-      cx: sp.x + (Math.random() - 0.5) * 180, cy: sp.y - 120 - Math.random() * 85,
-      tx: 115, ty: game.camY - 24, t: -i * 0.04, dur: 0.58 + Math.random() * 0.14
+      cx: sp.x + (Math.random() - 0.5) * 160, cy: sp.y - 110 - Math.random() * 80,
+      tx, ty: game.camY - 24, t: -i * 0.04, dur: 0.55 + Math.random() * 0.14
     });
   }
 }
 
-function spawnNumPop(x, y, text, color = '#fde68a', size = 28) {
+function spawnNumPop(x, y, text, color = '#fde047', size = 27) {
   if (game.floats.length >= MAX_FLOATS) {
     const oldest = game.floats.shift();
     if (oldest) {
@@ -1022,18 +1070,18 @@ function spawnNumPop(x, y, text, color = '#fde68a', size = 28) {
   }
   const t = new PIXI.Text(text, {
     fontFamily: 'monospace', fontSize: size, fontWeight: '900',
-    fill: color, stroke: '#090e1a', strokeThickness: 5.5
+    fill: color, stroke: '#1e293b', strokeThickness: 5.5
   });
   t.anchor.set(0.5); t.x = x; t.y = y; layers.vfx.addChild(t);
-  game.floats.push({ sprite: t, vy: -70, life: 1.0, maxLife: 1.0, isOwnedText: true });
+  game.floats.push({ sprite: t, vy: -68, life: 1.0, maxLife: 1.0, isOwnedText: true });
 }
 
 function spawnSealStamp(x, y) {
   const sp = acquireSprite(textures.icon_seal);
-  sp.x = x; sp.y = y - 16; sp.scale.set(2.4); sp.rotation = -0.18;
+  sp.x = x; sp.y = y - 16; sp.scale.set(1.8); sp.rotation = -0.18;
   layers.vfx.addChild(sp);
-  game.stamps.push({ sp, life: 0.92, maxLife: 0.92 });
-  spawnShockwave(x, y - 16, 0xfbbf24, 4.4);
+  game.stamps.push({ sp, life: 0.90, maxLife: 0.90 });
+  spawnShockwave(x, y - 16, 0xfbbf24, 4.2);
 }
 
 // =========================================================================
@@ -1050,20 +1098,20 @@ function animateChar(node, isMoving, walkPhase, animTime, isLucy, carryingDrink)
   }
   if (node.halo && node.halo.visible) node.halo.rotation += 0.03;
   if (node.badge && node.badge.visible) {
-    const beat = 1 + Math.sin(animTime * 9) * 0.12;
+    const beat = 1 + Math.sin(animTime * 9) * 0.10;
     node.badge.scale.set(beat);
   }
 
   if (isMoving) {
     const hop = Math.abs(Math.sin(walkPhase));
-    node.sprite.scale.set(node.facing * base * (1 - hop * 0.045), base * (1 + hop * 0.075));
-    node.sprite.y = -hop * 10; node.sprite.rotation = Math.sin(walkPhase) * 0.065;
-    node.shadow.scale.set(0.62 - hop * 0.12, 0.48 - hop * 0.09);
+    node.sprite.scale.set(node.facing * base * (1 - hop * 0.05), base * (1 + hop * 0.085));
+    node.sprite.y = -hop * 10; node.sprite.rotation = Math.sin(walkPhase) * 0.075;
+    node.shadow.scale.set(0.68 - hop * 0.14, 0.52 - hop * 0.10);
   } else {
     const b = Math.sin(animTime * 4.2 + node.root.x * 0.05);
     node.sprite.scale.set(node.facing * base * (1 + b * 0.018), base * (1 - b * 0.018));
     node.sprite.y = 0; node.sprite.rotation = 0;
-    node.shadow.scale.set(0.62, 0.48);
+    node.shadow.scale.set(0.68, 0.52);
   }
 }
 
@@ -1089,11 +1137,6 @@ function followPath(ent, speed, dt) {
 // =========================================================================
 // 9. CORE DRINKS-FIRST -> CHOICE -> COUPLE SEATING -> RE-CHOICE ENGINE
 // =========================================================================
-function getGlobalRevMult() {
-  const f = game.facilities;
-  return (1 + f.karaoke * 0.20) * (1 + (f.sofa - 1) * 0.25) * (1 + f.lighting * 0.12);
-}
-
 function spawnMaleGuest(forceVip = false, forcedIndex = -1) {
   const freeSlot = WAIT_SLOTS.findIndex((_, idx) => !game.waiting.some((g) => g.slotIdx === idx));
   if (freeSlot === -1) return false;
@@ -1107,13 +1150,13 @@ function spawnMaleGuest(forceVip = false, forcedIndex = -1) {
   else if (roll < 0.88) type = MALE_GUEST_CATALOG[2];
   else type = MALE_GUEST_CATALOG[3];
 
-  const node = makeCharNode(type.key, type.isVip ? 0.43 : 0.40, { isVip: type.isVip });
+  const node = makeCharNode(type.key, type.isVip ? 0.44 : 0.41, { isVip: type.isVip });
   node.root.x = WP.ENTRANCE.x; node.root.y = WP.ENTRANCE.y; node.root.zIndex = Math.round(node.root.y);
   layers.entities.addChild(node.root);
 
-  game.doorFlareAlpha = type.isVip ? 1.0 : 0.55;
+  game.doorFlareAlpha = type.isVip ? 0.9 : 0.45;
   game.doorFlare.visible = true;
-  if (type.isVip) { AudioEngine.play('vip'); spawnSparkles(WP.ENTRANCE.x, WP.ENTRANCE.y + 10, 0xfbbf24, 14); }
+  if (type.isVip) { AudioEngine.play('vip'); spawnSparkles(WP.ENTRANCE.x, WP.ENTRANCE.y + 10, 0xfbbf24, 12); }
   else AudioEngine.play('door');
 
   const slot = WAIT_SLOTS[freeSlot];
@@ -1132,24 +1175,24 @@ function seatMaleGuestInRoom(guestUid, roomId, vipEscortBonus = false, bonusAmt 
   if (idx === -1 || !room || !room.unlocked || room.state !== 'empty') return false;
 
   const g = game.waiting.splice(idx, 1)[0];
-  g.node.workRing.visible = false;
-  const liquorMult = 1 + (game.facilities.liquor - 1) * 0.28;
-  const roomLvMult = 1 + Math.max(0, room.lv - 1) * 0.25;
-  room.state = 'drink_first'; // Drinks ALWAYS enter first, THEN hostess choice!
+  drawActionPie(g.node.workRing, 0);
+  const liquorMult = 1 + (game.facilities.liquor - 1) * 0.30;
+  room.state = 'drink_first';
   room.guest = g.type;
   room.neededGirls = g.type.count;
   room.assignedGirls = [];
   room.choiceGirls = [];
-  room.autoChoiceDelay = 1.6;
-  room.billAmount = Math.round(g.type.pay * room.mult * roomLvMult * liquorMult * getGlobalRevMult()) + (vipEscortBonus ? 75 : 0);
+  room.autoChoiceDelay = 1.5;
+  room.billAmount = Math.round(g.type.pay * getRoomProfitMult(room) * liquorMult * getGlobalRevMult()) + (vipEscortBonus ? 75 : 0);
   room.drinksServed = 0;
 
   if (vipEscortBonus) {
-    game.cash += bonusAmt; game.totalEarned += bonusAmt; addFever(20);
+    game.cash += bonusAmt; game.totalEarned += bonusAmt; addFever(18);
     AudioEngine.play('vip');
-    spawnShockwave(g.x, g.y - 30, 0xfbbf24, 3.2);
-    spawnCoinMagnet(g.x, g.y - 30, 7);
-    spawnNumPop(g.x, g.y - 68, `+${bonusAmt}`, '#fef08a', 26);
+    spawnShockwave(g.x, g.y - 30, 0xfbbf24, 3.0);
+    spawnCoinMagnet(g.x, g.y - 30, 6);
+    spawnNumPop(g.x, g.y - 64, `+${bonusAmt}`, '#fde047', 25);
+    syncHudDom(false);
   }
 
   const walkPath = buildPath('QUEUE', room.id, room, room.maleSeats[0]);
@@ -1190,7 +1233,7 @@ function startRoomChoice(room, playerTapped = false) {
 
   room.state = 'choosing';
   room.choiceGirls = selectedLineup;
-  room.choiceMaxTimer = 1.15;
+  room.choiceMaxTimer = 1.1;
   room.choiceTimer = room.choiceMaxTimer;
 
   selectedLineup.forEach((girl, idx) => {
@@ -1208,7 +1251,7 @@ function startRoomChoice(room, playerTapped = false) {
   if (playerTapped) {
     addFever(12);
     AudioEngine.play('heart');
-    spawnShockwave(room.bubblePos.x, room.bubblePos.y, 0xec4899, 3.0);
+    spawnShockwave(room.bubblePos.x, room.bubblePos.y, 0xec4899, 2.8);
   }
   return true;
 }
@@ -1224,9 +1267,9 @@ function resolveRoomChoice(room) {
   let pickCount = 1;
   if (room.neededGirls >= 2) {
     if (game.servedTeams === 0 && lineup.length >= 2) {
-      pickCount = 2; // First team matches full 2/2 couples for crisp onboarding & fast cashout!
+      pickCount = 2;
     } else {
-      const makePartial = lineup.length === 1 || Math.random() < 0.56;
+      const makePartial = lineup.length === 1 || Math.random() < 0.54;
       pickCount = makePartial ? 1 : 2;
     }
   }
@@ -1236,21 +1279,18 @@ function resolveRoomChoice(room) {
   chosen.forEach((girl) => seatGirlInRoom(girl, room, false));
   rejected.forEach((girl) => sendGirlHome(girl));
 
-  // Drinks already served in drink_first -> enter active Playing phase!
-  const karaokeSpeed = 1 + game.facilities.karaoke * 0.18;
   room.state = 'playing';
-  const baseDur = (game.servedTeams === 0) ? 3.2 : (3.5 + Math.random() * 1.1);
-  room.timer = Math.max(2.0, baseDur / karaokeSpeed);
-  room.maxTimer = room.timer;
+  const dur = getRoomPlayDuration(room) * (game.servedTeams === 0 ? 0.85 : 1.0);
+  room.timer = dur;
+  room.maxTimer = dur;
 
   room.maleNodes.forEach((mn, idx) => {
-    if (idx < pickCount) spawnEmote(mn.root.x, mn.root.y, '♥', '#f472b6', 24);
+    if (idx < pickCount) spawnEmote(mn.root.x, mn.root.y, '♥', '#f472b6', 22);
   });
-  if (pickCount < room.neededGirls) {
-    AudioEngine.play('tap');
-  } else {
+  if (pickCount < room.neededGirls) AudioEngine.play('tap');
+  else {
     AudioEngine.play('heart');
-    spawnSparkles(room.tablePos.x, room.tablePos.y - 20, 0xf472b6, 14);
+    spawnSparkles(room.tablePos.x, room.tablePos.y - 20, 0xf472b6, 12);
   }
 }
 
@@ -1273,22 +1313,23 @@ function seatGirlInRoom(girl, room, isRechoiceBonus) {
   girl.node.facing = st.flip;
   girl.node.root.x = st.x;
   girl.node.root.y = st.y;
-  girl.node.root.zIndex = st.y;
+  girl.node.root.zIndex = Math.round(st.y);
 
   if (isRechoiceBonus) {
     game.rechoiceCount += 1;
-    const spkMult = 1 + game.facilities.speaker * 0.25;
+    const spkMult = 1 + game.facilities.speaker * 0.30;
     const bonus = Math.round((game.feverTimer > 0 ? 110 : 60) * spkMult);
     game.cash += bonus; game.totalEarned += bonus;
     room.billAmount = Math.round(room.billAmount * 1.45);
     addFever(22);
     AudioEngine.play('rechoice');
-    triggerShake(5.5, 0.2);
-    spawnShockwave(st.x, st.y - 30, 0xec4899, 4.0);
-    spawnSparkles(st.x, st.y - 30, 0xfbbf24, 20);
-    spawnEmote(st.x, st.y - 20, '♥♥', '#f472b6', 26);
-    spawnCoinMagnet(st.x, st.y - 30, 9);
-    spawnNumPop(room.tablePos.x, room.tablePos.y - 54, `+${bonus}`, '#f9a8d4', 28);
+    triggerShake(5, 0.18);
+    spawnShockwave(st.x, st.y - 28, 0xec4899, 3.6);
+    spawnSparkles(st.x, st.y - 28, 0xfbbf24, 16);
+    spawnEmote(st.x, st.y - 18, '♥♥', '#f472b6', 24);
+    spawnCoinMagnet(st.x, st.y - 28, 8);
+    spawnNumPop(room.tablePos.x, room.tablePos.y - 52, `+${bonus}`, '#f9a8d4', 26);
+    syncHudDom(false);
   }
 }
 
@@ -1316,17 +1357,14 @@ function triggerRechoiceForRoom(room, specificGirl = null) {
   room.choiceGirls = [girl];
 
   AudioEngine.play('heart');
-  spawnShockwave(girl.x, girl.y - 30, 0xec4899, 2.8);
+  spawnShockwave(girl.x, girl.y - 28, 0xec4899, 2.6);
   return true;
 }
 
 function sendGirlHome(girl) {
   girl.state = 'returning';
-  girl.roomId = null;
-  girl.seatIdx = -1;
-  girl.freeTimer = 0;
-  girl.node.halo.visible = false;
-  girl.node.badge.visible = false;
+  girl.roomId = null; girl.seatIdx = -1; girl.freeTimer = 0;
+  girl.node.halo.visible = false; girl.node.badge.visible = false;
   girl.node.sprite.texture = textures[girl.style.stand];
   girl.node.shadow.visible = true;
   girl.path = buildPath(girl.zone, 'GIRL_HUB', null, girl.homeSlot);
@@ -1338,8 +1376,7 @@ function releaseRoomGirls(room) {
   const hasPartialRoom = game.rooms.some((r) => r.id !== room.id && r.unlocked && r.guest && r.assignedGirls.length < r.neededGirls && r.choiceGirls.length === 0);
 
   released.forEach((girl, idx) => {
-    girl.roomId = null;
-    girl.seatIdx = -1;
+    girl.roomId = null; girl.seatIdx = -1;
     girl.node.sprite.texture = textures[girl.style.stand];
     girl.node.shadow.visible = true;
 
@@ -1361,7 +1398,7 @@ function releaseRoomGirls(room) {
 }
 
 function updateGirls(dt) {
-  const spd = (285 + (game.facilities.liquor - 1) * 32) * (game.feverTimer > 0 ? 1.55 : 1);
+  const spd = (295 + (game.facilities.liquor - 1) * 34) * (game.feverTimer > 0 ? 1.55 : 1);
   game.girls.forEach((g) => {
     if (g.state === 'idle') {
       animateChar(g.node, false, g.walkPhase, game.animTime, false, false);
@@ -1369,8 +1406,7 @@ function updateGirls(dt) {
       const done = followPath(g, spd, dt);
       animateChar(g.node, !done, g.walkPhase, game.animTime, false, false);
       if (done) {
-        g.state = 'posing';
-        g.zone = g.roomId;
+        g.state = 'posing'; g.zone = g.roomId;
         g.node.facing = (g.roomId % 2 === 0) ? -1 : 1;
       }
     } else if (g.state === 'posing') {
@@ -1378,9 +1414,9 @@ function updateGirls(dt) {
       g.node.sprite.y = -hop * 6;
       g.node.sprite.rotation = Math.sin(game.animTime * 9 + g.uid) * 0.08;
     } else if (g.state === 'to_rechoice') {
-      const done = followPath(g, spd * 1.3, dt);
+      const done = followPath(g, spd * 1.32, dt);
       animateChar(g.node, !done, g.walkPhase, game.animTime, false, false);
-      if (Math.random() < 0.25) spawnSparkles(g.x, g.y - 10, 0xf472b6, 1);
+      if (Math.random() < 0.22) spawnSparkles(g.x, g.y - 10, 0xf472b6, 1);
       if (done) {
         const room = game.rooms[g.roomId];
         if (room && room.guest && room.assignedGirls.length < room.neededGirls) {
@@ -1392,7 +1428,7 @@ function updateGirls(dt) {
       }
     } else if (g.state === 'seated') {
       const groove = Math.sin(game.animTime * (game.feverTimer > 0 ? 9 : 6) + g.uid);
-      g.node.sprite.scale.set(g.node.facing * g.node.baseScale * (1 + groove * 0.025), g.node.baseScale * (1 - groove * 0.025));
+      g.node.sprite.scale.set(g.node.facing * g.node.baseScale * (1 + groove * 0.024), g.node.baseScale * (1 - groove * 0.024));
       g.node.sprite.rotation = groove * 0.035;
       g.node.sprite.y = -Math.abs(groove) * 2.5;
     } else if (g.state === 'exiting_free') {
@@ -1411,44 +1447,44 @@ function updateGirls(dt) {
 }
 
 // =========================================================================
-// 10. STAFF AI (LUCY + WAITERS + NEW SALES MD + NEW MADAM WITH PIE LOADERS!)
+// 10. STAFF AI (LUCY + WAITERS + SALES MD + MADAM + IDLE "Z" SLEEP CHARM!)
 // =========================================================================
 function refreshTableDrink(room) {
   if (!room.guest || room.drinksServed <= 0) { room.tableDrink.visible = false; return; }
   room.tableDrink.visible = true;
   if (game.facilities.liquor >= 3) {
-    room.tableDrink.texture = textures.prop_champagne; room.tableDrink.scale.set(0.45);
+    room.tableDrink.texture = textures.prop_champagne; room.tableDrink.scale.set(0.36);
   } else {
-    room.tableDrink.texture = textures.icon_whiskey; room.tableDrink.scale.set(game.facilities.liquor === 2 ? 0.44 : 0.36);
+    room.tableDrink.texture = textures.icon_whiskey; room.tableDrink.scale.set(game.facilities.liquor === 2 ? 0.34 : 0.30);
   }
 }
 
 function completeStaffTask(room) {
-  const cx = room.tablePos.x, cy = room.tablePos.y - 24;
-  const liquorMult = 1 + (game.facilities.liquor - 1) * 0.28;
-  const roomLvMult = 1 + Math.max(0, room.lv - 1) * 0.25;
+  const cx = room.tablePos.x, cy = room.tablePos.y - 20;
+  const liquorMult = 1 + (game.facilities.liquor - 1) * 0.30;
   if (room.state === 'drink_first') {
     room.drinksServed = 1;
-    room.billAmount += Math.round(35 * room.mult * roomLvMult * liquorMult * getGlobalRevMult());
+    room.billAmount += Math.round(28 * getRoomProfitMult(room) * liquorMult * getGlobalRevMult());
     refreshTableDrink(room);
     room.state = 'need_choice';
-    room.autoChoiceDelay = 1.6;
-    AudioEngine.play('serve');
-    spawnSparkles(cx, cy, 0xfbbf24, 14);
-    spawnShockwave(cx, cy, 0xfbbf24, 2.4);
-  } else if (room.state === 'drink') {
-    room.drinksServed += 1;
-    room.billAmount += Math.round(35 * room.mult * roomLvMult * liquorMult * getGlobalRevMult());
-    refreshTableDrink(room);
-    room.state = 'playing'; room.timer = 3.2; room.maxTimer = 3.2;
+    room.autoChoiceDelay = 1.5;
     AudioEngine.play('serve');
     spawnSparkles(cx, cy, 0xfbbf24, 12);
-  } else if (room.state === 'trouble') {
-    room.state = 'playing'; room.timer = 2.4; room.maxTimer = 2.4;
-    room.billAmount += 35; addFever(16);
+    spawnShockwave(cx, cy, 0xfbbf24, 2.2);
+  } else if (room.state === 'drink') {
+    room.drinksServed += 1;
+    room.billAmount += Math.round(28 * getRoomProfitMult(room) * liquorMult * getGlobalRevMult());
+    refreshTableDrink(room);
+    const dur = getRoomPlayDuration(room) * 0.85;
+    room.state = 'playing'; room.timer = dur; room.maxTimer = dur;
     AudioEngine.play('serve');
-    spawnShockwave(cx, cy, 0xc084fc, 3.0);
-    spawnNumPop(cx, cy - 20, '+35', '#e9d5ff', 24);
+    spawnSparkles(cx, cy, 0xfbbf24, 10);
+  } else if (room.state === 'trouble') {
+    room.state = 'playing'; room.timer = 2.2; room.maxTimer = 2.2;
+    room.billAmount += Math.round(35 * getRoomProfitMult(room)); addFever(16);
+    AudioEngine.play('serve');
+    spawnShockwave(cx, cy, 0xc084fc, 2.8);
+    spawnNumPop(cx, cy - 20, '+35', '#c084fc', 24);
   } else if (room.state === 'bill_auto' || room.state === 'bill_seal') {
     finalizeBill(room, false);
   } else if (room.state === 'dirty') {
@@ -1459,8 +1495,8 @@ function completeStaffTask(room) {
 
 function finalizeBill(room, playerStamped) {
   if (!room.guest) return;
-  const cx = room.tablePos.x, cy = room.tablePos.y - 24;
-  const fullMatchMult = (room.assignedGirls.length >= room.neededGirls) ? 1.15 : 0.7;
+  const cx = room.tablePos.x, cy = room.tablePos.y - 20;
+  const fullMatchMult = (room.assignedGirls.length >= room.neededGirls) ? 1.15 : 0.72;
   const feverMult = game.feverTimer > 0 ? 2 : 1;
   const stampMult = playerStamped ? 1.45 : 1.0;
   const comboAdd = Math.min(game.combo * 5, 45);
@@ -1478,31 +1514,30 @@ function finalizeBill(room, playerStamped) {
 
   if (playerStamped) {
     game.sealCount += 1;
-    AudioEngine.play('stamp'); triggerShake(7.5, 0.25);
+    AudioEngine.play('stamp'); triggerShake(6.5, 0.22);
     spawnSealStamp(cx, cy);
-    spawnCoinMagnet(cx, cy, 13);
-    spawnSparkles(cx, cy, 0xfbbf24, 22);
-    spawnNumPop(cx, cy - 68, `+${total}`, '#6ee7b7', 31);
+    spawnCoinMagnet(cx, cy, 10);
+    spawnSparkles(cx, cy, 0xfbbf24, 18);
+    spawnNumPop(cx, cy - 64, `+${total}`, '#4ade80', 30);
   } else {
     AudioEngine.play('cash');
-    spawnCoinMagnet(cx, cy, game.feverTimer > 0 ? 10 : 6);
-    spawnNumPop(cx, cy - 22, `+${total}`, '#fde68a', 24);
+    spawnCoinMagnet(cx, cy, game.feverTimer > 0 ? 9 : 6);
+    spawnNumPop(cx, cy - 22, `+${total}`, '#fde047', 25);
   }
   syncHudDom(false);
 }
 
 function dispatchStaffToRoom(staff, isLucy, r) {
   const isDrinkTask = (r.state === 'drink_first' || r.state === 'drink');
-  const atBar = Math.hypot(staff.x - WP.BAR.x, staff.y - WP.BAR.y) < 44;
+  const atBar = Math.hypot(staff.x - WP.BAR.x, staff.y - WP.BAR.y) < 46;
   const needBar = isDrinkTask && (!isLucy || !staff.carryingDrink) && !atBar;
   if (isDrinkTask && atBar) {
     staff.zone = 'BAR';
-    // Show visible Bar Drink-Prep Circular Pie Loader right at the Bar!
     staff.task = { roomId: r.id, step: 'bar_prep' };
     staff.path = [];
     staff.busyKind = 'bar_prep';
-    staff.busyColor = 0xfacc15;
-    staff.busyMax = Math.max(0.28, 0.48 / (game.feverTimer > 0 ? 1.4 : 1));
+    staff.busyColor = 0x84cc16;
+    staff.busyMax = Math.max(0.26, 0.46 / (game.feverTimer > 0 ? 1.4 : 1));
     staff.busyTimer = staff.busyMax;
     return;
   }
@@ -1522,7 +1557,7 @@ function assignAutoTask(staff, isLucy) {
   if (isLucy && staff.priorityQueue.length > 0) {
     const rid = staff.priorityQueue.shift();
     const r = game.rooms[rid];
-    if (r && r.unlocked && ['drink_first', 'drink', 'trouble', 'bill_auto', 'dirty'].includes(r.state) && (r.state !== 'drink_first' || r.maleNodes.length > 0)) {
+    if (r && r.unlocked && (r.state === 'drink_first' || r.state === 'drink' || r.state === 'trouble' || r.state === 'bill_auto' || r.state === 'dirty') && (r.state !== 'drink_first' || r.maleNodes.length > 0)) {
       dispatchStaffToRoom(staff, isLucy, r);
       return;
     }
@@ -1530,27 +1565,24 @@ function assignAutoTask(staff, isLucy) {
   const order = isLucy ? ['drink_first', 'bill_auto', 'drink', 'dirty'] : ['drink_first', 'dirty', 'drink', 'bill_auto'];
   for (const st of order) {
     const cand = game.rooms.find((r) => r.unlocked && r.state === st && !busyIds.has(r.id) && (st !== 'drink_first' || r.maleNodes.length > 0));
-    if (cand) {
-      dispatchStaffToRoom(staff, isLucy, cand);
-      return;
-    }
+    if (cand) { dispatchStaffToRoom(staff, isLucy, cand); return; }
   }
 }
 
 function updateStaff(staff, isLucy, dt) {
-  const speed = (isLucy ? 360 : 305) * (1 + (game.facilities.liquor - 1) * 0.14) * (game.feverTimer > 0 ? 1.65 : 1);
+  const speed = (isLucy ? 370 : 315) * (1 + (game.facilities.liquor - 1) * 0.16) * (game.feverTimer > 0 ? 1.65 : 1);
   if (staff.busyTimer > 0) {
     staff.busyTimer -= dt;
     const ratio = 1 - Math.max(0, staff.busyTimer / staff.busyMax);
-    drawActionPie(staff.node.workRing, ratio, staff.busyColor || 0xfacc15, 19);
+    drawActionPie(staff.node.workRing, ratio, staff.busyColor || 0x84cc16, 19);
     animateChar(staff.node, false, staff.walkPhase, game.animTime, isLucy, staff.carryingDrink);
     if (staff.busyTimer <= 0) {
       drawActionPie(staff.node.workRing, 0);
       if (staff.busyKind === 'bar_prep' && staff.task) {
         const rm = game.rooms[staff.task.roomId];
         if (isLucy) staff.carryingDrink = true;
-        spawnSparkles(WP.BAR.x, WP.BAR.y - 34, 0xfbbf24, 7);
-        if (rm && ['drink_first', 'drink'].includes(rm.state)) {
+        spawnSparkles(WP.BAR.x, WP.BAR.y - 34, 0xfbbf24, 6);
+        if (rm && (rm.state === 'drink_first' || rm.state === 'drink')) {
           staff.task.step = 'to_room';
           staff.path = buildPath('BAR', rm.id, rm);
         } else {
@@ -1569,14 +1601,23 @@ function updateStaff(staff, isLucy, dt) {
     assignAutoTask(staff, isLucy);
     if (!staff.task) {
       const home = isLucy ? 'HALL' : 'BAR';
-      if (staff.zone !== home && staff.path.length === 0) { staff.path = buildPath(staff.zone, home); }
+      if (staff.zone !== home && staff.path.length === 0) staff.path = buildPath(staff.zone, home);
       const done = followPath(staff, speed * 0.85, dt);
-      if (done) staff.zone = home;
+      if (done) {
+        staff.zone = home;
+        // Exact Screenshot 2 cute floating "Z" while idle!
+        staff.idleZTimer = (staff.idleZTimer || 0) + dt;
+        if (staff.idleZTimer > 2.4) {
+          staff.idleZTimer = 0;
+          spawnEmote(staff.x, staff.y - 26, 'Z', '#ffffff', 17);
+        }
+      }
       animateChar(staff.node, !done, staff.walkPhase, game.animTime, isLucy, staff.carryingDrink);
       return;
     }
   }
 
+  staff.idleZTimer = 0;
   const room = game.rooms[staff.task.roomId];
   if (!room || !['drink_first', 'drink', 'trouble', 'bill_auto', 'bill_seal', 'dirty'].includes(room.state)) {
     staff.task = null; staff.path = []; return;
@@ -1589,30 +1630,29 @@ function updateStaff(staff, isLucy, dt) {
       staff.zone = 'BAR';
       staff.task.step = 'bar_prep';
       staff.busyKind = 'bar_prep';
-      staff.busyColor = 0xfacc15;
-      staff.busyMax = Math.max(0.28, 0.48 / (game.feverTimer > 0 ? 1.4 : 1));
+      staff.busyColor = 0x84cc16;
+      staff.busyMax = Math.max(0.26, 0.46 / (game.feverTimer > 0 ? 1.4 : 1));
       staff.busyTimer = staff.busyMax;
     } else {
       staff.zone = room.id;
       if (isLucy && (room.state === 'drink_first' || room.state === 'drink')) staff.carryingDrink = false;
       staff.pendingRoomId = room.id;
       staff.busyKind = 'room_work';
-      staff.busyColor = room.state === 'dirty' ? 0x34d399 : room.state === 'trouble' ? 0xc084fc : 0xf59e0b;
-      staff.busyMax = Math.max(0.32, (isLucy ? 0.52 : 0.62) / (game.feverTimer > 0 ? 1.4 : 1));
+      staff.busyColor = room.state === 'dirty' ? 0x38bdf8 : room.state === 'trouble' ? 0xc084fc : 0x84cc16;
+      staff.busyMax = Math.max(0.30, (isLucy ? 0.48 : 0.58) / (game.feverTimer > 0 ? 1.4 : 1));
       staff.busyTimer = staff.busyMax;
       staff.task = null;
     }
   }
 }
 
-// NEW ROLE 1: Sales Promoter (영업진 MD) — Recruits & VIP-Escorts guests with Cyan Pie Loader!
 function updateSalesTeam(dt) {
   game.salesTeam.forEach((s) => {
     animateChar(s.node, false, 0, game.animTime, false, false);
     const speedMult = game.feverTimer > 0 ? 1.4 : 1;
     s.cycleTimer -= dt * speedMult;
     const ratio = 1 - Math.max(0, s.cycleTimer / s.cycleMax);
-    drawActionPie(s.node.workRing, ratio, 0x38bdf8, 18);
+    drawActionPie(s.node.workRing, ratio, 0x38bdf8, 17);
 
     if (s.cycleTimer <= 0) {
       s.cycleTimer = s.cycleMax;
@@ -1620,26 +1660,25 @@ function updateSalesTeam(dt) {
       if (emptyRoom && game.waiting.length > 0) {
         const vipFirst = game.waiting.find((g) => g.type.isVip) || game.waiting[0];
         seatMaleGuestInRoom(vipFirst.uid, emptyRoom.id, true, 35);
-        spawnSparkles(s.x, s.y - 36, 0x38bdf8, 10);
+        spawnSparkles(s.x, s.y - 34, 0x38bdf8, 10);
       } else if (game.waiting.length < WAIT_SLOTS.length) {
         const spawned = spawnMaleGuest(Math.random() < 0.45);
         if (spawned) {
-          spawnSparkles(s.x, s.y - 36, 0x38bdf8, 8);
-          spawnEmote(s.x, s.y - 44, '★', '#7dd3fc', 20);
+          spawnSparkles(s.x, s.y - 34, 0x38bdf8, 8);
+          spawnEmote(s.x, s.y - 42, '★', '#fde047', 20);
         }
       }
     }
   });
 }
 
-// NEW ROLE 2: Madam (마담) — Auto-Choice & Auto-Rechoice Manager with Hot-Pink Pie Loader!
 function updateMadams(dt) {
-  const spd = 320 * (game.feverTimer > 0 ? 1.5 : 1);
+  const spd = 330 * (game.feverTimer > 0 ? 1.5 : 1);
   game.madams.forEach((m) => {
     if (m.busyTimer > 0) {
       m.busyTimer -= dt;
       const ratio = 1 - Math.max(0, m.busyTimer / m.busyMax);
-      drawActionPie(m.node.workRing, ratio, 0xec4899, 19);
+      drawActionPie(m.node.workRing, ratio, 0xec4899, 18);
       animateChar(m.node, false, m.walkPhase, game.animTime, false, false);
       if (m.busyTimer <= 0) {
         drawActionPie(m.node.workRing, 0);
@@ -1652,8 +1691,9 @@ function updateMadams(dt) {
           }
           if (acted) {
             game.cash += 30; game.totalEarned += 30;
-            spawnSparkles(rm.tablePos.x, rm.tablePos.y - 22, 0xec4899, 14);
+            spawnSparkles(rm.tablePos.x, rm.tablePos.y - 20, 0xec4899, 12);
             spawnNumPop(rm.tablePos.x, rm.tablePos.y - 48, '+30', '#f9a8d4', 22);
+            syncHudDom(false);
           }
         }
         m.task = null;
@@ -1665,7 +1705,6 @@ function updateMadams(dt) {
       const hasFree = getAvailableGirls(true).length > 0;
       if (hasFree) {
         const taken = new Set(game.madams.filter((o) => o.task).map((o) => o.task.roomId));
-        // Priority 1: 1/2 partial room needing Re-Choice; Priority 2: need_choice room!
         const partial = game.rooms.find((r) =>
           r.unlocked && r.guest && !taken.has(r.id) &&
           r.state !== 'drink_first' && r.state !== 'need_choice' && r.state !== 'choosing' &&
@@ -1694,15 +1733,13 @@ function updateMadams(dt) {
     const arrived = followPath(m, spd, dt);
     animateChar(m.node, !arrived, m.walkPhase, game.animTime, false, false);
     if (arrived) {
-      m.zone = rm.id;
-      m.busyMax = 0.62;
-      m.busyTimer = m.busyMax;
+      m.zone = rm.id; m.busyMax = 0.58; m.busyTimer = m.busyMax;
     }
   });
 }
 
 // =========================================================================
-// 11. VISUALS, ROOM ROLE PIES, CLICK-MAGNET BUBBLES & MAIN TICK
+// 11. VISUALS, CULLING, RED UP-ARROW BADGES, SPEECH BUBBLES & MAIN TICK
 // =========================================================================
 function drawDashedLine(g, x1, y1, x2, y2, col, offset) {
   const dist = Math.hypot(x2 - x1, y2 - y1);
@@ -1729,14 +1766,13 @@ function updateRoomsVisuals(dt) {
     game.linkGfx._hadLink = false;
   }
 
-  // Ambient Club Spotlight Beams when Lighting facility is installed OR Fever active!
   const showBeams = game.feverTimer > 0 || game.facilities.lighting > 0;
   game.beamL.visible = showBeams; game.beamR.visible = showBeams;
   if (showBeams) {
-    const beamAlpha = game.feverTimer > 0 ? 1.0 : 0.35 + game.facilities.lighting * 0.16;
+    const beamAlpha = game.feverTimer > 0 ? 0.85 : 0.30 + game.facilities.lighting * 0.14;
     game.beamL.alpha = beamAlpha; game.beamR.alpha = beamAlpha;
-    game.beamL.rotation = -0.35 + Math.sin(game.animTime * (game.feverTimer > 0 ? 2.8 : 1.4)) * 0.42;
-    game.beamR.rotation = 0.35 - Math.sin(game.animTime * (game.feverTimer > 0 ? 3.1 : 1.6)) * 0.42;
+    game.beamL.rotation = -0.35 + Math.sin(game.animTime * (game.feverTimer > 0 ? 2.8 : 1.4)) * 0.40;
+    game.beamR.rotation = 0.35 - Math.sin(game.animTime * (game.feverTimer > 0 ? 3.1 : 1.6)) * 0.40;
   }
 
   const visTop = game.camY - 90;
@@ -1750,26 +1786,24 @@ function updateRoomsVisuals(dt) {
       r.glow.visible = false;
       r.tv.c.visible = false;
       r.rolePie.visible = false;
+      r.upBadge.visible = false;
       const canBuy = game.mode === 'playing' && game.cash >= r.lockCost;
       if (canBuy && r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
       const lo = r.lockOverlay;
-      if (!onScreen) {
-        lo.c.visible = false;
-        return;
-      }
+      if (!onScreen) { lo.c.visible = false; return; }
       lo.c.visible = true;
       lo.sunburst.visible = canBuy; lo.hand.visible = canBuy;
       if (lo.lastCanBuy !== canBuy) {
         lo.lastCanBuy = canBuy;
-        lo.priceTxt.style.fill = canBuy ? '#4ade80' : '#fde68a';
+        lo.priceTxt.style.fill = canBuy ? '#16a34a' : '#0f172a';
         if (!canBuy) { lo.lockWrap.rotation = 0; lo.lockWrap.scale.set(1); }
       }
       if (canBuy) {
         lo.sunburst.rotation += dt * 1.4;
-        lo.lockWrap.rotation = Math.sin(game.animTime * 11) * 0.14;
-        lo.lockWrap.scale.set(1.06 + Math.sin(game.animTime * 7) * 0.06);
+        lo.lockWrap.rotation = Math.sin(game.animTime * 10) * 0.12;
+        lo.lockWrap.scale.set(1.04 + Math.sin(game.animTime * 7) * 0.05);
         const tap = Math.abs(Math.sin(game.animTime * 6.5));
-        lo.hand.y = r.rect.y + r.rect.h / 2 + 34 - tap * 14;
+        lo.hand.y = r.rect.y + r.rect.h / 2 + 34 - tap * 12;
       }
       return;
     }
@@ -1778,12 +1812,11 @@ function updateRoomsVisuals(dt) {
     const isPartialNeed = occupied && r.state !== 'drink_first' && r.state !== 'need_choice' && r.state !== 'choosing' &&
                           r.assignedGirls.length < r.neededGirls && r.choiceGirls.length === 0;
 
-    // Active Interactive Bubble mode (evaluated before culling so offscreen 1F/2F alerts stay exact!)
     let bMode = null;
     if (r.state === 'trouble') bMode = { tex: 'icon_trouble', sun: 'sunburstRed', ring: 0xef4444, badge: null, segs: false };
     else if (r.state === 'champagne_rush') bMode = { tex: 'prop_champagne', sun: 'sunburstGold', ring: 0xf59e0b, badge: String(5 - r.champagneTaps), segs: true };
-    else if (r.state === 'bill_seal') bMode = { tex: 'icon_seal', sun: 'sunburstGold', ring: 0x10b981, badge: null, segs: false };
-    else if (r.state === 'drink_first' && r.maleNodes.length > 0) bMode = { tex: 'icon_whiskey', sun: 'sunburstGold', ring: 0xf59e0b, badge: null, segs: false, hideHand: true, scale: 0.76 };
+    else if (r.state === 'bill_seal') bMode = { tex: 'icon_seal', sun: 'sunburstGold', ring: 0x22c55e, badge: null, segs: false };
+    else if (r.state === 'drink_first' && r.maleNodes.length > 0) bMode = { tex: 'icon_whiskey', sun: 'sunburstGold', ring: 0x1e293b, badge: '1', segs: false, hideHand: true, scale: 0.78 };
     else if (r.state === 'need_choice' && r.maleNodes.length > 0 && hasFreeGirl) bMode = { tex: 'icon_choice', sun: 'sunburstPink', ring: 0xec4899, badge: `0/${r.neededGirls}`, segs: false };
     else if (isPartialNeed && hasFreeGirl) bMode = { tex: 'icon_choice', sun: 'sunburstPink', ring: 0xec4899, badge: `${r.assignedGirls.length}/${r.neededGirls}`, segs: false, isRechoice: true };
 
@@ -1792,7 +1825,6 @@ function updateRoomsVisuals(dt) {
       if (r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
     }
 
-    // Cull offscreen rooms completely from GPU draw & animation math!
     r.glow.visible = onScreen;
     r.tv.c.visible = onScreen;
     if (!onScreen) {
@@ -1800,22 +1832,30 @@ function updateRoomsVisuals(dt) {
       r.playBar.visible = false;
       r.rolePie.visible = false;
       r.bubble.c.visible = false;
+      r.upBadge.visible = false;
       return;
     }
 
-    // TV Karaoke Equalizer (12Hz throttled & dirty-cached!)
-    drawStraightTV(r.tv, occupied && r.assignedGirls.length > 0, game.facilities.karaoke, isFever, game.animTime, r.id);
-
-    // Subtle speaker bass thump when playing & speakers installed!
-    if (r.speakerProp.visible) {
-      const thump = (occupied && r.assignedGirls.length > 0) ? 1 + Math.abs(Math.sin(game.animTime * 11 + r.id)) * 0.07 : 1;
-      r.speakerProp.scale.set(0.31 * thump);
+    // Exact Screenshot 4 Bouncing Red Circle Up-Arrow Badge on Room Table when affordable!
+    const canLvUp = game.mode === 'playing' && r.lv < ROOM_MAX_LV && game.cash >= getRoomNextLvCost(r);
+    r.upBadge.visible = canLvUp;
+    if (canLvUp) {
+      const bobUp = Math.abs(Math.sin(game.animTime * 5.2 + r.id)) * 5;
+      r.upBadge.x = r.upBadgePos.x;
+      r.upBadge.y = r.upBadgePos.y - bobUp;
     }
 
-    const sofaBoost = (game.facilities.sofa - 1) * 0.07;
-    if (r.state === 'trouble') { r.glow.tint = 0xff2244; r.glow.alpha = 0.48 + Math.sin(game.animTime * 16) * 0.24; }
-    else if (occupied) { r.glow.tint = 0xffffff; r.glow.alpha = Math.min(0.65, (isFever ? 0.54 : 0.30 + sofaBoost) + Math.sin(game.animTime * 5 + r.id) * 0.09); }
-    else { r.glow.tint = 0xffffff; r.glow.alpha = 0.14 + sofaBoost * 0.5; }
+    drawStraightTV(r.tv, occupied && r.assignedGirls.length > 0, game.facilities.karaoke, isFever, game.animTime, r.id);
+
+    if (r.speakerProp.visible) {
+      const thump = (occupied && r.assignedGirls.length > 0) ? 1 + Math.abs(Math.sin(game.animTime * 11 + r.id)) * 0.07 : 1;
+      r.speakerProp.scale.set(0.30 * thump);
+    }
+
+    const sofaBoost = (game.facilities.sofa - 1) * 0.05;
+    if (r.state === 'trouble') { r.glow.tint = 0xff2244; r.glow.alpha = 0.34 + Math.sin(game.animTime * 16) * 0.16; }
+    else if (occupied) { r.glow.tint = 0xffffff; r.glow.alpha = Math.min(0.38, (isFever ? 0.32 : 0.15 + sofaBoost) + Math.sin(game.animTime * 5 + r.id) * 0.05); }
+    else { r.glow.tint = 0xffffff; r.glow.alpha = 0.06; }
 
     r.maleNodes.forEach((n, idx) => {
       const gr = Math.sin(game.animTime * (isFever ? 9 : 5.5) + r.id * 2 + idx);
@@ -1824,51 +1864,46 @@ function updateRoomsVisuals(dt) {
       n.sprite.y = -Math.abs(gr) * 2;
     });
 
-    const noteProb = (isFever ? 0.035 : 0.014) + game.facilities.speaker * 0.006;
+    const noteProb = (isFever ? 0.032 : 0.013) + game.facilities.speaker * 0.005;
     if (occupied && r.assignedGirls.length > 0 && Math.random() < noteProb) {
       const syms = r.state === 'trouble' ? ['!', '⚡'] : (game.facilities.karaoke > 0 ? ['♪', '♫', '♥', '✦'] : ['♥', '✦']);
-      const cols = r.state === 'trouble' ? ['#f87171', '#fbbf24'] : ['#fde68a', '#f472b6', '#7dd3fc', '#c084fc'];
+      const cols = r.state === 'trouble' ? ['#ef4444', '#f59e0b'] : ['#f59e0b', '#ec4899', '#0284c7', '#8b5cf6'];
       const k = Math.floor(Math.random() * syms.length);
-      spawnEmote(r.tablePos.x, r.tablePos.y - 26, syms[k], cols[k % cols.length]);
+      spawnEmote(r.tablePos.x, r.tablePos.y - 24, syms[k], cols[k % cols.length]);
     }
-    if (r.tableDrink.visible && Math.random() < 0.035) spawnIceMist(r.tablePos.x, r.tablePos.y - 10);
+    if (r.tableDrink.visible && Math.random() < 0.03) spawnIceMist(r.tablePos.x, r.tablePos.y - 8);
 
-    // Sprite-based empty seat indicator (zero Graphics.clear!)
     if (isPartialNeed) {
       const es = r.girlSeats[r.assignedGirls.length];
       r.emptySeatRing.visible = true;
-      r.emptySeatRing.x = es.x;
-      r.emptySeatRing.y = es.y - 34;
+      r.emptySeatRing.x = es.x; r.emptySeatRing.y = es.y - 32;
       r.emptySeatRing.alpha = 0.55 + Math.sin(game.animTime * 8) * 0.35;
       if (firstExitingGirl) {
-        drawDashedLine(game.linkGfx, firstExitingGirl.x, firstExitingGirl.y - 30, r.bubblePos.x, r.bubblePos.y, 0xf472b6, game.animTime * 48);
+        drawDashedLine(game.linkGfx, firstExitingGirl.x, firstExitingGirl.y - 28, r.bubblePos.x, r.bubblePos.y, 0xec4899, game.animTime * 48);
         game.linkGfx._hadLink = true;
       }
     } else {
       r.emptySeatRing.visible = false;
     }
 
-    // Sprite-based play console bar (zero Graphics.clear!)
     if (r.state === 'playing' && r.maxTimer > 0) {
       r.playBar.visible = true;
       const pct = Math.max(0, Math.min(1, 1 - r.timer / r.maxTimer));
       r.playBar.fill.width = Math.max(1, 66 * pct);
-      r.playBar.fill.tint = isFever ? 0xfbbf24 : 0x38bdf8;
+      r.playBar.fill.tint = isFever ? 0xfacc15 : 0x84cc16;
     } else {
       r.playBar.visible = false;
     }
 
-    // Room Circular Pie Gauge (quantized dirty-cached!)
     if (r.state === 'choosing' && r.choiceMaxTimer > 0) {
       const ratio = 1 - Math.max(0, r.choiceTimer / r.choiceMaxTimer);
-      r.rolePie.x = r.tablePos.x;
-      r.rolePie.y = r.tv.y + 52;
-      drawActionPie(r.rolePie, Math.max(0.08, ratio), 0xf472b6, 19);
+      r.rolePie.x = r.tablePos.x; r.rolePie.y = r.tv.y + 52;
+      drawActionPie(r.rolePie, Math.max(0.08, ratio), 0xec4899, 19);
     } else if (r.state === 'playing' && r.maxTimer > 0 && !bMode) {
       const ratio = 1 - Math.max(0, r.timer / r.maxTimer);
-      r.rolePie.x = r.tablePos.x + (r.id % 2 === 0 ? 44 : -44);
-      r.rolePie.y = r.tablePos.y - 34;
-      drawActionPie(r.rolePie, ratio, isFever ? 0xfacc15 : 0x38bdf8, 17);
+      r.rolePie.x = r.tablePos.x + (r.id % 2 === 0 ? 40 : -40);
+      r.rolePie.y = r.tablePos.y - 30;
+      drawActionPie(r.rolePie, ratio, isFever ? 0xfacc15 : 0x84cc16, 17);
     } else if (r.rolePie.visible) {
       drawActionPie(r.rolePie, 0);
     }
@@ -1878,44 +1913,42 @@ function updateRoomsVisuals(dt) {
       b.c.visible = false; b.pop = 0; b.punch = 0;
     } else {
       b.c.visible = true;
-
       b.pop = Math.min(1, b.pop + dt * 7);
       b.punch = Math.max(0, b.punch - dt * 5);
-      const hb = 1 + Math.sin(game.animTime * 8.5 + r.id) * 0.075;
-      const bob = Math.sin(game.animTime * 5.5 + r.id) * 5;
+      const hb = 1 + Math.sin(game.animTime * 8.0 + r.id) * 0.06;
+      const bob = Math.sin(game.animTime * 5.2 + r.id) * 4.5;
       const sx = r.state === 'trouble' ? Math.sin(game.animTime * 28) * 4.5 : 0;
 
       b.c.x = r.bubblePos.x + sx; b.c.y = r.bubblePos.y + bob;
-      b.c.scale.set(b.pop * hb * (1 + b.punch * 0.34) * (bMode.scale || 1));
+      b.c.scale.set(b.pop * hb * (1 + b.punch * 0.30) * (bMode.scale || 1));
 
       if (b.sunburst.texture !== textures[bMode.sun]) b.sunburst.texture = textures[bMode.sun];
-      b.sunburst.rotation += dt * 1.9;
+      b.sunburst.visible = !bMode.hideHand;
+      if (b.sunburst.visible) b.sunburst.rotation += dt * 1.8;
 
-      // Sprite-based radar ripple (zero Graphics.clear!)
       if (!bMode.hideHand) {
-        const rt = (game.animTime * 1.35 + r.id * 0.3) % 1;
+        const rt = (game.animTime * 1.3 + r.id * 0.3) % 1;
         b.radar.visible = true;
         b.radar.tint = bMode.ring;
-        b.radar.alpha = (1 - rt) * 0.9;
-        b.radar.scale.set((36 + rt * 34) / 40);
+        b.radar.alpha = (1 - rt) * 0.85;
+        b.radar.scale.set((34 + rt * 30) / 40);
       } else {
         b.radar.visible = false;
       }
 
-      // Draw static white speech bubble body ONLY when ring color changes!
+      // Crisp Eatventure white speech bubble with thick slate outline!
       if (b.lastRing !== bMode.ring) {
         b.lastRing = bMode.ring;
         b.body.clear();
-        b.body.beginFill(0x000000, 0.38); b.body.drawCircle(0, 5, 38); b.body.endFill();
-        b.body.beginFill(0xfffbeb, 0.99); b.body.lineStyle(3.5, bMode.ring, 1);
-        b.body.drawCircle(0, -2, 37);
-        b.body.moveTo(-10, 33); b.body.lineTo(0, 47); b.body.lineTo(10, 33);
+        b.body.beginFill(0x0f172a, 0.22); b.body.drawCircle(0, 5, 36); b.body.endFill();
+        b.body.beginFill(0xffffff, 1); b.body.lineStyle(3.5, bMode.ring, 1);
+        b.body.drawCircle(0, -2, 35);
+        b.body.moveTo(-10, 31); b.body.lineTo(0, 44); b.body.lineTo(10, 31);
         b.body.endFill();
       }
 
       if (b.icon.texture !== textures[bMode.tex]) b.icon.texture = textures[bMode.tex];
 
-      // Redraw progress arc ONLY when quantized step or tap count changes!
       let arcKey = '';
       if (bMode.segs) {
         arcKey = `seg|${r.champagneTaps}`;
@@ -1932,27 +1965,27 @@ function updateRoomsVisuals(dt) {
             const a0 = -Math.PI / 2 + (s * Math.PI * 2) / 5 + 0.08;
             const a1 = -Math.PI / 2 + ((s + 1) * Math.PI * 2) / 5 - 0.08;
             const filled = s < r.champagneTaps;
-            b.arc.lineStyle(6, filled ? 0xfbbf24 : 0x1e293b, filled ? 1 : 0.55);
-            b.arc.arc(0, -2, 42, a0, a1);
+            b.arc.lineStyle(6, filled ? 0xf59e0b : 0x334155, filled ? 1 : 0.45);
+            b.arc.arc(0, -2, 40, a0, a1);
           }
         } else if (arcKey) {
           const ratio = Math.max(0, Math.min(1, r.eventTimer / r.maxEventTimer));
           b.arc.lineStyle(5, ratio < 0.3 ? 0xef4444 : bMode.ring, 1);
-          b.arc.arc(0, -2, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          b.arc.arc(0, -2, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
         }
       }
 
-      // Redraw badge pill ONLY when badge text/color changes!
+      // Exact Screenshot 3 small glossy Blue/Pink count badge!
       if (bMode.badge) {
         b.numBadge.visible = true;
         const badgeKey = `${bMode.badge}|${bMode.isRechoice ? 1 : 0}`;
         if (b.lastBadgeKey !== badgeKey) {
           b.lastBadgeKey = badgeKey;
           b.nbTxt.text = bMode.badge;
-          const bw = bMode.badge.length > 1 ? 38 : 28;
+          const bw = bMode.badge.length > 1 ? 36 : 26;
           b.nbBg.clear();
-          b.nbBg.beginFill(bMode.isRechoice ? 0xec4899 : 0xf43f5e);
-          b.nbBg.lineStyle(2.2, 0xfef08a);
+          b.nbBg.beginFill(bMode.isRechoice ? 0xec4899 : 0x2563eb);
+          b.nbBg.lineStyle(2.5, 0xffffff);
           b.nbBg.drawRoundedRect(-bw / 2, -13, bw, 26, 13);
           b.nbBg.endFill();
         }
@@ -1962,8 +1995,8 @@ function updateRoomsVisuals(dt) {
 
       b.hand.visible = !bMode.hideHand;
       if (b.hand.visible) {
-        const tapAnim = Math.abs(Math.sin(game.animTime * 7.5));
-        b.hand.y = 42 - tapAnim * 16; b.hand.scale.set(0.56 - tapAnim * 0.05);
+        const tapAnim = Math.abs(Math.sin(game.animTime * 7.2));
+        b.hand.y = 34 - tapAnim * 12; b.hand.scale.set(0.38 - tapAnim * 0.03);
       }
     }
   });
@@ -1972,19 +2005,20 @@ function updateRoomsVisuals(dt) {
 }
 
 function updateTick(deltaFrames) {
-  // Allow up to 0.10s per frame so transient mobile dips NEVER turn gameplay into slow-motion!
   const dt = Math.min(0.1, deltaFrames / 60);
   game.animTime += dt;
 
+  const prevCamY = game.camY;
   game.camY += (game.targetCamY - game.camY) * Math.min(1, dt * 11);
   layers.world.y = -game.camY;
+  if (popoverState.open && Math.abs(game.camY - prevCamY) > 0.2) positionRoomPopover();
 
-  const barVis = game.camY < 340;
+  const barVis = game.camY < 360;
   game.barGlow.visible = barVis;
-  if (barVis) game.barGlow.alpha = 0.36 + Math.sin(game.animTime * 3.2) * 0.1;
+  if (barVis) game.barGlow.alpha = 0.20 + Math.sin(game.animTime * 3.2) * 0.06;
   if (game.doorFlareAlpha > 0) {
     game.doorFlareAlpha = Math.max(0, game.doorFlareAlpha - dt * 1.4);
-    game.doorFlare.alpha = game.doorFlareAlpha * 0.85;
+    game.doorFlare.alpha = game.doorFlareAlpha * 0.7;
     if (game.doorFlareAlpha <= 0) game.doorFlare.visible = false;
   }
 
@@ -2014,38 +2048,35 @@ function updateTick(deltaFrames) {
     layers.world.x = 0;
   }
 
-  // Spawn Male Guests proportionally to open rooms + Valet bonus
   game.spawnTimer -= dt;
   if (game.spawnTimer <= 0) {
     spawnMaleGuest(false);
     const openCnt = game.upgrades.openRooms;
-    const valetSpeed = Math.max(0.45, 1 - game.facilities.valet * 0.22);
-    game.spawnTimer = (Math.max(1.4, 4.4 - openCnt * 0.4) * valetSpeed) + Math.random() * 0.7;
+    const valetSpeed = Math.max(0.42, 1 - game.facilities.valet * 0.22);
+    game.spawnTimer = (Math.max(1.3, 4.2 - openCnt * 0.38) * valetSpeed) + Math.random() * 0.65;
   }
 
-  // Waiting line + Reception Check-in Pie Loader on front guest when a room is open!
   game.autoSeatTimer -= dt;
   const openEmptyRoom = game.rooms.find((r) => r.unlocked && r.state === 'empty');
   for (let i = game.waiting.length - 1; i >= 0; i--) {
     const g = game.waiting[i];
-    const arrived = followPath(g, 225, dt);
+    const arrived = followPath(g, 235, dt);
     animateChar(g.node, !arrived, g.walkPhase, game.animTime, false, false);
     g.waitAge += dt;
     if (openEmptyRoom && i === 0 && !g.type.isVip && arrived) {
-      drawActionPie(g.node.workRing, Math.min(0.95, g.waitAge / 0.6), 0xfbbf24, 16);
+      drawActionPie(g.node.workRing, Math.min(0.95, g.waitAge / 0.55), 0x84cc16, 16);
     } else if (g.node.workRing.visible) {
       drawActionPie(g.node.workRing, 0);
     }
   }
   if (game.autoSeatTimer <= 0 && game.waiting.length > 0 && openEmptyRoom) {
-    const cand = game.waiting.find((g) => (!g.type.isVip && g.waitAge > 0.5) || (g.type.isVip && g.waitAge > 6.5));
-    if (cand) { seatMaleGuestInRoom(cand.uid, openEmptyRoom.id, false); game.autoSeatTimer = 0.55; }
+    const cand = game.waiting.find((g) => (!g.type.isVip && g.waitAge > 0.45) || (g.type.isVip && g.waitAge > 5.5));
+    if (cand) { seatMaleGuestInRoom(cand.uid, openEmptyRoom.id, false); game.autoSeatTimer = 0.5; }
   }
 
-  // Walking male guests into rooms
   for (let i = game.walkingGuests.length - 1; i >= 0; i--) {
     const wg = game.walkingGuests[i];
-    const done = followPath(wg, 330, dt);
+    const done = followPath(wg, 340, dt);
     animateChar(wg.node, !done, wg.walkPhase, game.animTime, false, false);
     if (done) {
       destroyDisplayTree(wg.node.root);
@@ -2055,15 +2086,13 @@ function updateTick(deltaFrames) {
     }
   }
 
-  // Room State Machine
   game.rooms.forEach((r) => {
     if (!r.unlocked) return;
-
     if (r.state === 'need_choice') {
       if (r.maleNodes.length > 0) {
         r.autoChoiceDelay -= dt;
         if (r.autoChoiceDelay <= 0) {
-          if (!startRoomChoice(r, false)) r.autoChoiceDelay = 1.2;
+          if (!startRoomChoice(r, false)) r.autoChoiceDelay = 1.1;
         }
       }
     } else if (r.state === 'choosing') {
@@ -2081,10 +2110,10 @@ function updateTick(deltaFrames) {
         } else if (r.drinksServed === 1) {
           const isFull = r.assignedGirls.length >= r.neededGirls;
           const roll = Math.random();
-          if (isFull && roll < 0.42) {
+          if (isFull && roll < 0.40) {
             r.state = 'champagne_rush'; r.champagneTaps = 0; r.eventTimer = 6.0; r.maxEventTimer = 6.0;
             AudioEngine.play('vip');
-          } else if (roll < 0.42 + (r.guest ? r.guest.trouble + 0.1 : 0.15)) {
+          } else if (roll < 0.40 + (r.guest ? r.guest.trouble + 0.08 : 0.14)) {
             r.state = 'trouble'; r.eventTimer = 6.5; r.maxEventTimer = 6.5;
             AudioEngine.play('alert'); triggerShake(4, 0.14);
           } else {
@@ -2109,7 +2138,6 @@ function updateTick(deltaFrames) {
   updateMadams(dt);
   updateRoomsVisuals(dt);
 
-  // Update Pooled VFX (zero GPU texture leaks!)
   for (let i = game.vfxList.length - 1; i >= 0; i--) {
     const v = game.vfxList[i]; v.life -= dt;
     const t = Math.max(0, v.life / v.maxLife);
@@ -2123,7 +2151,7 @@ function updateTick(deltaFrames) {
     const p = Math.min(1, cn.t), inv = 1 - p;
     cn.sprite.x = inv * inv * cn.sx + 2 * inv * p * cn.cx + p * p * cn.tx;
     cn.sprite.y = inv * inv * cn.sy + 2 * inv * p * cn.cy + p * p * cn.ty;
-    cn.sprite.scale.set(0.27 * (1 - p * 0.3)); cn.sprite.rotation += dt * 10;
+    cn.sprite.scale.set(0.24 * (1 - p * 0.25)); cn.sprite.rotation += dt * 9;
     if (p >= 1) { releaseSprite(cn.sprite); game.coins.splice(i, 1); }
   }
   for (let i = game.floats.length - 1; i >= 0; i--) {
@@ -2139,12 +2167,11 @@ function updateTick(deltaFrames) {
   for (let i = game.stamps.length - 1; i >= 0; i--) {
     const st = game.stamps[i]; st.life -= dt;
     const el = st.maxLife - st.life;
-    st.sp.scale.set(el < 0.13 ? 2.4 - (el / 0.13) * 1.4 : 1.0);
+    st.sp.scale.set(el < 0.13 ? 1.8 - (el / 0.13) * 1.0 : 0.8);
     st.sp.alpha = Math.min(1, st.life * 2.5);
     if (st.life <= 0) { releaseSprite(st.sp); game.stamps.splice(i, 1); }
   }
 
-  // Throttle HUD DOM updates to ~8Hz instead of 60Hz (cashouts & clicks sync immediately!)
   game.hudTimer += dt;
   if (game.hudTimer >= 0.12) {
     game.hudTimer = 0;
@@ -2153,57 +2180,181 @@ function updateTick(deltaFrames) {
 }
 
 // =========================================================================
-// 12. STAGE TAP ACTIONS
+// 12. STAGE TAP ACTIONS + FLOATING ROOM LEVEL-UP POPOVER (Screenshot 4!)
 // =========================================================================
+const popoverState = { open: false, roomId: -1, holdTimer: null, holdInterval: null, holdStreak: 0 };
+
+function openRoomPopover(roomId) {
+  if (!game || game.mode !== 'playing') return;
+  const r = game.rooms[roomId];
+  if (!r) return;
+  closeUpgradeModal();
+  popoverState.open = true;
+  popoverState.roomId = roomId;
+  AudioEngine.play('tap');
+  document.getElementById('room-popover-backdrop').classList.remove('hidden');
+  document.getElementById('room-popover').classList.remove('hidden');
+  renderRoomPopover();
+  positionRoomPopover();
+}
+
+function closeRoomPopover() {
+  stopPopoverHold();
+  if (!popoverState.open) return;
+  popoverState.open = false;
+  popoverState.roomId = -1;
+  document.getElementById('room-popover-backdrop').classList.add('hidden');
+  document.getElementById('room-popover').classList.add('hidden');
+}
+
+function positionRoomPopover() {
+  if (!popoverState.open || !game) return;
+  const r = game.rooms[popoverState.roomId];
+  if (!r) return;
+  const vp = document.getElementById('stage-viewport');
+  const pop = document.getElementById('room-popover');
+  const arrow = document.getElementById('rp-arrow');
+  const vpW = vp.clientWidth || 390;
+  const vpH = vp.clientHeight || 660;
+  const popW = 212;
+  const popH = pop.offsetHeight || 166;
+
+  const targetX = (r.tablePos.x / VIEW_W) * vpW;
+  const targetY = ((r.tablePos.y - game.camY) / VIEW_H) * vpH;
+
+  const left = Math.max(10, Math.min(vpW - popW - 10, targetX - popW / 2));
+  let top = targetY - popH - 26;
+  let below = false;
+  if (top < 8) {
+    top = Math.min(vpH - popH - 44, targetY + 26);
+    below = true;
+  }
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+  pop.classList.toggle('rp-below', below);
+  const arrowLeft = Math.max(24, Math.min(popW - 24, targetX - left));
+  arrow.style.left = `${Math.round(arrowLeft)}px`;
+}
+
+function renderRoomPopover() {
+  if (!popoverState.open || !game) return;
+  const r = game.rooms[popoverState.roomId];
+  if (!r) return;
+  const cost = getRoomNextLvCost(r);
+  const isLocked = !r.unlocked;
+  const isMax = r.lv >= ROOM_MAX_LV;
+  const canBuy = !isMax && game.cash >= cost && game.mode === 'playing';
+
+  document.getElementById('rp-title').textContent = isLocked ? `${r.name} 오픈` : r.name;
+  document.getElementById('rp-lv-tag').textContent = isLocked ? `${r.floor}F VIP` : (isMax ? 'MAX' : `레벨 ${r.lv}`);
+
+  const { prev, next } = getNextMilestone(Math.max(1, r.lv));
+  const prog = isLocked ? 0 : (isMax ? 1 : Math.max(0.06, (r.lv - prev) / Math.max(1, next - prev)));
+  document.getElementById('rp-prog-fill').style.transform = `scaleX(${prog.toFixed(3)})`;
+  document.getElementById('rp-mile-txt').textContent = isMax ? 'MAX' : `Lv.${next} x2`;
+
+  const displayRev = isLocked ? Math.round(55 * r.mult * getGlobalRevMult()) : getRoomDisplayRevenue(r);
+  const displayDur = getRoomPlayDuration(r);
+  document.getElementById('rp-rev').textContent = displayRev.toLocaleString();
+  document.getElementById('rp-time').textContent = `${displayDur.toFixed(1)}초`;
+
+  const btn = document.getElementById('btn-rp-upgrade');
+  btn.disabled = !canBuy;
+  btn.classList.toggle('is-unlock', isLocked);
+  document.getElementById('rp-cost').textContent = isMax ? 'MAX' : (isLocked ? `오픈 ${cost}` : String(cost));
+  document.getElementById('rp-hold-hint').textContent = isLocked ? '터치해서 새 VIP 룸 오픈' : (isMax ? '최고 레벨 달성 완료!' : '꾹 눌러서 연속 레벨업');
+}
+
+function performPopoverUpgrade() {
+  if (!popoverState.open || !game || game.mode !== 'playing') { stopPopoverHold(); return false; }
+  const r = game.rooms[popoverState.roomId];
+  if (!r) { stopPopoverHold(); return false; }
+  const ok = tryUpgradeRoom(r, popoverState.holdStreak);
+  if (!ok) {
+    stopPopoverHold();
+    return false;
+  }
+  popoverState.holdStreak += 1;
+  renderRoomPopover();
+  return true;
+}
+
+function startPopoverHold() {
+  stopPopoverHold();
+  popoverState.holdStreak = 0;
+  if (!performPopoverUpgrade()) return;
+  popoverState.holdTimer = setTimeout(() => {
+    popoverState.holdInterval = setInterval(() => {
+      if (!performPopoverUpgrade()) stopPopoverHold();
+    }, 95);
+  }, 260);
+}
+
+function stopPopoverHold() {
+  if (popoverState.holdTimer) { clearTimeout(popoverState.holdTimer); popoverState.holdTimer = null; }
+  if (popoverState.holdInterval) { clearInterval(popoverState.holdInterval); popoverState.holdInterval = null; }
+  popoverState.holdStreak = 0;
+}
+
 function handleWorldTap(wx, wy) {
   if (game.mode !== 'playing') return;
   AudioEngine.init();
-  spawnShockwave(wx, wy, 0xfbbf24, 1.7);
+  AudioEngine.startBgm();
+  spawnShockwave(wx, wy, 0x38bdf8, 1.5);
 
+  // 1. Direct tap on Room's bouncing Red ↑ Level-Up Badge -> ALWAYS opens floating Level-Up Popover!
+  for (const r of game.rooms) {
+    if (r.unlocked && r.upBadge.visible && Math.hypot(wx - r.upBadge.x, wy - r.upBadge.y) <= 38) {
+      openRoomPopover(r.id);
+      return;
+    }
+  }
+
+  // 2. Exiting free girl tap -> Re-choice bonus!
   for (const g of game.girls) {
-    if (g.state === 'exiting_free' && Math.hypot(wx - g.x, wy - (g.y - 45)) <= 56) {
+    if (g.state === 'exiting_free' && Math.hypot(wx - g.x, wy - (g.y - 44)) <= 56) {
       const partialRoom = game.rooms.find((r) => r.unlocked && r.guest && r.assignedGirls.length < r.neededGirls && r.choiceGirls.length === 0);
       if (partialRoom) { triggerRechoiceForRoom(partialRoom, g); return; }
     }
   }
 
+  // 3. Urgent Room Action Bubble tap!
   for (const r of game.rooms) {
-    if (r.unlocked && r.bubble.c.visible && Math.hypot(wx - r.bubble.c.x, wy - r.bubble.c.y) <= 62) {
+    if (r.unlocked && r.bubble.c.visible && Math.hypot(wx - r.bubble.c.x, wy - r.bubble.c.y) <= 58) {
       handleRoomTapAction(r);
       return;
     }
   }
 
+  // 4. Waiting guest tap -> seat in empty room
   for (const g of game.waiting) {
-    if (Math.hypot(wx - g.x, wy - (g.y - 44)) <= 56) {
+    if (Math.hypot(wx - g.x, wy - (g.y - 44)) <= 54) {
       const empty = game.rooms.find((r) => r.unlocked && r.state === 'empty');
       if (empty) seatMaleGuestInRoom(g.uid, empty.id, g.type.isVip);
       return;
     }
   }
 
+  // 5. Room Body tap -> open Room Level-Up / Unlock Floating Popover (Exact Screenshot 4!)
   for (const r of game.rooms) {
     const b = r.rect;
     if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
-      if (!r.unlocked) { tryUnlockRoom(r); return; }
-      if (r.bubble.c.visible) { handleRoomTapAction(r); return; }
-      if (r.state === 'empty' && game.waiting.length > 0) {
-        const vipFirst = game.waiting.find((g) => g.type.isVip) || game.waiting[0];
-        seatMaleGuestInRoom(vipFirst.uid, r.id, vipFirst.type.isVip);
+      if (!r.unlocked) {
+        openRoomPopover(r.id);
         return;
       }
       if (r.state === 'playing') {
-        r.timer = Math.max(0.2, r.timer - 1.2);
-        AudioEngine.play('tap');
+        r.timer = Math.max(0.2, r.timer - 0.8);
         spawnEmote(r.tablePos.x, r.tablePos.y - 24, '♥', '#f472b6');
       }
+      openRoomPopover(r.id);
       return;
     }
   }
 }
 
 function handleRoomTapAction(r) {
-  const cx = r.tablePos.x, cy = r.tablePos.y - 24;
+  const cx = r.tablePos.x, cy = r.tablePos.y - 22;
   if (r.state === 'trouble') {
     r.bubble.punch = 1.0;
     if (!game.lucy.priorityQueue.includes(r.id)) game.lucy.priorityQueue.unshift(r.id);
@@ -2213,43 +2364,34 @@ function handleRoomTapAction(r) {
   }
   if (r.state === 'champagne_rush') {
     r.champagneTaps += 1; r.bubble.punch = 1.0;
-    const popCash = game.feverTimer > 0 ? 32 : 18;
+    const popCash = Math.round((game.feverTimer > 0 ? 32 : 18) * Math.max(1, getRoomProfitMult(r) * 0.5));
     game.cash += popCash; game.totalEarned += popCash; addFever(6);
     AudioEngine.play('pop'); triggerShake(3.5, 0.09);
-    spawnSparkles(cx, cy - 30, 0xfef08a, 10); spawnCoinMagnet(cx, cy - 20, 3);
-    spawnNumPop(cx + (Math.random() - 0.5) * 44, cy - 42, `+${popCash}`, '#fef08a', 24);
+    spawnSparkles(cx, cy - 28, 0xfde047, 10); spawnCoinMagnet(cx, cy - 18, 3);
+    spawnNumPop(cx + (Math.random() - 0.5) * 40, cy - 42, `+${popCash}`, '#fde047', 24);
     if (r.champagneTaps >= 5) {
-      const finale = game.feverTimer > 0 ? 130 : 75;
+      const finale = Math.round((game.feverTimer > 0 ? 130 : 75) * Math.max(1, getRoomProfitMult(r) * 0.5));
       game.cash += finale; game.totalEarned += finale;
       r.drinksServed += 1; refreshTableDrink(r);
-      r.state = 'playing'; r.timer = 2.2; r.maxTimer = 2.2;
-      AudioEngine.play('upgrade'); triggerShake(7.5, 0.24);
-      spawnShockwave(cx, cy - 20, 0xfbbf24, 4.4); spawnSparkles(cx, cy - 20, 0xfbbf24, 24);
-      spawnCoinMagnet(cx, cy - 20, 11); spawnNumPop(cx, cy - 60, `+${finale}`, '#6ee7b7', 32);
+      r.state = 'playing'; r.timer = 2.0; r.maxTimer = 2.0;
+      AudioEngine.play('upgrade'); triggerShake(7.0, 0.22);
+      spawnShockwave(cx, cy - 18, 0xfbbf24, 4.2); spawnSparkles(cx, cy - 18, 0xfbbf24, 18);
+      spawnCoinMagnet(cx, cy - 18, 10); spawnNumPop(cx, cy - 58, `+${finale}`, '#4ade80', 30);
     }
     syncHudDom(false);
     return;
   }
-  if (r.state === 'bill_seal') {
-    finalizeBill(r, true);
-    return;
-  }
+  if (r.state === 'bill_seal') { finalizeBill(r, true); return; }
   if (r.state === 'drink_first') {
-    r.bubble.punch = 1.0;
-    AudioEngine.play('tap');
+    r.bubble.punch = 1.0; AudioEngine.play('tap');
     spawnSparkles(cx, cy - 10, 0xfbbf24, 6);
     const alreadyHandled = (game.lucy.task && game.lucy.task.roomId === r.id) || game.waiters.some((w) => w.task && w.task.roomId === r.id);
     if (!alreadyHandled && !game.lucy.priorityQueue.includes(r.id)) game.lucy.priorityQueue.unshift(r.id);
     return;
   }
-  if (r.state === 'need_choice') {
-    r.bubble.punch = 1.0;
-    startRoomChoice(r, true);
-    return;
-  }
+  if (r.state === 'need_choice') { r.bubble.punch = 1.0; startRoomChoice(r, true); return; }
   if (r.guest && r.assignedGirls.length < r.neededGirls && r.choiceGirls.length === 0) {
-    r.bubble.punch = 1.0;
-    triggerRechoiceForRoom(r, null);
+    r.bubble.punch = 1.0; triggerRechoiceForRoom(r, null);
   }
 }
 
@@ -2263,29 +2405,44 @@ function tryUnlockRoom(room) {
   game.upgrades.openRooms = game.rooms.filter((r) => r.unlocked).length;
   syncFacilityVisuals();
   addFever(20);
-  AudioEngine.play('upgrade'); triggerShake(9, 0.3);
+  AudioEngine.play('upgrade'); triggerShake(8, 0.28);
   const cx = room.rect.x + room.rect.w / 2, cy = room.rect.y + room.rect.h / 2;
-  spawnShockwave(cx, cy, 0xfbbf24, 5.0);
-  spawnSparkles(cx, cy, 0xfbbf24, 26); spawnSparkles(cx, cy, room.glowColor, 18);
+  spawnShockwave(cx, cy, 0x22c55e, 4.6);
+  spawnSparkles(cx, cy, 0xfbbf24, 18);
+  spawnNumPop(cx, cy - 20, `${room.name} OPEN!`, '#4ade80', 26);
   if (room.floor === 2) setFloor(2);
   syncHudDom(true);
   return true;
 }
 
-function tryUpgradeRoom(room) {
+function tryUpgradeRoom(room, holdStreak = 0) {
   if (!room.unlocked) return tryUnlockRoom(room);
-  if (room.lv >= 3) return false;
-  const cost = room.lv === 1 ? 120 + room.id * 35 : 240 + room.id * 55;
-  if (game.cash < cost) { AudioEngine.play('alert'); triggerShake(4, 0.14); return false; }
+  if (room.lv >= ROOM_MAX_LV) return false;
+  const cost = getRoomNextLvCost(room);
+  if (game.cash < cost) { AudioEngine.play('alert'); return false; }
   game.cash -= cost;
   room.lv += 1;
   syncFacilityVisuals();
-  AudioEngine.play('upgrade'); triggerShake(6, 0.22);
-  const cx = room.rect.x + room.rect.w / 2, cy = room.rect.y + room.rect.h / 2;
-  spawnShockwave(cx, cy, 0xfde047, 4.2);
-  spawnSparkles(cx, cy, 0xfde047, 22);
-  spawnNumPop(cx, cy - 30, `Lv.${room.lv} ★`, '#fef08a', 26);
-  syncHudDom(true);
+
+  const cx = room.tablePos.x, cy = room.tablePos.y - 24;
+  const isMilestone = ROOM_MILESTONES.includes(room.lv);
+  if (isMilestone) {
+    game.gems += 5;
+    addFever(14);
+    AudioEngine.play('milestone');
+    triggerShake(6.5, 0.22);
+    spawnShockwave(cx, cy, 0x38bdf8, 4.4);
+    spawnSparkles(cx, cy, 0x38bdf8, 18);
+    spawnCoinMagnet(cx, cy, 5, true);
+    spawnNumPop(cx, cy - 36, `Lv.${room.lv} x2! +5◆`, '#38bdf8', 25);
+  } else {
+    const pitch = Math.min(1.5, 1 + holdStreak * 0.045);
+    AudioEngine.play('levelup', pitch);
+    spawnShockwave(cx, cy, 0x2563eb, 2.2);
+    spawnSparkles(cx, cy, 0x4ade80, 7);
+    spawnNumPop(cx, cy - 26, `Lv.${room.lv}`, '#4ade80', 22);
+  }
+  syncHudDom(false);
   return true;
 }
 
@@ -2299,380 +2456,308 @@ function setFloor(floorNum) {
 }
 
 // =========================================================================
-// 13. TABBED INSTALL & UPGRADE CATALOG & DRAWER ENGINE (Reference 4!)
+// 13. SKY-BLUE UPGRADE & STAFF HIRING MODAL (Exact Screenshot 5 UX!)
 // =========================================================================
-const drawerState = {
-  open: false,
-  tab: 'facility', // facility | staff | rooms
-  selectedId: 'karaoke',
-  firstInstallDone: false,
-  lastSig: ''
-};
-
-function getCatalogForTab(tab) {
-  if (tab === 'facility') {
-    const f = game.facilities;
-    return [
-      {
-        id: 'karaoke', name: '노래방 기기', short: '노래방', icon: './assets/prop_karaoke.webp',
-        lv: f.karaoke, max: 3, costs: [45, 110, 210],
-        desc: '모든 오픈 룸에 3D 노래방 기기와 TV 이퀄라이저를 설치합니다.',
-        effect: f.karaoke === 0 ? 'TV 점등 · 수익 +20% · 속도 +18%' : `다음: 수익 +${(f.karaoke + 1) * 20}% · 속도 +${(f.karaoke + 1) * 18}%`,
-        buy: () => {
-          f.karaoke += 1; syncFacilityVisuals();
-          game.rooms.filter((r) => r.unlocked).forEach((r) => {
-            spawnShockwave(r.karaokePos.x, r.karaokePos.y - 18, 0x38bdf8, 3.2);
-            spawnSparkles(r.karaokePos.x, r.karaokePos.y - 18, 0xfbbf24, 16);
-          });
-        }
-      },
-      {
-        id: 'lighting', name: '클럽 조명', short: '조명', icon: './assets/prop_lighting.webp',
-        lv: f.lighting, max: 3, costs: [60, 130, 240],
-        desc: '중앙 아치에 클럽 스포트라이트를 설치해 피버와 팁을 늘립니다.',
-        effect: f.lighting === 0 ? '스포트라이트 ON · 피버 +35%' : `다음: 피버 +${(f.lighting + 1) * 35}% · 팁 +${(f.lighting + 1) * 12}%`,
-        buy: () => {
-          f.lighting += 1; syncFacilityVisuals();
-          spawnShockwave(360, 342, 0xf472b6, 4.4); spawnSparkles(360, 342, 0xfbbf24, 22);
-        }
-      },
-      {
-        id: 'speaker', name: '하이엔드 음향', short: '스피커', icon: './assets/prop_speaker.webp',
-        lv: f.speaker, max: 3, costs: [70, 150, 260],
-        desc: '모든 룸에 골드 스피커를 배치해 재초이스 보너스를 높입니다.',
-        effect: f.speaker === 0 ? '룸 스피커 배치 · 재초이스 +25%' : `다음: 재초이스 보너스 +${(f.speaker + 1) * 25}%`,
-        buy: () => {
-          f.speaker += 1; syncFacilityVisuals();
-          game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.speakerPos.x, r.speakerPos.y - 14, 0x38bdf8, 12));
-        }
-      },
-      {
-        id: 'valet', name: 'VIP 발렛존', short: '발렛존', icon: './assets/prop_valet.webp',
-        lv: f.valet, max: 3, costs: [85, 170, 290],
-        desc: '로비 입구에 발렛 포디움을 설치해 VIP 손님을 빠르게 모십니다.',
-        effect: f.valet === 0 ? '발렛존 설치 · 입장 +22% · VIP UP' : `다음: 입장 속도 +${(f.valet + 1) * 22}% · VIP 확률 UP`,
-        buy: () => {
-          f.valet += 1; syncFacilityVisuals();
-          spawnShockwave(204, 150, 0xfbbf24, 3.6); spawnSparkles(204, 150, 0xfbbf24, 18);
-        }
-      },
-      {
-        id: 'liquor', name: '프리미엄 주류', short: '양주바', icon: './assets/prop_champagne.webp',
-        lv: f.liquor, max: 4, costs: [0, 90, 190, 320],
-        desc: '위스키에서 샴페인 타워로 진화해 주대 매출과 속도를 올립니다.',
-        effect: `다음: 주대 +${f.liquor * 28}% · 이동속도 +${f.liquor * 14}%`,
-        buy: () => {
-          f.liquor += 1; syncFacilityVisuals();
-          spawnShockwave(WP.BAR.x, WP.BAR.y - 20, 0xfbbf24, 3.8); spawnSparkles(WP.BAR.x, WP.BAR.y - 24, 0xfbbf24, 24);
-        }
-      },
-      {
-        id: 'sofa', name: 'VIP 소파·테이블', short: 'VIP소파', icon: './assets/prop_sofa.webp',
-        lv: f.sofa, max: 3, costs: [0, 100, 210],
-        desc: '전 룸 인테리어 등급을 높여 기본 테이블 객단가를 강화합니다.',
-        effect: `다음: 전 룸 기본 수익 +${f.sofa * 25}%`,
-        buy: () => {
-          f.sofa += 1; syncFacilityVisuals();
-          game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.tablePos.x, r.tablePos.y - 16, 0xfbbf24, 14));
-        }
-      }
-    ];
-  }
-
-  if (tab === 'staff') {
-    const u = game.upgrades;
-    return [
-      {
-        id: 'sales', name: '영업진 (MD)', short: '영업진', icon: './assets/staff_sales.webp',
-        lv: u.sales, max: 2, costs: [55, 160],
-        desc: '로비 데스크에 상주해 손님을 직접 호출하고 VIP를 에스코트합니다.',
-        effect: u.sales === 0 ? '로비 MD 배치 · 에스코트 +35' : 'MD 2명 체제 · 호출 속도 대폭 상승',
-        unit: '명',
-        buy: () => {
-          const md = createSalesEntity(game.salesTeam.length);
-          game.salesTeam.push(md);
-          u.sales = game.salesTeam.length;
-          spawnShockwave(md.x, md.y - 24, 0x38bdf8, 3.4);
-          spawnSparkles(md.x, md.y - 24, 0x38bdf8, 18);
-        }
-      },
-      {
-        id: 'madam', name: '마담 (총괄)', short: '마담', icon: './assets/staff_madam.webp',
-        lv: u.madams, max: 2, costs: [115, 260],
-        desc: '복도를 순찰하며 초이스·1/2 재초이스를 자동 관리하고 보너스를 줍니다.',
-        effect: u.madams === 0 ? '자동 초이스/재초이스 · 매칭 +30' : '2층까지 동시 총괄 마담 배치',
-        unit: '명',
-        buy: () => {
-          const mdm = createMadamEntity(game.madams.length);
-          game.madams.push(mdm);
-          u.madams = game.madams.length;
-          spawnShockwave(mdm.x, mdm.y - 24, 0xec4899, 3.6);
-          spawnSparkles(mdm.x, mdm.y - 24, 0xec4899, 20);
-        }
-      },
-      {
-        id: 'girls', name: '아가씨 영입', short: '아가씨', icon: './assets/icon_recruit.webp',
-        lv: u.girls, max: 12,
-        costOverride: u.girls >= 12 ? 0 : 65 + (u.girls - 3) * 45,
-        desc: '초이스 대기 아가씨를 추가해 여러 룸을 동시에 풀매칭합니다.',
-        effect: `현재 ${u.girls}명 -> ${Math.min(12, u.girls + 1)}명 영입`,
-        unit: '명',
-        buy: () => {
-          const g = createHostessEntity(game.girls.length);
-          game.girls.push(g);
-          u.girls = game.girls.length;
-          spawnShockwave(g.x, g.y - 24, 0xf472b6, 3.0);
-          spawnSparkles(g.x, g.y - 24, 0xf472b6, 16);
-        }
-      },
-      {
-        id: 'waiter', name: '웨이터 채용', short: '웨이터', icon: './assets/waiter.webp',
-        lv: u.waiters, max: 4,
-        costOverride: u.waiters >= 4 ? 0 : 85 + (u.waiters - 1) * 105,
-        desc: '양주 선배치, 자동 정산, 테이블 정리를 동시에 처리합니다.',
-        effect: `현재 ${u.waiters}명 -> ${Math.min(4, u.waiters + 1)}명 채용`,
-        unit: '명',
-        buy: () => {
-          u.waiters += 1;
-          const wNode = makeCharNode('waiter', 0.41);
-          wNode.root.x = WP.BAR.x - (u.waiters - 1) * 16; wNode.root.y = WP.BAR.y; wNode.root.zIndex = wNode.root.y;
-          layers.entities.addChild(wNode.root);
-          game.waiters.push({
-            node: wNode, x: wNode.root.x, y: wNode.root.y, zone: 'BAR',
-            path: [], walkPhase: 0, busyTimer: 0, busyMax: 0.52,
-            busyKind: 'serve', busyColor: 0xfacc15, pendingRoomId: undefined, task: null
-          });
-          spawnShockwave(WP.BAR.x, WP.BAR.y - 20, 0x38bdf8, 3.2);
-        }
-      }
-    ];
-  }
-
-  // Tab 3: All 8 Rooms (101호 ~ 204호)
-  return game.rooms.map((r) => {
-    const cost = !r.unlocked ? r.lockCost : (r.lv === 1 ? 120 + r.id * 35 : r.lv === 2 ? 240 + r.id * 55 : 0);
-    return {
-      id: `room_${r.id}`, name: `${r.name} (${r.floor}F)`, short: r.name, icon: './assets/prop_vipdoor.webp',
-      lv: r.lv, max: 3, costOverride: cost,
-      desc: !r.unlocked
-        ? `${r.floor}층 신규 VIP 룸을 오픈해 동시 손님 수용량을 늘립니다.`
-        : `${r.name} 인테리어를 강화해 테이블 수익 배율을 높입니다.`,
-      effect: !r.unlocked
-        ? `신규 룸 오픈 · 기본 배율 x${r.mult.toFixed(2)}`
-        : `다음: ${r.name} 수익 +25% (Lv.${Math.min(3, r.lv + 1)} ★)`,
-      buy: () => { tryUpgradeRoom(r); },
-      isRoom: true,
-      roomObj: r
-    };
-  });
-}
-
-function getItemCost(item) {
-  if (item.lv >= item.max) return 0;
-  if (item.costOverride !== undefined) return item.costOverride;
-  return item.costs[item.lv] || 0;
-}
+const upgradeModalState = { open: false, tab: 'upgrades', lastSig: '' };
 
 const FAC_COSTS = {
-  karaoke: [45, 110, 210],
-  lighting: [60, 130, 240],
-  speaker: [70, 150, 260],
-  valet: [85, 170, 290],
-  liquor: [0, 90, 190, 320],
-  sofa: [0, 100, 210]
+  karaoke: [50, 140, 290],
+  lighting: [75, 180, 340],
+  speaker: [90, 210, 390],
+  valet: [95, 220, 410],
+  liquor: [0, 110, 240, 440],
+  sofa: [0, 120, 270]
 };
-const STAFF_COSTS = { sales: [55, 160], madams: [115, 260] };
+const STAFF_COSTS = { sales: [55, 175], madams: [120, 290] };
+const ROOM_BOOST_COSTS = [135, 240, 360, 520, 720, 960, 1250, 1600];
 
-// Zero-allocation affordability check (replaces 1,080+/sec catalog object allocations!)
-function tabHasAffordable(tab) {
-  if (!game || game.mode !== 'playing') return false;
+// Zero-allocation counter for bottom-right yellow ⬆ red badge!
+function countAffordableUpgrades() {
+  if (!game || game.mode !== 'playing') return 0;
   const cash = game.cash;
-  if (tab === 'facility') {
-    const f = game.facilities;
-    return (f.karaoke < 3 && cash >= FAC_COSTS.karaoke[f.karaoke])
-        || (f.lighting < 3 && cash >= FAC_COSTS.lighting[f.lighting])
-        || (f.speaker < 3 && cash >= FAC_COSTS.speaker[f.speaker])
-        || (f.valet < 3 && cash >= FAC_COSTS.valet[f.valet])
-        || (f.liquor < 4 && cash >= FAC_COSTS.liquor[f.liquor])
-        || (f.sofa < 3 && cash >= FAC_COSTS.sofa[f.sofa]);
-  }
-  if (tab === 'staff') {
-    const u = game.upgrades;
-    return (u.sales < 2 && cash >= STAFF_COSTS.sales[u.sales])
-        || (u.madams < 2 && cash >= STAFF_COSTS.madams[u.madams])
-        || (u.girls < 12 && cash >= 65 + (u.girls - 3) * 45)
-        || (u.waiters < 4 && cash >= 85 + (u.waiters - 1) * 105);
-  }
+  const f = game.facilities, u = game.upgrades;
+  let cnt = 0;
+  if (u.girls < 12 && cash >= 60 + (u.girls - 3) * 45) cnt++;
+  if (u.waiters < 4 && cash >= 80 + (u.waiters - 1) * 100) cnt++;
+  if (u.sales < 2 && cash >= STAFF_COSTS.sales[u.sales]) cnt++;
+  if (u.madams < 2 && cash >= STAFF_COSTS.madams[u.madams]) cnt++;
+  if (f.karaoke < 3 && cash >= FAC_COSTS.karaoke[f.karaoke]) cnt++;
+  if (f.liquor < 4 && cash >= FAC_COSTS.liquor[f.liquor]) cnt++;
+  if (f.sofa < 3 && cash >= FAC_COSTS.sofa[f.sofa]) cnt++;
+  if (f.lighting < 3 && cash >= FAC_COSTS.lighting[f.lighting]) cnt++;
+  if (f.speaker < 3 && cash >= FAC_COSTS.speaker[f.speaker]) cnt++;
+  if (f.valet < 3 && cash >= FAC_COSTS.valet[f.valet]) cnt++;
   for (let i = 0; i < game.rooms.length; i++) {
-    const r = game.rooms[i];
-    if (r.lv >= 3) continue;
-    const cost = !r.unlocked ? r.lockCost : (r.lv === 1 ? 120 + r.id * 35 : 240 + r.id * 55);
-    if (cash >= cost) return true;
+    if (game.rooms[i].unlocked && !game.roomBoosts[i] && cash >= ROOM_BOOST_COSTS[i]) cnt++;
+  }
+  return cnt;
+}
+
+function hasAffordableLockedRoom() {
+  if (!game || game.mode !== 'playing') return false;
+  for (let i = 0; i < game.rooms.length; i++) {
+    if (!game.rooms[i].unlocked && game.cash >= game.rooms[i].lockCost) return true;
   }
   return false;
 }
 
-function getCompletionPct() {
-  const f = game.facilities;
-  const facNow = f.karaoke + f.lighting + f.speaker + f.valet + f.liquor + f.sofa;
-  const facMax = 3 + 3 + 3 + 3 + 4 + 3; // 19
-  const stNow = game.upgrades.girls + game.upgrades.waiters + game.upgrades.sales + game.upgrades.madams;
-  const stMax = 12 + 4 + 2 + 2; // 20
-  const rmNow = game.rooms.reduce((acc, r) => acc + r.lv, 0);
-  const rmMax = 24;
-  return Math.min(100, Math.round(((facNow + stNow + rmNow) / (facMax + stMax + rmMax)) * 100));
-}
+function buildUpgradeCards() {
+  const f = game.facilities, u = game.upgrades;
+  const cards = [];
 
-let drawerCloseTimer = null;
-
-function openDrawer(tab) {
-  if (!game || (game.mode !== 'playing' && game.mode !== 'tutorial')) return;
-  if (drawerCloseTimer) { clearTimeout(drawerCloseTimer); drawerCloseTimer = null; }
-  AudioEngine.play('tap');
-  drawerState.open = true;
-  drawerState.tab = tab;
-  const items = getCatalogForTab(tab);
-  // Auto-select first affordable uninstalled item, or first item!
-  const smart = items.find((i) => i.lv === 0 && game.cash >= getItemCost(i))
-             || items.find((i) => i.lv < i.max && game.cash >= getItemCost(i))
-             || items[0];
-  if (smart) drawerState.selectedId = smart.id;
-  const drawerEl = document.getElementById('install-drawer');
-  const bgEl = document.getElementById('drawer-backdrop');
-  drawerEl.classList.remove('hidden', 'drawer-closing');
-  bgEl.classList.remove('hidden', 'backdrop-closing');
-  renderDrawer(true);
-}
-
-function closeDrawer(instant = false) {
-  const drawerEl = document.getElementById('install-drawer');
-  const bgEl = document.getElementById('drawer-backdrop');
-  if (!drawerState.open && !instant) return;
-  drawerState.open = false;
-  if (drawerCloseTimer) { clearTimeout(drawerCloseTimer); drawerCloseTimer = null; }
-  if (instant) {
-    drawerEl.classList.add('hidden');
-    drawerEl.classList.remove('drawer-closing');
-    bgEl.classList.add('hidden');
-    bgEl.classList.remove('backdrop-closing');
-    return;
-  }
-  drawerEl.classList.add('drawer-closing');
-  bgEl.classList.add('backdrop-closing');
-  drawerCloseTimer = setTimeout(() => {
-    drawerEl.classList.add('hidden');
-    drawerEl.classList.remove('drawer-closing');
-    bgEl.classList.add('hidden');
-    bgEl.classList.remove('backdrop-closing');
-    drawerCloseTimer = null;
-  }, 190);
-}
-
-function renderDrawer(force = false) {
-  if (!drawerState.open || !game) return;
-  const items = getCatalogForTab(drawerState.tab);
-  let sel = items.find((i) => i.id === drawerState.selectedId);
-  if (!sel) { sel = items[0]; drawerState.selectedId = sel.id; }
-
-  const sig = `${drawerState.tab}|${drawerState.selectedId}|${game.cash}|${getCompletionPct()}|${items.map((i) => i.lv).join(',')}`;
-  if (!force && sig === drawerState.lastSig) return;
-  drawerState.lastSig = sig;
-
-  document.querySelectorAll('.drawer-tab').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.tab === drawerState.tab);
-  });
-
-  const titles = { facility: '라운지 시설 설치', staff: '인력 채용 및 배치', rooms: 'VIP 룸 확장 (1F~2F)' };
-  document.getElementById('drawer-cat-title').textContent = titles[drawerState.tab];
-
-  const pct = getCompletionPct();
-  document.getElementById('drawer-pct').textContent = `${pct}%`;
-  document.getElementById('drawer-progress-fill').style.width = `${pct}%`;
-  document.getElementById('drawer-stat-mult').textContent = `수익 x${getGlobalRevMult().toFixed(2)}`;
-  const totalStaff = game.upgrades.girls + game.upgrades.waiters + game.upgrades.sales + game.upgrades.madams;
-  document.getElementById('drawer-stat-staff').textContent = `인력 ${totalStaff}명`;
-  document.getElementById('drawer-stat-rooms').textContent = `룸 ${game.upgrades.openRooms}/8`;
-
-  // Detail Card
-  const cost = getItemCost(sel);
-  const isMax = sel.lv >= sel.max;
-  const isUninstalled = sel.lv === 0;
-  const canBuy = !isMax && game.cash >= cost && game.mode === 'playing';
-
-  document.getElementById('detail-name').textContent = sel.name;
-  const lvPill = document.getElementById('detail-lv-pill');
-  lvPill.classList.toggle('lv-uninstalled', isUninstalled);
-  if (isMax) lvPill.textContent = 'MAX';
-  else if (isUninstalled) lvPill.textContent = sel.isRoom ? '잠김' : (drawerState.tab === 'staff' ? '미채용' : '미설치');
-  else lvPill.textContent = sel.unit ? `${sel.lv}${sel.unit}` : `레벨 ${sel.lv}`;
-
-  document.getElementById('detail-icon').src = sel.icon;
-  document.getElementById('detail-desc').textContent = sel.desc;
-  document.getElementById('detail-effect').textContent = isMax ? '최고 등급 달성 완료!' : sel.effect;
-
-  const buyBtn = document.getElementById('btn-detail-buy');
-  buyBtn.disabled = !canBuy;
-  document.getElementById('detail-cost').textContent = isMax ? 'MAX' : String(cost);
-  document.getElementById('detail-action-txt').textContent = isMax
-    ? '완료'
-    : isUninstalled
-      ? (sel.isRoom ? '오픈' : drawerState.tab === 'staff' ? '채용' : '설치')
-      : (drawerState.tab === 'staff' ? '추가' : '강화');
-
-  document.getElementById('drawer-guide-arrow').classList.toggle('hidden', drawerState.firstInstallDone || !canBuy);
-
-  // Square Icon Tile Grid (Reference 4: Installed vs Dark + Uninstalled!)
-  const grid = document.getElementById('drawer-tile-grid');
-  grid.innerHTML = '';
-  items.forEach((it) => {
-    const itCost = getItemCost(it);
-    const itUninst = it.lv === 0;
-    const itCan = it.lv < it.max && game.cash >= itCost && game.mode === 'playing';
-    const tile = document.createElement('button');
-    tile.type = 'button';
-    tile.className = `tile-item${itUninst ? ' tile-uninstalled' : ''}${it.id === sel.id ? ' tile-selected' : ''}`;
-
-    const lvLabel = it.lv >= it.max
-      ? 'MAX'
-      : itUninst
-        ? `${itCost}`
-        : (it.unit ? `${it.lv}/${it.max}` : `Lv.${it.lv}`);
-
-    tile.innerHTML = `
-      ${itCan ? '<span class="tile-can-dot">▲</span>' : ''}
-      <img src="${it.icon}" alt="" class="tile-img" />
-      <span class="tile-name">${it.short || it.name.split(' ')[0]}</span>
-      ${itUninst ? '<span class="tile-plus-badge">+</span>' : ''}
-      <span class="tile-lv-bar">${lvLabel}</span>
-    `;
-    tile.addEventListener('click', () => {
-      AudioEngine.play('tap');
-      drawerState.selectedId = it.id;
-      if (it.isRoom && it.roomObj) setFloor(it.roomObj.floor);
-      renderDrawer(true);
+  // 1. Staff Hiring Cards (Screenshot 5 "친구 초대! 고객+1" Style!)
+  if (u.girls < 12) {
+    cards.push({
+      id: 'st_girls', title: '아가씨 영입!', sub: `초이스 아가씨 +1 (현재 ${u.girls}/12명)`,
+      icon: './assets/icon_recruit.webp', badge: '+', badgeCls: 'plus',
+      cost: 60 + (u.girls - 3) * 45,
+      buy: () => {
+        const g = createHostessEntity(game.girls.length);
+        game.girls.push(g); u.girls = game.girls.length;
+        spawnShockwave(g.x, g.y - 24, 0xec4899, 3.0);
+        spawnSparkles(g.x, g.y - 24, 0xf472b6, 14);
+      }
     });
-    grid.appendChild(tile);
+  }
+  if (u.sales < 2) {
+    cards.push({
+      id: 'st_sales', title: '영업진(MD) 배치!', sub: `VIP 손님 자동 호출 +1 (${u.sales}/2명)`,
+      icon: './assets/staff_sales.webp', badge: '+', badgeCls: 'plus',
+      cost: STAFF_COSTS.sales[u.sales],
+      buy: () => {
+        const md = createSalesEntity(game.salesTeam.length);
+        game.salesTeam.push(md); u.sales = game.salesTeam.length;
+        spawnShockwave(md.x, md.y - 24, 0x38bdf8, 3.2);
+        spawnSparkles(md.x, md.y - 24, 0x38bdf8, 14);
+      }
+    });
+  }
+  if (u.waiters < 4) {
+    cards.push({
+      id: 'st_waiter', title: '웨이터 채용!', sub: `양주·정산 스태프 +1 (현재 ${u.waiters}/4명)`,
+      icon: './assets/waiter.webp', badge: '+', badgeCls: 'plus',
+      cost: 80 + (u.waiters - 1) * 100,
+      buy: () => {
+        u.waiters += 1;
+        const wNode = makeCharNode('waiter', 0.42);
+        wNode.root.x = WP.BAR.x - (u.waiters - 1) * 16; wNode.root.y = WP.BAR.y; wNode.root.zIndex = Math.round(wNode.root.y);
+        layers.entities.addChild(wNode.root);
+        game.waiters.push({
+          node: wNode, x: wNode.root.x, y: wNode.root.y, zone: 'BAR',
+          path: [], walkPhase: 0, idleZTimer: 0, busyTimer: 0, busyMax: 0.50,
+          busyKind: 'serve', busyColor: 0x84cc16, pendingRoomId: undefined, task: null
+        });
+        spawnShockwave(WP.BAR.x, WP.BAR.y - 20, 0x38bdf8, 3.0);
+      }
+    });
+  }
+  if (u.madams < 2) {
+    cards.push({
+      id: 'st_madam', title: '마담(총괄) 채용!', sub: `자동 초이스·재초이스 +30 (${u.madams}/2명)`,
+      icon: './assets/staff_madam.webp', badge: '+', badgeCls: 'plus',
+      cost: STAFF_COSTS.madams[u.madams],
+      buy: () => {
+        const mdm = createMadamEntity(game.madams.length);
+        game.madams.push(mdm); u.madams = game.madams.length;
+        spawnShockwave(mdm.x, mdm.y - 24, 0xec4899, 3.4);
+        spawnSparkles(mdm.x, mdm.y - 24, 0xec4899, 16);
+      }
+    });
+  }
+
+  // 2. Facility & Speed / Revenue Boosts
+  if (f.karaoke < 3) {
+    cards.push({
+      id: 'fac_karaoke', title: f.karaoke === 0 ? '노래방 기기 설치!' : `노래방 업그레이드 Lv.${f.karaoke + 1}`,
+      sub: f.karaoke === 0 ? '전 룸 TV 점등 · 수익 +25% · 속도 UP' : '전 룸 수익 +25% · 회전 속도 증가',
+      icon: './assets/prop_karaoke.webp', badge: '%', badgeCls: 'pct',
+      cost: FAC_COSTS.karaoke[f.karaoke],
+      buy: () => {
+        f.karaoke += 1; syncFacilityVisuals();
+        game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.karaokePos.x, r.karaokePos.y - 16, 0x38bdf8, 12));
+      }
+    });
+  }
+  if (f.liquor < 4) {
+    cards.push({
+      id: 'fac_liquor', title: f.liquor === 1 ? '빠르게 서빙 · 양주바!' : `프리미엄 양주바 Lv.${f.liquor + 1}`,
+      sub: '주대 수익 +30% · 스태프 속도 UP',
+      icon: './assets/prop_champagne.webp', badge: '⚡', badgeCls: 'spd',
+      cost: FAC_COSTS.liquor[f.liquor],
+      buy: () => {
+        f.liquor += 1; syncFacilityVisuals();
+        spawnShockwave(WP.BAR.x, WP.BAR.y - 18, 0xfbbf24, 3.4);
+      }
+    });
+  }
+  if (f.lighting < 3) {
+    cards.push({
+      id: 'fac_lighting', title: f.lighting === 0 ? '클럽 스포트라이트!' : `클럽 조명 Lv.${f.lighting + 1}`,
+      sub: '피버 충전 +35% · 전 룸 팁 +15%',
+      icon: './assets/prop_lighting.webp', badge: '⚡', badgeCls: 'spd',
+      cost: FAC_COSTS.lighting[f.lighting],
+      buy: () => {
+        f.lighting += 1; syncFacilityVisuals();
+        spawnShockwave(358, 72, 0xf472b6, 3.8);
+      }
+    });
+  }
+  if (f.speaker < 3) {
+    cards.push({
+      id: 'fac_speaker', title: f.speaker === 0 ? '골드 하이엔드 음향!' : `하이엔드 음향 Lv.${f.speaker + 1}`,
+      sub: '전 룸 스피커 배치 · 재초이스 보너스 +30%',
+      icon: './assets/prop_speaker.webp', badge: '%', badgeCls: 'pct',
+      cost: FAC_COSTS.speaker[f.speaker],
+      buy: () => {
+        f.speaker += 1; syncFacilityVisuals();
+        game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.speakerPos.x, r.speakerPos.y - 14, 0xfbbf24, 10));
+      }
+    });
+  }
+  if (f.valet < 3) {
+    cards.push({
+      id: 'fac_valet', title: f.valet === 0 ? 'VIP 발렛존 오픈!' : `VIP 발렛존 Lv.${f.valet + 1}`,
+      sub: '손님 입장 속도 UP · VIP 손님 확률 UP',
+      icon: './assets/prop_valet.webp', badge: '+', badgeCls: 'plus',
+      cost: FAC_COSTS.valet[f.valet],
+      buy: () => {
+        f.valet += 1; syncFacilityVisuals();
+        spawnShockwave(122, 152, 0xfbbf24, 3.4);
+      }
+    });
+  }
+  if (f.sofa < 3) {
+    cards.push({
+      id: 'fac_sofa', title: `VIP 소파 강화 Lv.${f.sofa + 1}`,
+      sub: '전 룸 기본 객단가 +25%',
+      icon: './assets/prop_sofa.webp', badge: '%', badgeCls: 'pct',
+      cost: FAC_COSTS.sofa[f.sofa],
+      buy: () => {
+        f.sofa += 1; syncFacilityVisuals();
+        game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.tablePos.x, r.tablePos.y - 16, 0xfbbf24, 10));
+      }
+    });
+  }
+
+  // 3. Per-Room x2 Profit Boosts (Exact Screenshot 5 "훌륭한 수확! 가격 x2" Cards!)
+  game.rooms.forEach((r) => {
+    if (r.unlocked && !game.roomBoosts[r.id]) {
+      cards.push({
+        id: `rb_${r.id}`, title: `${r.name} 인기 폭발!`, sub: `${r.name} 모든 수익 x2`,
+        icon: './assets/icon_whiskey.webp', badge: 'x2', badgeCls: 'pct',
+        cost: ROOM_BOOST_COSTS[r.id],
+        buy: () => {
+          game.roomBoosts[r.id] = true;
+          spawnShockwave(r.tablePos.x, r.tablePos.y - 16, 0xfbbf24, 3.8);
+          spawnNumPop(r.tablePos.x, r.tablePos.y - 40, `${r.name} x2!`, '#fde047', 26);
+        }
+      });
+    }
   });
+
+  // Sort by cost ascending so affordable cheap upgrades always sit cleanly at top (Exact Screenshot 5!)
+  cards.sort((a, b) => a.cost - b.cost);
+  return cards;
 }
 
-function buySelectedDrawerItem() {
-  if (!game || game.mode !== 'playing') return;
-  const items = getCatalogForTab(drawerState.tab);
-  const sel = items.find((i) => i.id === drawerState.selectedId);
-  if (!sel || sel.lv >= sel.max) return;
-  const cost = getItemCost(sel);
-  if (game.cash < cost) { AudioEngine.play('alert'); return; }
+function openUpgradeModal(tab = 'upgrades') {
+  if (!game || (game.mode !== 'playing' && game.mode !== 'tutorial')) return;
+  closeRoomPopover();
+  AudioEngine.play('tap');
+  upgradeModalState.open = true;
+  upgradeModalState.tab = tab;
+  document.getElementById('upgrade-modal').classList.remove('hidden');
+  renderUpgradeModal(true);
+}
 
-  drawerState.firstInstallDone = true;
-  if (sel.isRoom) {
-    sel.buy(); // Room handler deducts cash & plays VFX
+function closeUpgradeModal() {
+  if (!upgradeModalState.open) return;
+  upgradeModalState.open = false;
+  document.getElementById('upgrade-modal').classList.add('hidden');
+}
+
+function renderUpgradeModal(force = false) {
+  if (!upgradeModalState.open || !game) return;
+  const sig = `${upgradeModalState.tab}|${game.cash}|${game.upgrades.girls}|${game.upgrades.waiters}|${game.upgrades.sales}|${game.upgrades.madams}|${game.upgrades.openRooms}|${Object.values(game.facilities).join(',')}|${Object.keys(game.roomBoosts).length}|${game.rooms.map((r) => r.lv).join(',')}`;
+  if (!force && sig === upgradeModalState.lastSig) return;
+  upgradeModalState.lastSig = sig;
+
+  document.querySelectorAll('.up-tab-pill').forEach((b) => {
+    b.classList.toggle('active', b.dataset.utab === upgradeModalState.tab);
+  });
+  document.getElementById('upgrade-modal-title').textContent = upgradeModalState.tab === 'rooms' ? 'VIP 룸 확장' : '업그레이드';
+
+  const listEl = document.getElementById('upgrade-card-list');
+  listEl.innerHTML = '';
+
+  if (upgradeModalState.tab === 'upgrades') {
+    const cards = buildUpgradeCards();
+    if (!cards.length) {
+      listEl.innerHTML = '<div class="up-empty-note">모든 인력과 시설 업그레이드를 완료했습니다!</div>';
+      return;
+    }
+    cards.forEach((c) => {
+      const canBuy = game.mode === 'playing' && game.cash >= c.cost;
+      const row = document.createElement('div');
+      row.className = 'up-card';
+      row.innerHTML = `
+        <div class="up-card-icon-wrap">
+          <img src="${c.icon}" alt="" class="up-card-icon" />
+          <span class="up-mini-badge ${c.badgeCls}">${c.badge}</span>
+        </div>
+        <div class="up-card-copy">
+          <div class="up-card-title">${c.title}</div>
+          <div class="up-card-sub">${c.sub}</div>
+        </div>
+        <button type="button" class="up-card-buy" ${canBuy ? '' : 'disabled'}>
+          <img src="./assets/icon_coin.webp" alt="" />
+          <span>${c.cost.toLocaleString()}</span>
+        </button>
+      `;
+      row.querySelector('.up-card-buy').addEventListener('click', () => {
+        if (game.mode !== 'playing' || game.cash < c.cost) return;
+        game.cash -= c.cost;
+        c.buy();
+        AudioEngine.play('upgrade');
+        triggerShake(5, 0.18);
+        syncHudDom(true);
+      });
+      listEl.appendChild(row);
+    });
   } else {
-    game.cash -= cost;
-    sel.buy();
-    AudioEngine.play('upgrade');
-    triggerShake(5.5, 0.2);
+    // 8 Rooms Tab (101호 ~ 204호)
+    game.rooms.forEach((r) => {
+      const isLocked = !r.unlocked;
+      const isMax = r.lv >= ROOM_MAX_LV;
+      const cost = getRoomNextLvCost(r);
+      const canBuy = !isMax && game.mode === 'playing' && game.cash >= cost;
+      const rev = isLocked ? Math.round(55 * r.mult * getGlobalRevMult()) : getRoomDisplayRevenue(r);
+      const row = document.createElement('div');
+      row.className = 'up-card';
+      row.innerHTML = `
+        <div class="up-card-icon-wrap">
+          <img src="${isLocked ? './assets/icon_lock.webp' : './assets/prop_vipdoor.webp'}" alt="" class="up-card-icon" />
+          <span class="up-mini-badge room">${r.floor}F</span>
+        </div>
+        <div class="up-card-copy">
+          <div class="up-card-title">${r.name} ${isLocked ? '(잠김)' : `· Lv.${r.lv}`}</div>
+          <div class="up-card-sub">${isLocked ? `새 VIP 룸 오픈 · 기본 수익 ${rev}` : `현재 수익 ${rev.toLocaleString()} · 다음 Lv.${Math.min(ROOM_MAX_LV, r.lv + 1)}`}</div>
+        </div>
+        <button type="button" class="up-card-buy${isMax ? ' is-done' : ''}" ${canBuy ? '' : 'disabled'}>
+          ${isMax ? '<span>MAX</span>' : `<img src="./assets/icon_coin.webp" alt="" /><span>${cost.toLocaleString()}</span>`}
+        </button>
+      `;
+      row.querySelector('.up-card-buy').addEventListener('click', () => {
+        if (!canBuy) return;
+        const ok = tryUpgradeRoom(r, 0);
+        if (ok) {
+          setFloor(r.floor);
+          renderUpgradeModal(true);
+        }
+      });
+      listEl.appendChild(row);
+    });
   }
-  syncHudDom(true);
 }
 
 // =========================================================================
@@ -2686,6 +2771,7 @@ function getHudRefs() {
   HUD = {
     clock: document.getElementById('hud-clock'),
     cash: document.getElementById('hud-cash'),
+    gems: document.getElementById('hud-gems'),
     girlsFree: document.getElementById('hud-girls-free'),
     timeBar: document.getElementById('hud-time-bar'),
     floor1: document.getElementById('btn-floor-1'),
@@ -2695,32 +2781,22 @@ function getHudRefs() {
     feverFill: document.getElementById('fever-fill'),
     feverBtn: document.getElementById('btn-fever'),
     feverLbl: document.getElementById('fever-btn-label'),
-    cntFacility: document.getElementById('cnt-facility'),
-    cntStaff: document.getElementById('cnt-staff'),
+    feverSub: document.getElementById('fever-sub-label'),
     cntRooms: document.getElementById('cnt-rooms'),
-    tabFacility: document.getElementById('dock-tab-facility'),
-    dotFacility: document.getElementById('dot-facility'),
-    tabStaff: document.getElementById('dock-tab-staff'),
-    dotStaff: document.getElementById('dot-staff'),
-    tabRooms: document.getElementById('dock-tab-rooms'),
-    dotRooms: document.getElementById('dot-rooms')
+    dotRooms: document.getElementById('dot-rooms'),
+    upBtn: document.getElementById('dock-btn-upgrade'),
+    upBadge: document.getElementById('badge-upgrade-cnt')
   };
   return HUD;
 }
 
 function syncFloorAlerts(alertF1, alertF2) {
   const h = getHudRefs();
-  if (hudCache.alertF1 !== alertF1) {
-    hudCache.alertF1 = alertF1;
-    h.alertF1.classList.toggle('hidden', !alertF1);
-  }
-  if (hudCache.alertF2 !== alertF2) {
-    hudCache.alertF2 = alertF2;
-    h.alertF2.classList.toggle('hidden', !alertF2);
-  }
+  if (hudCache.alertF1 !== alertF1) { hudCache.alertF1 = alertF1; h.alertF1.classList.toggle('hidden', !alertF1); }
+  if (hudCache.alertF2 !== alertF2) { hudCache.alertF2 = alertF2; h.alertF2.classList.toggle('hidden', !alertF2); }
 }
 
-function syncHudDom(forceDrawer = false) {
+function syncHudDom(forceModal = false) {
   const h = getHudRefs();
   const mins = Math.floor((game.elapsed / GAME_DURATION) * 660);
   const hh = (18 + Math.floor(mins / 60)) % 24;
@@ -2729,6 +2805,7 @@ function syncHudDom(forceDrawer = false) {
   if (hudCache.clock !== clockStr) { hudCache.clock = clockStr; h.clock.textContent = clockStr; }
 
   if (hudCache.cash !== game.cash) { hudCache.cash = game.cash; h.cash.textContent = game.cash.toLocaleString(); }
+  if (hudCache.gems !== game.gems) { hudCache.gems = game.gems; h.gems.textContent = game.gems.toLocaleString(); }
 
   let freeGirls = 0;
   for (let i = 0; i < game.girls.length; i++) {
@@ -2739,10 +2816,7 @@ function syncHudDom(forceDrawer = false) {
   if (hudCache.girlsStr !== girlsStr) { hudCache.girlsStr = girlsStr; h.girlsFree.textContent = girlsStr; }
 
   const timeScale = Math.min(1, game.elapsed / GAME_DURATION).toFixed(3);
-  if (hudCache.timeScale !== timeScale) {
-    hudCache.timeScale = timeScale;
-    h.timeBar.style.transform = `scaleX(${timeScale})`;
-  }
+  if (hudCache.timeScale !== timeScale) { hudCache.timeScale = timeScale; h.timeBar.style.transform = `scaleX(${timeScale})`; }
 
   const isF2 = MAX_CAM_Y > 0 && game.camY >= MAX_CAM_Y * 0.5;
   if (hudCache.isF2 !== isF2) {
@@ -2752,85 +2826,68 @@ function syncHudDom(forceDrawer = false) {
   }
 
   const feverScale = Math.max(0, Math.min(1, game.feverGauge / 100)).toFixed(2);
-  if (hudCache.feverScale !== feverScale) {
-    hudCache.feverScale = feverScale;
-    h.feverFill.style.transform = `scaleX(${feverScale})`;
-  }
+  if (hudCache.feverScale !== feverScale) { hudCache.feverScale = feverScale; h.feverFill.style.transform = `scaleX(${feverScale})`; }
 
-  let fState, fDisabled, fText, fHot;
+  let fState, fDisabled, fText, fSub, fHot;
   if (game.feverTimer > 0) {
-    fText = `${Math.ceil(game.feverTimer)}s`; fDisabled = true; fHot = true; fState = `act|${fText}`;
+    fText = `피버 x2 (${Math.ceil(game.feverTimer)}초)`; fSub = '모든 매출 2배 진행 중!'; fDisabled = true; fHot = true; fState = `act|${fText}`;
   } else if (game.feverGauge >= 100 && game.mode === 'playing') {
-    fText = 'FEVER!'; fDisabled = false; fHot = true; fState = 'ready';
+    fText = '피버 x2 발동!'; fSub = '지금 터치해서 2배!'; fDisabled = false; fHot = true; fState = 'ready';
   } else {
-    fText = 'x2'; fDisabled = true; fHot = false; fState = 'idle';
+    fText = '피버 x2'; fSub = `${Math.round(game.feverGauge)}% 충전 중`; fDisabled = true; fHot = false; fState = `idle|${Math.round(game.feverGauge)}`;
   }
   if (hudCache.fState !== fState) {
     hudCache.fState = fState;
     h.feverBtn.disabled = fDisabled;
     h.feverLbl.textContent = fText;
+    h.feverSub.textContent = fSub;
     h.feverBtn.classList.toggle('fever-hot', fHot);
   }
 
-  // 3-Tab Bottom Dock Counters & Affordability Glow (zero allocations!)
-  const f = game.facilities;
-  const facInstalled = (f.karaoke > 0 ? 1 : 0) + (f.lighting > 0 ? 1 : 0) + (f.speaker > 0 ? 1 : 0)
-                     + (f.valet > 0 ? 1 : 0) + (f.liquor > 0 ? 1 : 0) + (f.sofa > 0 ? 1 : 0);
-  const totalStaff = game.upgrades.girls + game.upgrades.waiters + game.upgrades.sales + game.upgrades.madams;
   const openRooms = game.upgrades.openRooms;
-
-  if (hudCache.facInstalled !== facInstalled) { hudCache.facInstalled = facInstalled; h.cntFacility.textContent = `${facInstalled}/6`; }
-  if (hudCache.totalStaff !== totalStaff) { hudCache.totalStaff = totalStaff; h.cntStaff.textContent = `${totalStaff}명`; }
   if (hudCache.openRooms !== openRooms) { hudCache.openRooms = openRooms; h.cntRooms.textContent = `${openRooms}/8`; }
 
-  const canFac = tabHasAffordable('facility');
-  const canStf = tabHasAffordable('staff');
-  const canRm  = tabHasAffordable('rooms');
-  if (hudCache.canFac !== canFac) {
-    hudCache.canFac = canFac;
-    h.tabFacility.classList.toggle('dock-can-buy', canFac);
-    h.dotFacility.classList.toggle('hidden', !canFac);
-  }
-  if (hudCache.canStf !== canStf) {
-    hudCache.canStf = canStf;
-    h.tabStaff.classList.toggle('dock-can-buy', canStf);
-    h.dotStaff.classList.toggle('hidden', !canStf);
-  }
-  if (hudCache.canRm !== canRm) {
-    hudCache.canRm = canRm;
-    h.tabRooms.classList.toggle('dock-can-buy', canRm);
-    h.dotRooms.classList.toggle('hidden', !canRm);
+  const canRoom = hasAffordableLockedRoom();
+  if (hudCache.canRoom !== canRoom) { hudCache.canRoom = canRoom; h.dotRooms.classList.toggle('hidden', !canRoom); }
+
+  const upCnt = countAffordableUpgrades();
+  if (hudCache.upCnt !== upCnt) {
+    hudCache.upCnt = upCnt;
+    h.upBtn.classList.toggle('has-buyable', upCnt > 0);
+    h.upBadge.classList.toggle('hidden', upCnt <= 0);
+    if (upCnt > 0) h.upBadge.textContent = String(upCnt);
   }
 
-  if (drawerState.open) renderDrawer(forceDrawer);
+  if (popoverState.open) renderRoomPopover();
+  if (upgradeModalState.open) renderUpgradeModal(forceModal);
 }
 
 // =========================================================================
-// 15. CHARACTER SPEECH-BUBBLE TUTORIAL GUIDE (Reference 2!)
+// 15. CHARACTER SPEECH-BUBBLE TUTORIAL GUIDE
 // =========================================================================
 const TUTORIAL_STEPS = [
   {
-    portrait: './assets/lucy_serve_walk.webp',
-    visualHtml: '<span class="tut-chip"><img src="./assets/prop_vipdoor.webp" alt="" />101호 -> 8룸 확장</span>',
-    text: '작은 1번 룸부터 시작해서 강남 최고의 8룸 메가 라운지를 만들어 보세요!',
-    pointDock: false
-  },
-  {
     portrait: './assets/lucy_serve.webp',
-    visualHtml: '<span class="tut-chip"><img src="./assets/icon_whiskey.webp" alt="" />1. 술 선배치</span><span style="font-weight:900;color:#94a3b8;">-></span><span class="tut-chip"><img src="./assets/icon_choice.webp" alt="" />2. 초이스 · 커플 착석</span>',
-    text: '손님이 착석하면 먼저 양주 세팅이 들어가고, 그다음 아가씨 초이스와 1:1 커플 착석이 진행됩니다!',
+    visualHtml: '<span class="tut-chip"><img src="./assets/icon_whiskey.webp" alt="" />1. 술 세팅</span><span class="tut-chip"><img src="./assets/icon_choice.webp" alt="" />2. 초이스 · 커플 착석</span>',
+    text: '손님이 착석하면 먼저 양주가 들어가고, 아가씨 초이스와 1:1 커플 착석이 자동으로 진행됩니다!',
     pointDock: false
   },
   {
     portrait: './assets/lucy_idle.webp',
-    visualHtml: '<span class="tut-chip"><span class="tut-pie-demo"></span>역할별 로딩바</span><span class="tut-chip"><img src="./assets/icon_choice.webp" alt="" />1/2 재초이스</span>',
-    text: '캐릭터 머리 위 원형 로딩바로 진행 상태를 확인하고, 1/2 빈자리가 생기면 방에서 나온 아가씨를 재초이스하세요!',
+    visualHtml: '<span class="tut-chip"><span class="tut-up-demo">↑</span>룸 터치 레벨업</span><span class="tut-chip"><img src="./assets/icon_diamond.webp" alt="" />Lv.5/10 수익 x2</span>',
+    text: '방 테이블에 빨간 ↑ 화살표가 뜨면 방을 터치해 레벨을 올리세요! 꾹 누르면 연속 레벨업 됩니다.',
     pointDock: false
   },
   {
-    portrait: './assets/lucy_serve_walk.webp',
-    visualHtml: '<span class="tut-chip"><img src="./assets/prop_karaoke.webp" alt="" />노래방</span><span class="tut-chip"><img src="./assets/staff_sales.webp" alt="" />영업진</span><span class="tut-chip"><img src="./assets/staff_madam.webp" alt="" />마담</span>',
-    text: '하단 [시설 설치]·[인력 채용]·[룸 확장]에서 노래방 기기·영업진·마담·조명을 직접 설치해 매출을 키워보세요!',
+    portrait: './assets/lucy_walk.webp',
+    visualHtml: '<span class="tut-chip"><img src="./assets/icon_choice.webp" alt="" />1/2 재초이스</span><span class="tut-chip"><img src="./assets/icon_seal.webp" alt="" />도장 보너스</span>',
+    text: '빈자리가 생긴 1/2 룸이나 도장·샴페인 말풍선을 터치하면 보너스 매출과 피버가 폭발합니다!',
+    pointDock: false
+  },
+  {
+    portrait: './assets/lucy_serve.webp',
+    visualHtml: '<span class="tut-chip"><img src="./assets/staff_sales.webp" alt="" />영업진·마담</span><span class="tut-chip"><img src="./assets/prop_karaoke.webp" alt="" />노래방·수익 x2</span>',
+    text: '오른쪽 아래 노란 ⬆ 버튼에서 아가씨·웨이터·영업진·마담 채용과 시설 업그레이드를 진행하세요!',
     pointDock: true
   }
 ];
@@ -2839,7 +2896,8 @@ let tutIndex = 0;
 let tutReturnMode = 'start_fresh';
 
 function openTutorial(returnMode = 'start_fresh') {
-  closeDrawer();
+  closeRoomPopover();
+  closeUpgradeModal();
   tutIndex = 0;
   tutReturnMode = returnMode;
   if (game) game.mode = 'tutorial';
@@ -2869,14 +2927,14 @@ function advanceTutorial() {
 }
 
 function finishTutorial() {
-  try { localStorage.setItem('luna_tut_v2', '1'); } catch (e) {}
+  try { localStorage.setItem('luna_tut_v3', '1'); } catch (e) {}
   document.getElementById('tutorial-overlay').classList.add('hidden');
   if (tutReturnMode === 'start_fresh') {
     beginLiveShift();
   } else if (game) {
     game.mode = 'playing';
     if (AudioEngine.isEnabled()) AudioEngine.startBgm();
-    syncHudDom();
+    syncHudDom(true);
   }
 }
 
@@ -2916,7 +2974,7 @@ const Leaderboard = (() => {
     return m ? `${m[1]}/${m[2]}` : String(iso).slice(0, 5);
   }
   function gradeColor(g) {
-    return g === 'S' ? '#fbbf24' : g === 'A' ? '#34d399' : g === 'B' ? '#38bdf8' : '#c084fc';
+    return g === 'S' ? '#fde047' : g === 'A' ? '#4ade80' : g === 'B' ? '#38bdf8' : '#c084fc';
   }
   function readJson(key, fallback) {
     try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
@@ -2942,7 +3000,7 @@ const Leaderboard = (() => {
     const byId = new Map();
     [...STARTER_RIVALS, ...localItems, ...remoteItems].forEach((it) => {
       if (!it || !it.id || !it.name) return;
-      const rev = Math.max(0, Math.min(999999, Math.round(Number(it.revenue) || 0)));
+      const rev = Math.max(0, Math.min(9999999, Math.round(Number(it.revenue) || 0)));
       byId.set(it.id, {
         id: String(it.id),
         name: String(it.name).trim().slice(0, 16),
@@ -2965,15 +3023,13 @@ const Leaderboard = (() => {
     const chip = document.getElementById('intro-top1-chip');
     if (!chip || !cachedList.length) return;
     const top1 = cachedList[0];
-    chip.textContent = `1위 ${top1.revenue.toLocaleString()}만`;
+    chip.textContent = `실시간 1위 ${top1.name} · ${top1.revenue.toLocaleString()}만`;
   }
 
   async function fetchRanks() {
     try {
       const url = `${SB_URL}/rest/v1/boston_click_events?select=id,user_agent,clicked_date,created_at&slug=eq.${RANK_SLUG}&event_type=eq.${RANK_EVENT}&order=created_at.desc&limit=150`;
-      const res = await fetch(url, {
-        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }
-      });
+      const res = await fetch(url, { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const rows = await res.json();
       const parsed = [];
@@ -2982,13 +3038,9 @@ const Leaderboard = (() => {
           const d = JSON.parse(r.user_agent || '{}');
           if (d && d.name && Number.isFinite(Number(d.revenue))) {
             parsed.push({
-              id: d.id || r.id,
-              name: d.name,
-              revenue: Number(d.revenue),
-              rooms: Number(d.rooms || 1),
-              rechoices: Number(d.rechoices || 0),
-              grade: d.grade || 'C',
-              date: r.clicked_date || r.created_at
+              id: d.id || r.id, name: d.name, revenue: Number(d.revenue),
+              rooms: Number(d.rooms || 1), rechoices: Number(d.rechoices || 0),
+              grade: d.grade || 'C', date: r.clicked_date || r.created_at
             });
           }
         } catch (e) {}
@@ -3007,17 +3059,13 @@ const Leaderboard = (() => {
     const recId = `rk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const today = kstDate();
     const record = {
-      v: 1,
-      id: recId,
-      name: cleanName,
+      v: 1, id: recId, name: cleanName,
       revenue: Math.max(0, Math.round(Number(payload.revenue) || 0)),
       rooms: Math.max(1, Math.min(8, Math.round(Number(payload.rooms) || 1))),
       rechoices: Math.max(0, Math.round(Number(payload.rechoices) || 0)),
-      grade: payload.grade || 'C',
-      date: today
+      grade: payload.grade || 'C', date: today
     };
 
-    // Save locally immediately so UI updates instantly even offline
     const localItems = readJson(LS_ENTRIES, []);
     localItems.push(record);
     writeJson(LS_ENTRIES, localItems.slice(-40));
@@ -3025,22 +3073,16 @@ const Leaderboard = (() => {
     lastSubmittedId = recId;
     mergeAndSort([record]);
 
-    // Sync to live global Supabase leaderboard
     let syncedRemote = false;
     try {
       const res = await fetch(`${SB_URL}/rest/v1/boston_click_events`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          apikey: SB_KEY,
-          Authorization: `Bearer ${SB_KEY}`,
-          Prefer: 'return=minimal'
+          apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, Prefer: 'return=minimal'
         },
         body: JSON.stringify({
-          slug: RANK_SLUG,
-          event_type: RANK_EVENT,
-          clicked_date: today,
-          user_agent: JSON.stringify(record)
+          slug: RANK_SLUG, event_type: RANK_EVENT, clicked_date: today, user_agent: JSON.stringify(record)
         })
       });
       syncedRemote = res.ok;
@@ -3056,9 +3098,7 @@ const Leaderboard = (() => {
 
   function getProjectedRank(revenue) {
     let pos = 1;
-    for (const r of cachedList) {
-      if (r.revenue > revenue) pos += 1;
-    }
+    for (const r of cachedList) { if (r.revenue > revenue) pos += 1; }
     return pos;
   }
 
@@ -3092,7 +3132,7 @@ const Leaderboard = (() => {
     const myValEl = document.getElementById('rank-my-val');
 
     const top3 = cachedList.slice(0, 3);
-    const order = [1, 0, 2]; // 2nd (left), 1st (center elevated), 3rd (right)
+    const order = [1, 0, 2];
     podium.innerHTML = order.map((idx) => {
       const it = top3[idx];
       if (!it) return '<div class="podium-card"><div class="podium-rank">-</div><div class="podium-name">도전 대기</div></div>';
@@ -3138,7 +3178,8 @@ let rankPrevMode = null;
 
 async function openRankModal() {
   AudioEngine.play('tap');
-  closeDrawer(true);
+  closeRoomPopover();
+  closeUpgradeModal();
   if (game && game.mode === 'playing') {
     rankPrevMode = 'playing';
     game.mode = 'paused';
@@ -3164,8 +3205,8 @@ function closeRankModal() {
 // 17. ENDING & SHAREABLE PNG
 // =========================================================================
 function getEnding() {
-  if (game.upgrades.openRooms >= 6 || game.totalEarned >= 2600) return { grade: 'S', title: '강남 8룸 메가 라운지', color: '#fbbf24' };
-  if (game.upgrades.openRooms >= 4 || game.totalEarned >= 1400) return { grade: 'A', title: '단골 만석 · 에이스 라운지', color: '#34d399' };
+  if (game.upgrades.openRooms >= 6 || game.totalEarned >= 3500) return { grade: 'S', title: '강남 8룸 메가 라운지', color: '#fde047' };
+  if (game.upgrades.openRooms >= 4 || game.totalEarned >= 1600) return { grade: 'A', title: '단골 만석 · 에이스 라운지', color: '#4ade80' };
   if (game.upgrades.openRooms >= 2 || game.totalEarned >= 700) return { grade: 'B', title: '성장형 강남 라운지', color: '#38bdf8' };
   return { grade: 'C', title: '오픈 루키 라운지', color: '#c084fc' };
 }
@@ -3174,17 +3215,17 @@ function drawShareCard(ending, rankName = '', rankPos = 0) {
   const c = document.getElementById('share-canvas'), g = c.getContext('2d');
   const sw = c.width, sh = c.height;
   const grad = g.createLinearGradient(0, 0, sw, sh);
-  grad.addColorStop(0, '#0a0f22'); grad.addColorStop(1, '#23163d');
+  grad.addColorStop(0, '#2d9ae6'); grad.addColorStop(1, '#1e3a8a');
   g.fillStyle = grad; g.fillRect(0, 0, sw, sh);
-  g.fillStyle = ending.color; g.fillRect(0, 0, sw, 8);
-  g.fillStyle = 'rgba(13, 19, 38, 0.85)'; g.strokeStyle = 'rgba(251, 191, 36, 0.45)'; g.lineWidth = 2;
-  g.beginPath(); g.roundRect(22, 24, sw - 44, sh - 48, 20); g.fill(); g.stroke();
-  g.fillStyle = ending.color; g.beginPath(); g.arc(92, 114, 42, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#090e1a'; g.font = '900 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ending.grade, 92, 116);
+  g.fillStyle = '#ffffff'; g.strokeStyle = '#1e293b'; g.lineWidth = 4;
+  g.beginPath(); g.roundRect(22, 22, sw - 44, sh - 44, 22); g.fill(); g.stroke();
+  g.fillStyle = ending.color; g.beginPath(); g.arc(92, 112, 40, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#1e293b'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#0f172a'; g.font = '900 42px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ending.grade, 92, 114);
   g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  const topTag = rankName ? `RANK #${rankPos} · ${rankName}` : 'LUNA LOUNGE TYCOON · 8 ROOMS';
-  g.fillStyle = '#fde68a'; g.font = '800 15px sans-serif'; g.fillText(topTag, 152, 92);
-  g.fillStyle = '#ffffff'; g.font = '900 26px sans-serif'; g.fillText(ending.title, 152, 130);
+  const topTag = rankName ? `RANK #${rankPos} · ${rankName}` : 'LUNA LOUNGE INC. · 8 ROOMS';
+  g.fillStyle = '#0284c7'; g.font = '900 15px sans-serif'; g.fillText(topTag, 150, 92);
+  g.fillStyle = '#0f172a'; g.font = '900 25px sans-serif'; g.fillText(ending.title, 150, 128);
 
   const boxes = [
     { k: 'REVENUE', v: `${game.totalEarned.toLocaleString()}만` },
@@ -3193,17 +3234,18 @@ function drawShareCard(ending, rankName = '', rankPos = 0) {
   ];
   boxes.forEach((b, i) => {
     const bx = 44 + i * 188;
-    g.fillStyle = 'rgba(8, 12, 24, 0.88)'; g.strokeStyle = 'rgba(251, 191, 36, 0.25)'; g.lineWidth = 1.5;
-    g.beginPath(); g.roundRect(bx, 180, 174, 74, 14); g.fill(); g.stroke();
-    g.textAlign = 'center'; g.fillStyle = '#94a3b8'; g.font = '700 12px sans-serif'; g.fillText(b.k, bx + 87, 206);
-    g.fillStyle = '#fbbf24'; g.font = '900 22px monospace'; g.fillText(b.v, bx + 87, 238);
+    g.fillStyle = '#f1f5f9'; g.strokeStyle = '#cbd5e1'; g.lineWidth = 2;
+    g.beginPath(); g.roundRect(bx, 178, 174, 72, 14); g.fill(); g.stroke();
+    g.textAlign = 'center'; g.fillStyle = '#64748b'; g.font = '800 12px sans-serif'; g.fillText(b.k, bx + 87, 204);
+    g.fillStyle = '#b45309'; g.font = '900 22px monospace'; g.fillText(b.v, bx + 87, 236);
   });
-  g.fillStyle = '#94a3b8'; g.font = '600 13px sans-serif'; g.textAlign = 'center';
+  g.fillStyle = '#64748b'; g.font = '700 13px sans-serif'; g.textAlign = 'center';
   g.fillText('bychoi-space.github.io/luna-lounge-tycoon', sw / 2, sh - 34);
 }
 
 async function finishGame() {
-  closeDrawer(true);
+  closeRoomPopover();
+  closeUpgradeModal();
   game.mode = 'ended';
   game.rankSubmitted = false;
   AudioEngine.stopBgm(); AudioEngine.play('cash');
@@ -3220,7 +3262,6 @@ async function finishGame() {
   document.getElementById('end-rooms').textContent = `${game.upgrades.openRooms}/8`;
   document.getElementById('save-msg').classList.add('hidden');
 
-  // Reset free custom nickname registration form
   const nameInput = document.getElementById('rank-name-input');
   const submitBtn = document.getElementById('btn-rank-submit');
   const rankMsg = document.getElementById('end-rank-msg');
@@ -3232,7 +3273,7 @@ async function finishGame() {
 
   drawShareCard(ending);
   document.getElementById('overlay-end').classList.remove('hidden');
-  syncHudDom();
+  syncHudDom(true);
 
   const paintBanner = () => {
     if (!game || game.rankSubmitted) return;
@@ -3250,7 +3291,8 @@ async function finishGame() {
 
 function beginLiveShift() {
   game.mode = 'playing';
-  AudioEngine.init(); AudioEngine.startBgm();
+  AudioEngine.init();
+  AudioEngine.startBgm();
   document.getElementById('btn-pause').classList.remove('hidden');
   document.getElementById('floor-nav').classList.remove('hidden');
   setFloor(1);
@@ -3261,9 +3303,9 @@ function beginLiveShift() {
 
 function startNewRun(showGuideIfFirst = true) {
   AudioEngine.init();
-  closeDrawer(true);
+  closeRoomPopover();
+  closeUpgradeModal();
   closeRankModal();
-  drawerState.firstInstallDone = false;
   Object.keys(hudCache).forEach((k) => { delete hudCache[k]; });
   game = createWorldState();
   syncFacilityVisuals();
@@ -3274,11 +3316,11 @@ function startNewRun(showGuideIfFirst = true) {
   const intro = document.getElementById('intro-screen');
   if (!intro.classList.contains('hidden')) {
     intro.classList.add('intro-fade');
-    setTimeout(() => intro.classList.add('hidden'), 340);
+    setTimeout(() => intro.classList.add('hidden'), 320);
   }
 
   let seen = false;
-  try { seen = Boolean(localStorage.getItem('luna_tut_v2')); } catch (e) {}
+  try { seen = Boolean(localStorage.getItem('luna_tut_v3')); } catch (e) {}
 
   if (showGuideIfFirst && !seen) {
     openTutorial('start_fresh');
@@ -3288,14 +3330,14 @@ function startNewRun(showGuideIfFirst = true) {
 }
 
 // =========================================================================
-// 18. BOOT PIXIJS 7 + DYNAMIC 100DVH FIT + UI & SWIPE BINDINGS
+// 18. BOOT PIXIJS 7 (60FPS MOBILE OPTIMIZED) + BINDINGS
 // =========================================================================
 async function boot() {
   await preloadAll((pct) => {
     const fill = document.getElementById('intro-load-fill');
     const txt = document.getElementById('intro-load-text');
     if (fill) fill.style.width = `${pct}%`;
-    if (txt) txt.textContent = `라운지 오픈 준비 중... ${pct}%`;
+    if (txt) txt.textContent = `LOADING... ${pct}%`;
   });
 
   const mount = document.getElementById('pixi-mount');
@@ -3305,14 +3347,13 @@ async function boot() {
     MAX_CAM_Y = Math.max(0, WORLD_H - VIEW_H);
   }
 
-  // Cap WebGL backing resolution cleanly to actual phone physical pixels (max 1.15x of 720px = ~828px wide, >2x CSS sharpness!)
-  // Eliminates 4x MSAA & 3.78MP oversampling that stalled mobile GPUs
+  // Optimal physical-pixel cap + Non-MSAA for silky 60fps on smartphones!
   const cssStageW = Math.max(320, initRect.width || window.innerWidth || 390);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const targetRes = Math.min(1.15, Math.max(1, Number(((cssStageW * dpr) / VIEW_W).toFixed(2))));
 
   app = new PIXI.Application({
-    width: VIEW_W, height: VIEW_H, backgroundColor: 0x090d1a,
+    width: VIEW_W, height: VIEW_H, backgroundColor: 0xebe3d5,
     antialias: false, resolution: targetRes,
     autoDensity: false, powerPreference: 'high-performance'
   });
@@ -3330,6 +3371,7 @@ async function boot() {
         game.camY = Math.max(0, Math.min(MAX_CAM_Y, game.camY));
         game.targetCamY = Math.max(0, Math.min(MAX_CAM_Y, game.targetCamY));
       }
+      if (popoverState.open) positionRoomPopover();
     }
   }
   fitViewport();
@@ -3358,12 +3400,13 @@ async function boot() {
   app.stage.addChild(world);
   layers = { world, mapLayer, tvs, lights, bars, entities, locks, links, bubbles, vfx };
 
-  // Crisp Mobile Touch-Drag Scroll vs Tap Detection (18px thumb jitter tolerance + pointerId tracking)
+  // Crisp Mobile Touch-Drag Scroll vs Tap Detection (18px jitter tolerance + pointerId tracking)
   let dragActive = false, dragMoved = false, activePointerId = null;
   let startClientX = 0, startClientY = 0, startCamY = 0, cachedStageRect = null;
   app.view.addEventListener('pointerdown', (evt) => {
     if (!game || game.mode !== 'playing') return;
-    if (drawerState.open) { closeDrawer(); return; }
+    if (popoverState.open) { closeRoomPopover(); return; }
+    if (upgradeModalState.open) { closeUpgradeModal(); return; }
     dragActive = true; dragMoved = false; activePointerId = evt.pointerId;
     startClientX = evt.clientX; startClientY = evt.clientY;
     startCamY = game.targetCamY;
@@ -3405,7 +3448,6 @@ async function boot() {
   syncHudDom(true);
   app.ticker.add((delta) => updateTick(delta));
 
-  // Reveal OPEN + Live Ranking button on Intro Splash & pre-fetch live #1 score!
   document.getElementById('intro-load-wrap').classList.add('hidden');
   document.getElementById('btn-start').classList.remove('hidden');
   document.getElementById('btn-intro-rank').classList.remove('hidden');
@@ -3417,7 +3459,31 @@ document.getElementById('btn-start').addEventListener('click', () => startNewRun
 document.getElementById('btn-replay').addEventListener('click', () => startNewRun(false));
 document.getElementById('btn-restart-mid').addEventListener('click', () => startNewRun(false));
 
-// Leaderboard Open/Close/Submit Bindings
+// Floating Room Popover Bindings (with Press-and-Hold Continuous Level-Up!)
+document.getElementById('room-popover-backdrop').addEventListener('click', closeRoomPopover);
+const rpUpgradeBtn = document.getElementById('btn-rp-upgrade');
+rpUpgradeBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  startPopoverHold();
+});
+window.addEventListener('pointerup', stopPopoverHold);
+window.addEventListener('pointercancel', stopPopoverHold);
+rpUpgradeBtn.addEventListener('pointerleave', stopPopoverHold);
+
+// Sky-Blue Upgrade Modal Bindings
+document.getElementById('dock-btn-upgrade').addEventListener('click', () => openUpgradeModal('upgrades'));
+document.getElementById('dock-tab-rooms').addEventListener('click', () => openUpgradeModal('rooms'));
+document.getElementById('btn-upgrade-close').addEventListener('click', closeUpgradeModal);
+document.getElementById('upgrade-backdrop').addEventListener('click', closeUpgradeModal);
+document.querySelectorAll('.up-tab-pill').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    AudioEngine.play('tap');
+    upgradeModalState.tab = btn.dataset.utab;
+    renderUpgradeModal(true);
+  });
+});
+
+// Leaderboard Bindings
 document.getElementById('btn-intro-rank').addEventListener('click', openRankModal);
 document.getElementById('btn-rank').addEventListener('click', openRankModal);
 document.getElementById('btn-rank-pause').addEventListener('click', openRankModal);
@@ -3442,37 +3508,31 @@ document.getElementById('end-rank-form').addEventListener('submit', async (evt) 
   const name = input.value.trim();
   if (!name) {
     msg.textContent = '랭킹에 남길 이름을 입력해 주세요.';
-    msg.style.color = '#fbbf24';
+    msg.style.color = '#d97706';
     msg.classList.remove('hidden');
     input.focus();
     return;
   }
 
-  btn.disabled = true;
-  btn.textContent = '등록 중...';
+  btn.disabled = true; btn.textContent = '등록 중...';
   const ending = getEnding();
   const res = await Leaderboard.submitScore(name, {
-    revenue: game.totalEarned,
-    rooms: game.upgrades.openRooms,
-    rechoices: game.rechoiceCount,
-    grade: ending.grade
+    revenue: game.totalEarned, rooms: game.upgrades.openRooms,
+    rechoices: game.rechoiceCount, grade: ending.grade
   });
 
   if (res.ok) {
-    game.rankSubmitted = true;
-    input.disabled = true;
-    btn.textContent = '등록 완료';
+    game.rankSubmitted = true; input.disabled = true; btn.textContent = '등록 완료';
     AudioEngine.play('upgrade');
-    msg.style.color = '#6ee7b7';
+    msg.style.color = '#16a34a';
     msg.textContent = `등록 완료! [${res.record.name}] 전체 ${res.rankPos}위 기록!`;
     msg.classList.remove('hidden');
     document.getElementById('end-rank-banner').textContent = `전체 ${res.rankPos}위 등록 완료!`;
     Leaderboard.renderEndingTop5();
     drawShareCard(ending, res.record.name, res.rankPos);
   } else {
-    btn.disabled = false;
-    btn.textContent = '랭킹 등록';
-    msg.style.color = '#f87171';
+    btn.disabled = false; btn.textContent = '랭킹 등록';
+    msg.style.color = '#dc2626';
     msg.textContent = res.reason || '등록에 실패했습니다.';
     msg.classList.remove('hidden');
   }
@@ -3486,59 +3546,25 @@ document.getElementById('btn-guide').addEventListener('click', () => {
 document.getElementById('btn-guide-pause').addEventListener('click', () => openTutorial('resume'));
 document.getElementById('tut-card').addEventListener('click', advanceTutorial);
 document.getElementById('btn-tut-skip').addEventListener('click', finishTutorial);
-
 document.getElementById('btn-floor-1').addEventListener('click', () => setFloor(1));
 document.getElementById('btn-floor-2').addEventListener('click', () => setFloor(2));
-
-// Drawer Open, Upper-Area Tap-to-Dismiss & Swipe-Down Dismiss
-document.getElementById('dock-tab-facility').addEventListener('click', () => openDrawer('facility'));
-document.getElementById('dock-tab-staff').addEventListener('click', () => openDrawer('staff'));
-document.getElementById('dock-tab-rooms').addEventListener('click', () => openDrawer('rooms'));
-document.getElementById('btn-drawer-close').addEventListener('click', () => closeDrawer());
-document.getElementById('drawer-backdrop').addEventListener('click', () => {
-  AudioEngine.play('tap');
-  closeDrawer();
-});
-document.querySelectorAll('.drawer-tab').forEach((btn) => {
-  btn.addEventListener('click', () => openDrawer(btn.dataset.tab));
-});
-document.getElementById('btn-detail-buy').addEventListener('click', buySelectedDrawerItem);
-
-// Swipe down on drawer header tabs to dismiss smoothly on mobile
-(() => {
-  const header = document.getElementById('drawer-tabs-row');
-  let sy = null;
-  header.addEventListener('pointerdown', (e) => { sy = e.clientY; });
-  window.addEventListener('pointermove', (e) => {
-    if (sy !== null && drawerState.open && e.clientY - sy > 42) {
-      sy = null;
-      AudioEngine.play('tap');
-      closeDrawer();
-    }
-  });
-  window.addEventListener('pointerup', () => { sy = null; });
-})();
 
 // Fever, Audio, Pause, Save Card
 document.getElementById('btn-fever').addEventListener('click', () => {
   if (game.mode !== 'playing' || game.feverGauge < 100 || game.feverTimer > 0) return;
-  game.feverTimer = 15; AudioEngine.play('fever'); triggerShake(10, 0.35);
-  spawnShockwave(360, game.camY + VIEW_H * 0.48, 0xf43f5e, 7);
-  spawnSparkles(360, game.camY + VIEW_H * 0.48, 0xfbbf24, 34);
-  spawnNumPop(360, game.camY + VIEW_H * 0.44, 'x2 FEVER!', '#fef08a', 38);
-  syncHudDom();
+  game.feverTimer = 15; AudioEngine.play('fever'); triggerShake(8, 0.30);
+  spawnShockwave(360, game.camY + VIEW_H * 0.46, 0xf43f5e, 6.2);
+  spawnSparkles(360, game.camY + VIEW_H * 0.46, 0xfbbf24, 18);
+  spawnNumPop(360, game.camY + VIEW_H * 0.42, 'x2 FEVER!', '#fde047', 36);
+  syncHudDom(false);
 });
 
-document.getElementById('btn-audio').addEventListener('click', () => {
-  const on = AudioEngine.toggle();
-  document.getElementById('svg-sound-on').classList.toggle('hidden', !on);
-  document.getElementById('svg-sound-off').classList.toggle('hidden', on);
-});
+document.getElementById('btn-audio').addEventListener('click', () => AudioEngine.toggle());
+document.getElementById('btn-intro-sound').addEventListener('click', () => AudioEngine.toggle());
 document.getElementById('btn-pause').addEventListener('click', () => {
   if (game && game.mode === 'playing') {
-    closeDrawer(true);
-    game.mode = 'paused';
-    AudioEngine.stopBgm();
+    closeRoomPopover(); closeUpgradeModal();
+    game.mode = 'paused'; AudioEngine.stopBgm();
     document.getElementById('overlay-pause').classList.remove('hidden');
   }
 });
@@ -3553,7 +3579,7 @@ document.getElementById('btn-save-card').addEventListener('click', () => {
   const msg = document.getElementById('save-msg');
   try {
     const url = document.getElementById('share-canvas').toDataURL('image/png');
-    const a = document.createElement('a'); a.href = url; a.download = `luna-lounge-8rooms-${game.totalEarned}.png`;
+    const a = document.createElement('a'); a.href = url; a.download = `luna-lounge-v3-${game.totalEarned}.png`;
     document.body.appendChild(a); a.click(); a.remove();
     msg.textContent = 'PNG 저장 완료!';
   } catch (e) { msg.textContent = '미리보기 창에서는 저장이 제한될 수 있습니다.'; }
