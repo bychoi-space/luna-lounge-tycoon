@@ -5,35 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e293b" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>루나 라운지 타이쿤 — 8룸 초이스 &amp; 실시간 매출 랭킹</title>
-  <meta name="description" content="귀여운 3D 토이 감성 강남 VIP 라운지 타이쿤! 룸 레벨업·인력 채용·시설 업그레이드·실시간 매출 랭킹까지 설치 없이 1초 플레이." />
+  <title>루나 라운지 타이쿤 — 강남 5스테이지 성장 &amp; 실시간 매출 랭킹</title>
+  <meta name="description" content="작은 1룸 부스부터 8룸 강남 메가 클럽까지! 3D 토이 감성 스테이지 성장·룸 레벨업·다이아 부스터·실시간 매출 랭킹." />
 
   <!-- Open Graph / KakaoTalk / Telegram Share Preview -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="루나 라운지 타이쿤" />
-  <meta property="og:description" content="설치 없이 1초 플레이! 3D 토이 강남 라운지 8룸 확장 &amp; 실시간 매출 랭킹" />
+  <meta property="og:title" content="루나 라운지 타이쿤 v4.0" />
+  <meta property="og:description" content="설치 없이 1초 플레이! 작은 부스부터 8룸 강남 메가 클럽까지 스테이지 성장 타이쿤" />
   <meta property="og:url" content="https://bychoi-space.github.io/luna-lounge-tycoon/" />
   <meta property="og:image" content="https://bychoi-space.github.io/luna-lounge-tycoon/og-cover.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="루나 라운지 타이쿤" />
+  <meta name="twitter:title" content="루나 라운지 타이쿤 v4.0" />
   <meta name="twitter:image" content="https://bychoi-space.github.io/luna-lounge-tycoon/og-cover.jpg" />
 
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="apple-touch-icon" href="./favicon.png" />
-  <link rel="stylesheet" href="./css/game.css?v=20261228f" />
+  <link rel="stylesheet" href="./css/game.css?v=20261229a" />
 </head>
 <body>
   <div class="phone-frame">
 
-    <!-- 0. Toy-3D Illustrated Splash Intro (Food Venture Style) -->
+    <!-- 0. Toy-3D Illustrated Splash Intro -->
     <div id="intro-screen" class="intro-screen">
       <img src="./assets/intro_splash.webp" alt="Luna Lounge Inc." class="intro-bg" />
       <div class="intro-vignette"></div>
 
       <div class="intro-top-bar">
-        <span class="intro-ver-pill">v3.0</span>
+        <span class="intro-ver-pill">v4.0</span>
         <div class="intro-top-right">
           <button id="btn-intro-rank" type="button" class="intro-pill-btn hidden">순위표</button>
           <button id="btn-intro-sound" type="button" class="intro-sound-btn" aria-label="배경음악">
@@ -47,7 +47,7 @@
         <div class="toy-logo-line2">LOUNGE</div>
         <div class="toy-logo-line3">INC.</div>
         <div class="intro-rank-pill-wrap">
-          <span id="intro-top1-chip" class="intro-top1-chip">강남 8룸 VIP 타이쿤</span>
+          <span id="intro-top1-chip" class="intro-top1-chip">강남 5스테이지 성장 타이쿤</span>
         </div>
       </div>
 
@@ -61,32 +61,29 @@
 
         <button id="btn-start" type="button" class="toy-cta-btn btn-intro-open hidden">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-          영업 시작
+          <span id="btn-start-label">영업 시작</span>
         </button>
       </div>
     </div>
 
-    <!-- 1. Glossy Casual-Game Top HUD (Coin + Diamond + Clock + Girls + Controls) -->
+    <!-- 1. Glossy Casual-Game Top HUD (Coin + Mult Badge + Clickable Diamond Shop + Girls + Controls) -->
     <header class="top-bar">
       <div class="top-left">
         <div class="toy-pill pill-coin">
           <img src="./assets/icon_coin.webp" alt="" class="toy-pill-icon" />
-          <span id="hud-cash" class="toy-pill-val">60</span>
+          <span id="hud-mult-badge" class="hud-mult-badge hidden">x2</span>
+          <span id="hud-cash" class="toy-pill-val">30</span>
         </div>
 
-        <div class="toy-pill pill-gem">
+        <button id="btn-hud-gems" type="button" class="toy-pill pill-gem pill-btn" title="총 수익 부스터 열기">
           <img src="./assets/icon_diamond.webp" alt="" class="toy-pill-icon" />
           <span id="hud-gems" class="toy-pill-val">0</span>
-        </div>
-
-        <div class="toy-pill pill-meta">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-          <span id="hud-clock" class="toy-pill-val small">18:00</span>
-        </div>
+          <span class="gem-plus-dot">+</span>
+        </button>
 
         <div class="toy-pill pill-meta">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="#ec4899"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-          <span id="hud-girls-free" class="toy-pill-val small">3/3</span>
+          <span id="hud-girls-free" class="toy-pill-val small">2/2</span>
         </div>
       </div>
 
@@ -95,22 +92,42 @@
           <svg id="svg-sound-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
           <svg id="svg-sound-off" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
         </button>
-        <button id="btn-pause" type="button" aria-label="일시정지" class="toy-sq-btn btn-blue hidden">
+        <button id="btn-pause" type="button" aria-label="메뉴" class="toy-sq-btn btn-blue hidden">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>
         </button>
       </div>
     </header>
 
-    <!-- Thin Shift Progress Strip -->
-    <div class="shift-track">
-      <div id="hud-time-bar" class="shift-fill"></div>
-    </div>
-
-    <!-- 2. 8-Room Clean 3D Toy-Diorama PixiJS WebGL Stage -->
+    <!-- 2. 3D Toy-Diorama PixiJS WebGL Stage -->
     <div id="stage-viewport" class="stage-viewport">
       <div id="pixi-mount"></div>
 
-      <!-- Floating 1F / 2F Elevator Pill -->
+      <!-- Top Floating Stage Goal Banner + Right Map Shortcut (Exact Screenshot 5!) -->
+      <div id="stage-hud-row" class="stage-hud-row hidden">
+        <button id="btn-free-event" type="button" class="free-event-btn hidden" title="무료 VIP 다이아 이벤트">
+          <img src="./assets/icon_diamond.webp" alt="" />
+          <span id="free-event-lbl" class="free-event-lbl">+10</span>
+        </button>
+
+        <button id="stage-goal-bar" type="button" class="stage-goal-bar" title="스테이지 진행 현황">
+          <span class="goal-max-seal">MAX</span>
+          <div class="goal-mid">
+            <div id="goal-title-txt" class="goal-title-txt">모든 룸 10레벨로 업그레이드</div>
+            <div class="goal-track">
+              <div id="goal-fill" class="goal-fill"></div>
+            </div>
+          </div>
+          <img src="./assets/icon_map.webp" alt="" class="goal-mini-map" />
+        </button>
+
+        <button id="btn-stage-map" type="button" class="stage-map-btn" title="강남구 스테이지 지도">
+          <span id="badge-map-clear" class="map-clear-dot hidden">!</span>
+          <img src="./assets/icon_map.webp" alt="" class="stage-map-icon" />
+          <span id="hud-stage-code" class="stage-code-pill">1-1</span>
+        </button>
+      </div>
+
+      <!-- Floating 1F / 2F Elevator Pill (Shown automatically from Stage 1-4!) -->
       <div id="floor-nav" class="floor-nav hidden">
         <button id="btn-floor-1" type="button" class="floor-btn floor-active">
           1F
@@ -122,7 +139,7 @@
         </button>
       </div>
 
-      <!-- Floating Room Level-Up Speech-Bubble Popover (Exact Screenshot 4 UX!) -->
+      <!-- Floating Room Level-Up Speech-Bubble Popover (Press-and-Hold Continuous Level-Up!) -->
       <div id="room-popover-backdrop" class="room-popover-backdrop hidden"></div>
       <div id="room-popover" class="room-popover hidden">
         <div class="rp-head-row">
@@ -136,24 +153,24 @@
           </div>
           <div id="rp-mile-reward" class="rp-mile-reward">
             <img src="./assets/icon_diamond.webp" alt="" />
-            <span id="rp-mile-txt">x2</span>
+            <span id="rp-mile-txt">Lv.5 x2</span>
           </div>
         </div>
 
         <div class="rp-stats-row">
           <div class="rp-stat">
             <img src="./assets/icon_coin.webp" alt="" />
-            <span id="rp-rev">65</span>
+            <span id="rp-rev">55</span>
           </div>
           <div class="rp-stat">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-            <span id="rp-time">4.5초</span>
+            <span id="rp-time">4.8초</span>
           </div>
         </div>
 
         <button id="btn-rp-upgrade" type="button" class="rp-buy-btn">
           <img src="./assets/icon_coin.webp" alt="" />
-          <span id="rp-cost">25</span>
+          <span id="rp-cost">14</span>
         </button>
         <div id="rp-hold-hint" class="rp-hold-hint">꾹 눌러서 연속 레벨업</div>
         <div id="rp-arrow" class="rp-arrow"></div>
@@ -162,16 +179,17 @@
       <!-- Pause Overlay -->
       <div id="overlay-pause" class="overlay overlay-pause hidden">
         <div class="pause-card">
-          <div class="pause-header">일시정지</div>
+          <div class="pause-header">일시정지 · <span id="pause-stage-lbl">1-1 역삼 미니 부스</span></div>
           <button id="btn-resume" type="button" class="toy-cta-btn pause-btn-main">계속 플레이</button>
+          <button id="btn-map-pause" type="button" class="pause-btn-sub btn-sub-sky">강남구 스테이지 지도</button>
           <button id="btn-rank-pause" type="button" class="pause-btn-sub btn-sub-gold">실시간 매출 순위표</button>
-          <button id="btn-finish-now" type="button" class="pause-btn-sub">지금 마감 · 랭킹 등록</button>
+          <button id="btn-finish-now" type="button" class="pause-btn-sub">현재 누적 매출 · 랭킹 등록</button>
           <button id="btn-guide-pause" type="button" class="pause-btn-sub">게임 방법 보기</button>
-          <button id="btn-restart-mid" type="button" class="pause-btn-sub">처음부터 다시 시작</button>
+          <button id="btn-restart-mid" type="button" class="pause-btn-sub btn-sub-danger">1-1부터 완전 초기화</button>
         </div>
       </div>
 
-      <!-- Ending Overlay + Live Leaderboard Nickname Registration -->
+      <!-- Career Record & Live Leaderboard Submission Overlay -->
       <div id="overlay-end" class="overlay overlay-end hidden">
         <div class="end-wrap">
           <div class="end-header">
@@ -180,8 +198,8 @@
               <span id="end-grade" class="end-grade-badge">S</span>
             </div>
             <div class="end-head-text">
-              <div class="end-finish-tag">05:00 영업 마감</div>
-              <div id="end-title" class="end-title">강남 8룸 메가 라운지</div>
+              <div id="end-stage-tag" class="end-finish-tag">누적 영업 정산</div>
+              <div id="end-title" class="end-title">강남 8룸 메가 클럽</div>
             </div>
           </div>
 
@@ -222,7 +240,7 @@
 
           <div class="end-actions">
             <button id="btn-save-card" type="button" class="toy-cta-btn end-btn-save">카드 저장</button>
-            <button id="btn-replay" type="button" class="end-btn-replay">다시 도전</button>
+            <button id="btn-replay" type="button" class="end-btn-replay">계속 운영하기</button>
           </div>
           <div id="save-msg" class="save-msg hidden"></div>
 
@@ -241,27 +259,27 @@
       </div>
     </div>
 
-    <!-- 3. Food-Venture-Style Glossy Bottom Action Dock -->
+    <!-- 3. Foodventure-Style Glossy Bottom Action Dock -->
     <section class="bottom-dock">
-      <button id="dock-tab-rooms" type="button" class="dock-sq-btn">
-        <span id="dot-rooms" class="dock-badge-dot hidden">!</span>
-        <img src="./assets/prop_vipdoor.webp" alt="" class="dock-sq-img" />
-        <span id="cnt-rooms" class="dock-sq-tag">1/8</span>
+      <button id="dock-btn-boost" type="button" class="dock-sq-btn" title="총 수익 부스터 (다이아)">
+        <span id="dot-boost" class="dock-badge-dot hidden">!</span>
+        <img src="./assets/icon_diamond.webp" alt="" class="dock-sq-img" />
+        <span class="dock-sq-tag">총 수익</span>
       </button>
 
       <button id="btn-rank" type="button" class="dock-sq-btn" title="실시간 매출 순위표">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
         <span class="dock-sq-tag">랭킹</span>
       </button>
 
-      <!-- Center Wide x2 Fever Booster Button (Screenshot 2~5 Center Slot!) -->
-      <button id="btn-fever" type="button" disabled class="dock-fever-btn">
+      <!-- Center Wide x2 Booster / Fever Button (Exact Screenshot 5 Center Slot!) -->
+      <button id="btn-fever" type="button" class="dock-fever-btn">
         <div class="dock-fever-bg"><div id="fever-fill" class="fever-fill"></div></div>
         <div class="dock-fever-inner">
           <img src="./assets/icon_fever.webp" alt="" class="dock-fever-icon" />
           <div class="dock-fever-copy">
-            <span id="fever-btn-label" class="dock-fever-title">피버 x2</span>
-            <span id="fever-sub-label" class="dock-fever-sub">게이지 충전 중</span>
+            <span id="fever-btn-label" class="dock-fever-title">보너스 x2</span>
+            <span id="fever-sub-label" class="dock-fever-sub">무료 2분 받기</span>
           </div>
         </div>
       </button>
@@ -271,32 +289,145 @@
         <span class="dock-sq-tag">가이드</span>
       </button>
 
-      <!-- Chunky Yellow Up-Arrow Upgrade Button (Exact Screenshot 5 Bottom-Right Button!) -->
+      <!-- Chunky Yellow Up-Arrow Upgrade Button (Exact Screenshot 4/5 Bottom-Right!) -->
       <button id="dock-btn-upgrade" type="button" class="dock-upgrade-btn" aria-label="업그레이드">
         <span id="badge-upgrade-cnt" class="upgrade-cnt-badge hidden">1</span>
         <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l8 8h-5v10H9V11H4l8-8z"/></svg>
       </button>
     </section>
 
-    <!-- 4. Sky-Blue Header Upgrade & Staff Hiring Modal (Exact Screenshot 5 UX!) -->
+    <!-- 4. Sky-Blue Upgrade Modal + Free Pink Piggy Bank Above (Exact Screenshot 4!) -->
     <div id="upgrade-modal" class="upgrade-modal hidden">
       <div id="upgrade-backdrop" class="upgrade-backdrop" aria-label="바깥 터치 시 닫기"></div>
-      <div class="upgrade-dialog">
-        <div class="upgrade-header">
-          <span id="upgrade-modal-title" class="upgrade-title">업그레이드</span>
-          <button id="btn-upgrade-close" type="button" class="upgrade-close-btn" aria-label="닫기">×</button>
+      <div class="upgrade-stack">
+        <!-- 100% Free Diamond Piggy Bank (Exact Screenshot 4 Top Feature — Zero Real-Money Paywall!) -->
+        <div id="piggy-bar" class="piggy-bar">
+          <div class="piggy-top-row">
+            <img src="./assets/icon_piggy.webp" alt="무료 다이아 저금통" class="piggy-img" />
+            <div class="piggy-info">
+              <div class="piggy-label-row">
+                <span class="piggy-tag">무료 저금통</span>
+                <span id="piggy-count-txt" class="piggy-count-txt">0 / 15</span>
+              </div>
+              <div class="piggy-track">
+                <div id="piggy-fill" class="piggy-fill"></div>
+              </div>
+            </div>
+            <button id="btn-piggy-open" type="button" class="piggy-open-btn" disabled>열기</button>
+          </div>
+          <div id="piggy-sub-txt" class="piggy-sub-txt">레벨업·정산마다 무료 보석이 쌓여요!</div>
         </div>
 
-        <div class="upgrade-tabs-bar">
-          <button type="button" class="up-tab-pill active" data-utab="upgrades">인력 · 시설</button>
-          <button type="button" class="up-tab-pill" data-utab="rooms">룸 확장 (1F~2F)</button>
-        </div>
+        <div class="upgrade-dialog">
+          <div class="upgrade-header">
+            <span id="upgrade-modal-title" class="upgrade-title">업그레이드</span>
+            <button id="btn-upgrade-close" type="button" class="upgrade-close-btn" aria-label="닫기">×</button>
+          </div>
 
-        <div id="upgrade-card-list" class="upgrade-card-list"></div>
+          <div class="upgrade-tabs-bar">
+            <button type="button" class="up-tab-pill active" data-utab="upgrades">속도 · 인력 · 시설</button>
+            <button type="button" class="up-tab-pill" data-utab="rooms">현재 매장 룸</button>
+          </div>
+
+          <div id="upgrade-card-list" class="upgrade-card-list"></div>
+        </div>
       </div>
     </div>
 
-    <!-- 5. Clean White Speech-Bubble Onboarding Guide (Exact Screenshot 4 Bubble Feel!) -->
+    <!-- 5. Gangnam District Stage Progression Map Modal (Exact Screenshot 1!) -->
+    <div id="map-modal" class="map-modal hidden">
+      <img src="./assets/gangnam_map.webp" alt="강남구 스테이지 지도" class="map-bg-img" />
+
+      <div class="map-top-bar">
+        <div class="map-district-pill">
+          <span class="map-district-ico">
+            <img src="./assets/venue_s1.webp" alt="" />
+          </span>
+          <span id="map-district-name" class="map-district-name">강남구</span>
+          <span id="map-season-pill" class="map-season-pill hidden">시즌 2</span>
+        </div>
+        <button id="btn-map-close" type="button" class="map-back-btn" aria-label="돌아가기">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </button>
+      </div>
+
+      <!-- 5 Interactive Building Lots rendered dynamically on exact lot coords -->
+      <div id="map-lots-layer" class="map-lots-layer"></div>
+
+      <!-- Floating White Speech-Bubble Stage Mission Card (Exact Screenshot 1!) -->
+      <div id="map-mission-card" class="map-mission-card">
+        <div id="mmc-head" class="mmc-head">역삼 미니 부스 (1-1)</div>
+        <div class="mmc-body">
+          <div class="mmc-lbl">과제:</div>
+          <div id="mmc-task" class="mmc-task">모든 룸 <span>10레벨</span>로 업그레이드</div>
+          <div id="mmc-prog-txt" class="mmc-prog-txt">현재 진행: 101호 Lv.1 / 10</div>
+          <div class="mmc-lbl">보상:</div>
+          <div class="mmc-reward-pill">
+            <img src="./assets/icon_diamond.webp" alt="" />
+            <span id="mmc-reward-val">x15</span>
+          </div>
+          <button id="btn-mmc-claim" type="button" class="mmc-claim-btn" disabled>진행 중</button>
+        </div>
+        <div class="mmc-tail"></div>
+      </div>
+    </div>
+
+    <!-- 6. Stage Clear Celebration Screen (Exact Screenshot 2!) -->
+    <div id="stage-clear-modal" class="stage-clear-modal hidden">
+      <div class="sc-confetti" aria-hidden="true">
+        <span class="sc-star s1">✦</span><span class="sc-star s2">★</span><span class="sc-star s3">✦</span>
+        <span class="sc-star s4">★</span><span class="sc-star s5">✦</span><span class="sc-star s6">★</span>
+      </div>
+
+      <div class="sc-content">
+        <div class="sc-title">스테이지 완료!</div>
+
+        <div class="sc-hero-wrap">
+          <div class="sc-sunburst"></div>
+          <img id="sc-venue-img" src="./assets/venue_s1.webp" alt="" class="sc-venue-img" />
+          <div id="sc-stage-badge" class="sc-stage-badge">1-1 CLEAR</div>
+        </div>
+
+        <div class="sc-reward-chip">
+          <img src="./assets/icon_diamond.webp" alt="" />
+          <span id="sc-gem-reward">+15 보석 획득!</span>
+        </div>
+
+        <div class="sc-benchmark-copy">
+          플레이어 <strong id="sc-faster-pct">84%</strong>보다 빨리<br />
+          스테이지를 완료했습니다!
+        </div>
+        <div id="sc-sub-stats" class="sc-sub-stats">클리어 시간 1분 05초 · 누적 매출 1,240만</div>
+
+        <button id="btn-next-stage" type="button" class="sc-next-btn">다음 장소로 이동!</button>
+        <button id="btn-clear-rank" type="button" class="sc-rank-link">현재 누적 매출 랭킹 등록하기</button>
+      </div>
+    </div>
+
+    <!-- 7. Sky-Blue "총 수익" Diamond Booster & Permanent Research Modal (Exact Screenshot 3 — 100% Free!) -->
+    <div id="boost-modal" class="upgrade-modal hidden">
+      <div id="boost-backdrop" class="upgrade-backdrop" aria-label="바깥 터치 시 닫기"></div>
+      <div class="upgrade-dialog boost-dialog">
+        <div class="upgrade-header">
+          <span id="boost-modal-title" class="upgrade-title">총 수익</span>
+          <button id="btn-boost-close" type="button" class="upgrade-close-btn" aria-label="닫기">×</button>
+        </div>
+
+        <div class="upgrade-tabs-bar">
+          <button type="button" class="bs-tab-pill active" data-btab="boosts">다이아 부스터</button>
+          <button type="button" class="bs-tab-pill" data-btab="research">영구 업그레이드</button>
+        </div>
+
+        <div id="boost-card-list" class="upgrade-card-list"></div>
+
+        <div class="boost-free-footer">
+          <img src="./assets/icon_diamond.webp" alt="" />
+          <span>100% 무료 이벤트 재화 · 현금 결제 없음</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8. Clean White Speech-Bubble Onboarding Guide -->
     <div id="tutorial-overlay" class="tutorial-overlay hidden">
       <button id="btn-tut-skip" type="button" class="tut-skip-btn">건너뛰기</button>
       <div id="tut-dock-arrow" class="tut-dock-arrow hidden">▼</div>
@@ -320,7 +451,7 @@
       </div>
     </div>
 
-    <!-- 6. Live Global Revenue Leaderboard Modal (Bright Sky-Blue Toy Style!) -->
+    <!-- 9. Live Global Revenue Leaderboard Modal -->
     <div id="rank-modal" class="rank-modal hidden">
       <div id="rank-backdrop" class="rank-backdrop"></div>
       <div class="rank-dialog">
@@ -351,8 +482,8 @@
   </div>
 
   <!-- Zero External CDN: Self-hosted PixiJS 7.4.2 + CSP-safe Eval Patch + Game Logic -->
-  <script src="./js/pixi.min.js?v=20261228f"></script>
-  <script src="./js/unsafe-eval.min.js?v=20261228f"></script>
-  <script src="./js/game.js?v=20261228f"></script>
+  <script src="./js/pixi.min.js?v=20261229a"></script>
+  <script src="./js/unsafe-eval.min.js?v=20261229a"></script>
+  <script src="./js/game.js?v=20261229a"></script>
 </body>
 </html>

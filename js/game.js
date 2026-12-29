@@ -57,7 +57,7 @@ const AudioEngine = (() => {
 
   function ensureBgm() {
     if (!bgmEl) {
-      bgmEl = new Audio('./assets/bgm_lounge_trap.mp3?v=20261228f');
+      bgmEl = new Audio('./assets/bgm_lounge_trap.mp3?v=20261229a');
       bgmEl.loop = true;
       bgmEl.preload = 'auto';
       bgmEl.volume = 0.44;
@@ -163,9 +163,135 @@ const VIEW_W = 720;
 let VIEW_H = 1140;
 const WORLD_H = 1998;
 let MAX_CAM_Y = WORLD_H - VIEW_H;
-const GAME_DURATION = 180;
-const ROOM_MAX_LV = 25;
-const ROOM_MILESTONES = [5, 10, 15, 25];
+const ROOM_MILESTONES = [5, 10, 15, 20, 25];
+const PIGGY_CAP = 15;
+const PIGGY_MIN_OPEN = 6;
+const META_LS_KEY = 'luna_tycoon_v4_meta';
+
+const STAGES = [
+  {
+    id: 0, code: '1-1', name: '역삼 미니 부스', district: '강남구',
+    maxRooms: 1, goalLv: 10, startCash: 32, rewardGems: 15, parSec: 75,
+    baseWalkSpeed: 175, baseServeDur: 1.32, baseSpawnSec: 5.2, basePlayDur: 4.6,
+    maxSpeedLv: 2, maxInviteLv: 2, maxGirls: 3, maxWaiters: 1,
+    allowSales: false, allowMadam: false,
+    allowKaraoke: false, allowLighting: false, allowSpeaker: false, allowValet: false,
+    icon: './assets/venue_s1.webp', lotX: 46, lotY: 81, mapMaxY: 830,
+    subtitle: '작은 1룸 부스 · 천천히 시작해요!'
+  },
+  {
+    id: 1, code: '1-2', name: '논현 부티크 바', district: '강남구',
+    maxRooms: 2, goalLv: 15, startCash: 60, rewardGems: 20, parSec: 115,
+    baseWalkSpeed: 198, baseServeDur: 1.12, baseSpawnSec: 4.3, basePlayDur: 4.2,
+    maxSpeedLv: 3, maxInviteLv: 3, maxGirls: 5, maxWaiters: 2,
+    allowSales: true, allowMadam: false,
+    allowKaraoke: true, allowLighting: false, allowSpeaker: false, allowValet: false,
+    icon: './assets/venue_s2.webp', lotX: 55, lotY: 65, mapMaxY: 830,
+    subtitle: '2룸 확장 · 영업진(MD) · 노래방 오픈!'
+  },
+  {
+    id: 2, code: '1-3', name: '선릉 하이퍼블릭', district: '강남구',
+    maxRooms: 4, goalLv: 20, startCash: 95, rewardGems: 28, parSec: 165,
+    baseWalkSpeed: 220, baseServeDur: 0.94, baseSpawnSec: 3.5, basePlayDur: 3.9,
+    maxSpeedLv: 4, maxInviteLv: 4, maxGirls: 8, maxWaiters: 3,
+    allowSales: true, allowMadam: true,
+    allowKaraoke: true, allowLighting: true, allowSpeaker: true, allowValet: false,
+    icon: './assets/venue_s2.webp', lotX: 48, lotY: 50, mapMaxY: 1196,
+    subtitle: '1F 4룸 풀가동 · 마담 · 조명 · 음향!'
+  },
+  {
+    id: 3, code: '1-4', name: '삼성동 쩜오 라운지', district: '강남구',
+    maxRooms: 6, goalLv: 25, startCash: 150, rewardGems: 35, parSec: 220,
+    baseWalkSpeed: 242, baseServeDur: 0.80, baseSpawnSec: 2.9, basePlayDur: 3.6,
+    maxSpeedLv: 5, maxInviteLv: 5, maxGirls: 10, maxWaiters: 4,
+    allowSales: true, allowMadam: true,
+    allowKaraoke: true, allowLighting: true, allowSpeaker: true, allowValet: true,
+    icon: './assets/venue_s3.webp', lotX: 54, lotY: 34, mapMaxY: 1576,
+    subtitle: '2F 엘리베이터 개통 · 6룸 VIP 발렛!'
+  },
+  {
+    id: 4, code: '1-5', name: '강남 메가 클럽', district: '강남구',
+    maxRooms: 8, goalLv: 25, startCash: 240, rewardGems: 50, parSec: 280,
+    baseWalkSpeed: 264, baseServeDur: 0.68, baseSpawnSec: 2.4, basePlayDur: 3.3,
+    maxSpeedLv: 5, maxInviteLv: 6, maxGirls: 12, maxWaiters: 4,
+    allowSales: true, allowMadam: true,
+    allowKaraoke: true, allowLighting: true, allowSpeaker: true, allowValet: true,
+    icon: './assets/venue_s3.webp', lotX: 49, lotY: 18, mapMaxY: 1998,
+    subtitle: '1F~2F 8룸 풀타워 · 손이 바빠지는 하이라이트!'
+  }
+];
+
+const RESEARCH_DEFS = [
+  { key: 'rev',       title: '영구 수입 증폭',  sub: '모든 스테이지 수입 +25%', icon: './assets/icon_coin.webp',  maxLv: 8, baseCost: 15, stepCost: 12 },
+  { key: 'speed',     title: '영구 신속 교육',  sub: '모든 스태프 이동·서빙 속도 +12%', icon: './assets/icon_speed.webp', maxLv: 6, baseCost: 12, stepCost: 10 },
+  { key: 'startCash', title: '오픈 자금 지원',  sub: '새 스테이지 시작 자금 +50%', icon: './assets/prop_vipdoor.webp', maxLv: 5, baseCost: 10, stepCost: 10 }
+];
+
+function defaultMetaState() {
+  return {
+    stageIdx: 0,
+    season: 1,
+    gems: 10,
+    piggyGems: 0,
+    careerEarned: 0,
+    careerRechoices: 0,
+    maxRoomsReached: 1,
+    boost2xTimer: 0,
+    boost5xTimer: 0,
+    freeBoostCd: 0,
+    research: { rev: 0, speed: 0, startCash: 0 }
+  };
+}
+
+function loadMetaState() {
+  const base = defaultMetaState();
+  try {
+    const raw = JSON.parse(localStorage.getItem(META_LS_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      base.stageIdx = Math.max(0, Math.min(STAGES.length - 1, Math.floor(Number(raw.stageIdx) || 0)));
+      base.season = Math.max(1, Math.floor(Number(raw.season) || 1));
+      base.gems = Math.max(0, Math.floor(Number(raw.gems) ?? 10));
+      base.piggyGems = Math.max(0, Math.min(PIGGY_CAP, Math.floor(Number(raw.piggyGems) || 0)));
+      base.careerEarned = Math.max(0, Math.floor(Number(raw.careerEarned) || 0));
+      base.careerRechoices = Math.max(0, Math.floor(Number(raw.careerRechoices) || 0));
+      base.maxRoomsReached = Math.max(1, Math.min(8, Math.floor(Number(raw.maxRoomsReached) || 1)));
+      base.boost2xTimer = Math.max(0, Number(raw.boost2xTimer) || 0);
+      base.boost5xTimer = Math.max(0, Number(raw.boost5xTimer) || 0);
+      base.freeBoostCd = Math.max(0, Number(raw.freeBoostCd) || 0);
+      if (raw.research && typeof raw.research === 'object') {
+        base.research.rev = Math.max(0, Math.min(8, Math.floor(Number(raw.research.rev) || 0)));
+        base.research.speed = Math.max(0, Math.min(6, Math.floor(Number(raw.research.speed) || 0)));
+        base.research.startCash = Math.max(0, Math.min(5, Math.floor(Number(raw.research.startCash) || 0)));
+      }
+    }
+  } catch (e) {}
+  return base;
+}
+
+let metaState = loadMetaState();
+function saveMetaState() {
+  try { localStorage.setItem(META_LS_KEY, JSON.stringify(metaState)); } catch (e) {}
+}
+function resetMetaState() {
+  metaState = defaultMetaState();
+  saveMetaState();
+}
+function getCurrentStageCfg() {
+  return STAGES[Math.max(0, Math.min(STAGES.length - 1, metaState.stageIdx))];
+}
+function getStageDisplayCode(stageIdx = metaState.stageIdx) {
+  return `${metaState.season}-${stageIdx + 1}`;
+}
+function getRoomMaxLv() {
+  return (game && game.stage) ? game.stage.goalLv : getCurrentStageCfg().goalLv;
+}
+function getActiveBoostMult() {
+  let m = 1;
+  if (metaState.boost2xTimer > 0) m *= 2;
+  if (metaState.boost5xTimer > 0) m *= 5;
+  if (game && game.feverTimer > 0) m *= 2;
+  return m;
+}
 
 const WP = {
   ENTRANCE:   { x: 198, y: 88 },
@@ -695,12 +821,15 @@ function makeLockOverlay(room) {
 }
 
 // =========================================================================
-// 6. ROOM LEVEL-UP ECONOMY (Lv.1..25 + Milestones 5/10/15/25) & WORLD STATE
+// 6. STAGE-AWARE ROOM LEVEL-UP ECONOMY & CLOSED-ZONE MASKING
 // =========================================================================
 function getRoomNextLvCost(room) {
+  if (!room.inStage) return 0;
   if (!room.unlocked) return room.lockCost;
-  if (room.lv >= ROOM_MAX_LV) return 0;
-  return Math.round((14 + room.id * 12) * Math.pow(1.22, room.lv - 1));
+  const maxLv = getRoomMaxLv();
+  if (room.lv >= maxLv) return 0;
+  const stageScale = 1 + (game && game.stage ? game.stage.id * 0.22 : 0);
+  return Math.round((12 + room.id * 10) * stageScale * Math.pow(1.21, room.lv - 1));
 }
 
 function getRoomMilestoneMult(lv) {
@@ -708,38 +837,89 @@ function getRoomMilestoneMult(lv) {
   if (lv >= 5) m *= 2;
   if (lv >= 10) m *= 2;
   if (lv >= 15) m *= 2;
+  if (lv >= 20) m *= 1.5;
   if (lv >= 25) m *= 2;
   return m;
 }
 
 function getNextMilestone(lv) {
+  const maxLv = getRoomMaxLv();
   for (let i = 0; i < ROOM_MILESTONES.length; i++) {
-    if (lv < ROOM_MILESTONES[i]) return { prev: i === 0 ? 1 : ROOM_MILESTONES[i - 1], next: ROOM_MILESTONES[i] };
+    const m = ROOM_MILESTONES[i];
+    if (m > maxLv) break;
+    if (lv < m) return { prev: i === 0 ? 1 : ROOM_MILESTONES[i - 1], next: m };
   }
-  return { prev: 25, next: 25 };
+  return { prev: maxLv, next: maxLv };
 }
 
 function getGlobalRevMult() {
   const f = game.facilities;
-  return (1 + f.karaoke * 0.25) * (1 + (f.sofa - 1) * 0.25) * (1 + f.lighting * 0.15);
+  const researchMult = 1 + metaState.research.rev * 0.25;
+  const seasonMult = 1 + (metaState.season - 1) * 0.50;
+  return (1 + f.karaoke * 0.25) * (1 + (f.sofa - 1) * 0.25) * (1 + f.lighting * 0.15) * researchMult * seasonMult;
 }
 
 function getRoomProfitMult(room) {
   const lvGrowth = 1 + Math.max(0, room.lv - 1) * 0.14;
   const mileMult = getRoomMilestoneMult(room.lv);
-  const boostMult = (game.roomBoosts[room.id] ? 2 : 1) * (room.floor === 2 && game.roomBoosts.floor2 ? 2 : 1);
+  const boostMult = (game.roomBoosts[room.id] ? 2 : 1) * (game.roomBoosts[`t2_${room.id}`] ? 3 : 1);
   return room.mult * lvGrowth * mileMult * boostMult;
 }
 
 function getRoomDisplayRevenue(room) {
   const liquorMult = 1 + (game.facilities.liquor - 1) * 0.30;
-  return Math.round(55 * getRoomProfitMult(room) * liquorMult * getGlobalRevMult());
+  return Math.round(52 * getRoomProfitMult(room) * liquorMult * getGlobalRevMult() * getActiveBoostMult());
 }
 
 function getRoomPlayDuration(room) {
-  const karaokeSpeed = 1 + game.facilities.karaoke * 0.18;
-  const lvSpeed = 1 + Math.max(0, room.lv - 1) * 0.025;
-  return Math.max(1.8, 3.8 / (karaokeSpeed * lvSpeed));
+  const baseDur = (game && game.stage) ? game.stage.basePlayDur : 4.2;
+  const karaokeSpeed = 1 + game.facilities.karaoke * 0.16;
+  const speedLvBonus = 1 + (game ? game.upgrades.speedLv : 0) * 0.12;
+  const lvSpeed = 1 + Math.max(0, room.lv - 1) * 0.022;
+  return Math.max(1.5, baseDur / (karaokeSpeed * speedLvBonus * lvSpeed));
+}
+
+function getStageGoalStats() {
+  if (!game || !game.stage) return { sum: 0, total: 10, pct: 0, doneRooms: 0, complete: false };
+  const st = game.stage;
+  let sum = 0, doneRooms = 0;
+  const total = st.maxRooms * st.goalLv;
+  for (let i = 0; i < st.maxRooms; i++) {
+    const r = game.rooms[i];
+    const lv = r.unlocked ? Math.min(st.goalLv, r.lv) : 0;
+    sum += lv;
+    if (lv >= st.goalLv) doneRooms++;
+  }
+  return { sum, total, pct: Math.min(1, sum / Math.max(1, total)), doneRooms, complete: sum >= total };
+}
+
+function makeStageMaskOverlay(cfg) {
+  const c = new PIXI.Container();
+  const r = cfg.rect;
+  const bg = new PIXI.Graphics();
+  bg.beginFill(0xe8dfd0, 0.96);
+  bg.lineStyle(3, 0xcabca6, 1);
+  bg.drawRoundedRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4, 14);
+  bg.endFill();
+  c.addChild(bg);
+
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  const pill = new PIXI.Graphics();
+  pill.beginFill(0xffffff, 0.92);
+  pill.lineStyle(2.5, 0x94a3b8, 1);
+  pill.drawRoundedRect(cx - 72, cy - 22, 144, 44, 14);
+  pill.endFill();
+  c.addChild(pill);
+
+  const unlockStage = STAGES.find((s) => cfg.id < s.maxRooms);
+  const label = unlockStage ? `스테이지 ${metaState.season}-${unlockStage.id + 1} 확장` : '다음 스테이지 확장';
+  const txt = new PIXI.Text(label, {
+    fontFamily: 'sans-serif', fontSize: 13.5, fontWeight: '900', fill: '#475569'
+  });
+  txt.anchor.set(0.5);
+  txt.x = cx; txt.y = cy;
+  c.addChild(txt);
+  return c;
 }
 
 function createHostessEntity(idx) {
@@ -782,7 +962,10 @@ function createMadamEntity(idx) {
   };
 }
 
-function createWorldState() {
+function createWorldState(stageIdx = metaState.stageIdx) {
+  const stage = STAGES[Math.max(0, Math.min(STAGES.length - 1, stageIdx))];
+  MAX_CAM_Y = Math.max(0, stage.mapMaxY - VIEW_H);
+
   clearLayer(layers.entities);
   clearLayer(layers.tvs);
   clearLayer(layers.bubbles);
@@ -825,15 +1008,19 @@ function createWorldState() {
   lightRigProp.visible = false;
   layers.entities.addChild(lightRigProp);
 
-  // 8 Rooms (ONLY Room 0 / 101호 starts unlocked at Lv.1!)
+  // 8 Rooms (Stage-Gated: ONLY rooms < stage.maxRooms are active in this stage!)
   const rooms = ROOM_CONFIGS.map((cfg) => {
+    const inStage = cfg.id < stage.maxRooms;
+    const isUnlocked = inStage && cfg.id === 0;
+
     const gTex = cfg.id % 4 === 0 ? textures.glowRose : cfg.id % 4 === 1 ? textures.glowCyan : cfg.id % 4 === 2 ? textures.glowAmber : textures.glowViolet;
     const glow = new PIXI.Sprite(gTex);
     glow.anchor.set(0.5); glow.x = cfg.rect.x + cfg.rect.w / 2; glow.y = cfg.rect.y + cfg.rect.h / 2;
-    glow.scale.set(0.95, 0.92); glow.alpha = cfg.unlocked ? 0.14 : 0; glow.visible = cfg.unlocked; glow.blendMode = PIXI.BLEND_MODES.ADD;
+    glow.scale.set(0.95, 0.92); glow.alpha = isUnlocked ? 0.14 : 0; glow.visible = isUnlocked; glow.blendMode = PIXI.BLEND_MODES.ADD;
     layers.lights.addChild(glow);
 
     const tv = makeStraightTV(cfg);
+    tv.c.visible = isUnlocked;
     layers.tvs.addChild(tv.c);
 
     // Physical Room Toy Props (Karaoke + Gold Speaker)
@@ -851,19 +1038,20 @@ function createWorldState() {
     speakerProp.visible = false;
     layers.entities.addChild(speakerProp);
 
-    // Crisp Room Level Pill Label above TV (e.g. "101호 Lv.1")
+    // Crisp Room Level Label above TV
     const starTxt = new PIXI.Text(`${cfg.name} Lv.1`, {
       fontFamily: 'sans-serif', fontSize: 12.5, fontWeight: '900',
       fill: '#ffffff', stroke: '#1e293b', strokeThickness: 4
     });
     starTxt.anchor.set(0.5);
     starTxt.x = cfg.tv.x + cfg.tv.w / 2; starTxt.y = cfg.tv.y - 12;
-    starTxt.visible = cfg.unlocked;
+    starTxt.visible = isUnlocked;
     layers.bars.addChild(starTxt);
 
     // Foreground Coffee Table Depth Cutout
     const tableFg = new PIXI.Sprite(textures[cfg.tableFg.key]);
     tableFg.x = cfg.tableFg.x; tableFg.y = cfg.tableFg.y; tableFg.zIndex = cfg.tableFg.z;
+    tableFg.visible = inStage;
     layers.entities.addChild(tableFg);
 
     const tableDrink = new PIXI.Sprite(textures.icon_whiskey);
@@ -872,7 +1060,7 @@ function createWorldState() {
     tableDrink.scale.set(0.30); tableDrink.zIndex = cfg.tableFg.z + 2; tableDrink.visible = false;
     layers.entities.addChild(tableDrink);
 
-    // Exact Screenshot 4 Bouncing Red Circle Up-Arrow Badge on Room Table!
+    // Bouncing Red Circle Up-Arrow Badge on Room Table
     const upBadge = new PIXI.Sprite(textures.upBadge);
     upBadge.anchor.set(0.5);
     upBadge.x = cfg.upBadgePos.x; upBadge.y = cfg.upBadgePos.y;
@@ -903,12 +1091,18 @@ function createWorldState() {
     layers.bubbles.addChild(bubble.c);
 
     const lockOverlay = makeLockOverlay(cfg);
-    lockOverlay.c.visible = !cfg.unlocked;
+    lockOverlay.c.visible = inStage && !isUnlocked;
     layers.locks.addChild(lockOverlay.c);
+
+    const stageMask = makeStageMaskOverlay(cfg);
+    stageMask.visible = !inStage;
+    layers.locks.addChild(stageMask);
 
     return {
       ...cfg,
-      lv: cfg.unlocked ? 1 : 0,
+      inStage,
+      unlocked: isUnlocked,
+      lv: isUnlocked ? 1 : 0,
       state: 'empty',
       guest: null,
       maleNodes: [],
@@ -920,7 +1114,7 @@ function createWorldState() {
       eventTimer: 0, maxEventTimer: 0,
       champagneTaps: 0, billAmount: 0, drinksServed: 0,
       glow, tv, karaokeProp, speakerProp, starTxt,
-      tableFg, tableDrink, upBadge, emptySeatRing, playBar, rolePie, bubble, lockOverlay
+      tableFg, tableDrink, upBadge, emptySeatRing, playBar, rolePie, bubble, lockOverlay, stageMask
     };
   });
 
@@ -936,32 +1130,39 @@ function createWorldState() {
   wNode.root.x = WP.BAR.x; wNode.root.y = WP.BAR.y; wNode.root.zIndex = Math.round(wNode.root.y);
   layers.entities.addChild(wNode.root);
 
-  const girls = [0, 1, 2].map((i) => createHostessEntity(i));
+  const initGirls = stage.id === 0 ? 2 : 3;
+  const girls = Array.from({ length: initGirls }, (_, i) => createHostessEntity(i));
+  const startCash = Math.round(stage.startCash * (1 + metaState.research.startCash * 0.50));
 
   return {
     mode: 'intro',
+    stage,
+    stageElapsed: 0,
+    stageCleared: false,
     elapsed: 0, animTime: 0, hudTimer: 0,
     camY: 0, targetCamY: 0,
-    cash: 60, totalEarned: 60, gems: 0,
+    cash: startCash, totalEarned: startCash,
+    gems: metaState.gems,
     combo: 0, maxCombo: 0, servedTeams: 0, rechoiceCount: 0, sealCount: 0,
     feverGauge: 15, feverTimer: 0,
+    eventTimer: 14, eventActive: false, eventLife: 0, eventGems: 10,
     shakeTime: 0, shakePower: 0, doorFlareAlpha: 0,
-    spawnTimer: 1.5, autoSeatTimer: 0.25,
+    spawnTimer: 1.4, autoSeatTimer: 0.3,
     facilities: { karaoke: 0, lighting: 0, speaker: 0, valet: 0, liquor: 1, sofa: 1 },
-    roomBoosts: {}, // { 0: true, 1: true, ..., floor2: true } for Screenshot-5 x2 profit cards!
-    upgrades: { girls: 3, waiters: 1, sales: 0, madams: 0, openRooms: 1 },
+    roomBoosts: {},
+    upgrades: { girls: initGirls, waiters: 1, sales: 0, madams: 0, openRooms: 1, speedLv: 0, inviteLv: 0 },
     rooms, linkGfx, barGlow, doorFlare, beamL, beamR, valetProp, lightRigProp,
     waiting: [], walkingGuests: [], girls,
     lucy: {
       node: lucyNode, x: WP.HALL_TOP.x, y: WP.HALL_TOP.y,
       zone: 'HALL', path: [], walkPhase: 0, carryingDrink: false, idleZTimer: 0,
-      busyTimer: 0, busyMax: 0.55, busyKind: 'serve', busyColor: 0x84cc16,
+      busyTimer: 0, busyMax: stage.baseServeDur, busyKind: 'serve', busyColor: 0x84cc16,
       pendingRoomId: undefined, task: null, priorityQueue: []
     },
     waiters: [{
       node: wNode, x: WP.BAR.x, y: WP.BAR.y,
       zone: 'BAR', path: [], walkPhase: 0, idleZTimer: 0.8,
-      busyTimer: 0, busyMax: 0.55, busyKind: 'serve', busyColor: 0x84cc16,
+      busyTimer: 0, busyMax: stage.baseServeDur, busyKind: 'serve', busyColor: 0x84cc16,
       pendingRoomId: undefined, task: null
     }],
     salesTeam: [],
@@ -974,12 +1175,16 @@ function syncFacilityVisuals() {
   if (!game) return;
   game.valetProp.visible = game.facilities.valet > 0;
   game.lightRigProp.visible = game.facilities.lighting > 0;
+  const goalLv = getRoomMaxLv();
   game.rooms.forEach((r) => {
-    r.karaokeProp.visible = r.unlocked && game.facilities.karaoke > 0;
-    r.speakerProp.visible = r.unlocked && game.facilities.speaker > 0;
-    if (r.unlocked) {
+    r.stageMask.visible = !r.inStage;
+    r.tableFg.visible = r.inStage;
+    r.karaokeProp.visible = r.inStage && r.unlocked && game.facilities.karaoke > 0;
+    r.speakerProp.visible = r.inStage && r.unlocked && game.facilities.speaker > 0;
+    if (r.inStage && r.unlocked) {
       r.starTxt.visible = true;
-      const stars = r.lv >= 25 ? ' ★★★' : r.lv >= 15 ? ' ★★' : r.lv >= 5 ? ' ★' : '';
+      const isMax = r.lv >= goalLv;
+      const stars = isMax ? ' MAX' : (r.lv >= 15 ? ' ★★' : r.lv >= 5 ? ' ★' : '');
       const label = `${r.name} Lv.${r.lv}${stars}`;
       if (r.starTxt.text !== label) r.starTxt.text = label;
     } else {
@@ -1138,7 +1343,8 @@ function followPath(ent, speed, dt) {
 // 9. CORE DRINKS-FIRST -> CHOICE -> COUPLE SEATING -> RE-CHOICE ENGINE
 // =========================================================================
 function spawnMaleGuest(forceVip = false, forcedIndex = -1) {
-  const freeSlot = WAIT_SLOTS.findIndex((_, idx) => !game.waiting.some((g) => g.slotIdx === idx));
+  const maxQueue = Math.min(WAIT_SLOTS.length, 2 + (game.upgrades.inviteLv || 0));
+  const freeSlot = WAIT_SLOTS.findIndex((_, idx) => idx < maxQueue && !game.waiting.some((g) => g.slotIdx === idx));
   if (freeSlot === -1) return false;
 
   const vipChance = 0.28 + game.facilities.valet * 0.12 + (game.facilities.sofa - 1) * 0.06;
@@ -1317,9 +1523,11 @@ function seatGirlInRoom(girl, room, isRechoiceBonus) {
 
   if (isRechoiceBonus) {
     game.rechoiceCount += 1;
+    metaState.careerRechoices += 1;
     const spkMult = 1 + game.facilities.speaker * 0.30;
-    const bonus = Math.round((game.feverTimer > 0 ? 110 : 60) * spkMult);
+    const bonus = Math.round(60 * spkMult * getActiveBoostMult());
     game.cash += bonus; game.totalEarned += bonus;
+    metaState.careerEarned += bonus;
     room.billAmount = Math.round(room.billAmount * 1.45);
     addFever(22);
     AudioEngine.play('rechoice');
@@ -1493,16 +1701,26 @@ function completeStaffTask(room) {
   }
 }
 
+function getStaffServeDuration(isLucy) {
+  const base = (game && game.stage) ? game.stage.baseServeDur : 0.9;
+  const speedBoost = 1 + (game ? game.upgrades.speedLv : 0) * 0.24 + metaState.research.speed * 0.12 + (game && game.feverTimer > 0 ? 0.45 : 0);
+  return Math.max(0.24, (isLucy ? base * 0.85 : base) / speedBoost);
+}
+
 function finalizeBill(room, playerStamped) {
   if (!room.guest) return;
   const cx = room.tablePos.x, cy = room.tablePos.y - 20;
   const fullMatchMult = (room.assignedGirls.length >= room.neededGirls) ? 1.15 : 0.72;
-  const feverMult = game.feverTimer > 0 ? 2 : 1;
+  const boostMult = getActiveBoostMult();
   const stampMult = playerStamped ? 1.45 : 1.0;
   const comboAdd = Math.min(game.combo * 5, 45);
-  const total = Math.round((room.billAmount * fullMatchMult + comboAdd) * stampMult * feverMult);
+  const total = Math.round((room.billAmount * fullMatchMult + comboAdd) * stampMult * boostMult);
 
   game.cash += total; game.totalEarned += total;
+  metaState.careerEarned += total;
+  if ((playerStamped || room.guest.isVip) && metaState.piggyGems < PIGGY_CAP) {
+    metaState.piggyGems = Math.min(PIGGY_CAP, metaState.piggyGems + 1);
+  }
   game.servedTeams += 1; game.combo += 1;
   if (game.combo > game.maxCombo) game.maxCombo = game.combo;
   addFever(playerStamped ? 24 : 10);
@@ -1521,7 +1739,7 @@ function finalizeBill(room, playerStamped) {
     spawnNumPop(cx, cy - 64, `+${total}`, '#4ade80', 30);
   } else {
     AudioEngine.play('cash');
-    spawnCoinMagnet(cx, cy, game.feverTimer > 0 ? 9 : 6);
+    spawnCoinMagnet(cx, cy, boostMult > 1 ? 9 : 6);
     spawnNumPop(cx, cy - 22, `+${total}`, '#fde047', 25);
   }
   syncHudDom(false);
@@ -1537,7 +1755,7 @@ function dispatchStaffToRoom(staff, isLucy, r) {
     staff.path = [];
     staff.busyKind = 'bar_prep';
     staff.busyColor = 0x84cc16;
-    staff.busyMax = Math.max(0.26, 0.46 / (game.feverTimer > 0 ? 1.4 : 1));
+    staff.busyMax = Math.max(0.24, getStaffServeDuration(isLucy) * 0.78);
     staff.busyTimer = staff.busyMax;
     return;
   }
@@ -1570,7 +1788,9 @@ function assignAutoTask(staff, isLucy) {
 }
 
 function updateStaff(staff, isLucy, dt) {
-  const speed = (isLucy ? 370 : 315) * (1 + (game.facilities.liquor - 1) * 0.16) * (game.feverTimer > 0 ? 1.65 : 1);
+  const baseSpd = (game && game.stage ? game.stage.baseWalkSpeed : 220) * (isLucy ? 1.16 : 1.0);
+  const speedBonus = 1 + game.upgrades.speedLv * 0.28 + (game.facilities.liquor - 1) * 0.14 + metaState.research.speed * 0.12;
+  const speed = baseSpd * speedBonus * (game.feverTimer > 0 ? 1.48 : 1);
   if (staff.busyTimer > 0) {
     staff.busyTimer -= dt;
     const ratio = 1 - Math.max(0, staff.busyTimer / staff.busyMax);
@@ -1605,7 +1825,6 @@ function updateStaff(staff, isLucy, dt) {
       const done = followPath(staff, speed * 0.85, dt);
       if (done) {
         staff.zone = home;
-        // Exact Screenshot 2 cute floating "Z" while idle!
         staff.idleZTimer = (staff.idleZTimer || 0) + dt;
         if (staff.idleZTimer > 2.4) {
           staff.idleZTimer = 0;
@@ -1631,7 +1850,7 @@ function updateStaff(staff, isLucy, dt) {
       staff.task.step = 'bar_prep';
       staff.busyKind = 'bar_prep';
       staff.busyColor = 0x84cc16;
-      staff.busyMax = Math.max(0.26, 0.46 / (game.feverTimer > 0 ? 1.4 : 1));
+      staff.busyMax = Math.max(0.24, getStaffServeDuration(isLucy) * 0.78);
       staff.busyTimer = staff.busyMax;
     } else {
       staff.zone = room.id;
@@ -1639,7 +1858,7 @@ function updateStaff(staff, isLucy, dt) {
       staff.pendingRoomId = room.id;
       staff.busyKind = 'room_work';
       staff.busyColor = room.state === 'dirty' ? 0x38bdf8 : room.state === 'trouble' ? 0xc084fc : 0x84cc16;
-      staff.busyMax = Math.max(0.30, (isLucy ? 0.48 : 0.58) / (game.feverTimer > 0 ? 1.4 : 1));
+      staff.busyMax = getStaffServeDuration(isLucy);
       staff.busyTimer = staff.busyMax;
       staff.task = null;
     }
@@ -1779,14 +1998,28 @@ function updateRoomsVisuals(dt) {
   const visBot = game.camY + VIEW_H + 90;
   const isFever = game.feverTimer > 0;
 
+  const goalLv = getRoomMaxLv();
+
   game.rooms.forEach((r) => {
     const onScreen = (r.rect.y + r.rect.h >= visTop) && (r.rect.y <= visBot);
+
+    if (!r.inStage) {
+      r.glow.visible = false;
+      r.tv.c.visible = false;
+      r.rolePie.visible = false;
+      r.upBadge.visible = false;
+      r.lockOverlay.c.visible = false;
+      r.bubble.c.visible = false;
+      r.stageMask.visible = onScreen;
+      return;
+    }
 
     if (!r.unlocked) {
       r.glow.visible = false;
       r.tv.c.visible = false;
       r.rolePie.visible = false;
       r.upBadge.visible = false;
+      r.stageMask.visible = false;
       const canBuy = game.mode === 'playing' && game.cash >= r.lockCost;
       if (canBuy && r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
       const lo = r.lockOverlay;
@@ -1836,8 +2069,8 @@ function updateRoomsVisuals(dt) {
       return;
     }
 
-    // Exact Screenshot 4 Bouncing Red Circle Up-Arrow Badge on Room Table when affordable!
-    const canLvUp = game.mode === 'playing' && r.lv < ROOM_MAX_LV && game.cash >= getRoomNextLvCost(r);
+    // Bouncing Red Circle Up-Arrow Badge on Room Table when affordable and below stage goalLv!
+    const canLvUp = game.mode === 'playing' && r.lv < goalLv && game.cash >= getRoomNextLvCost(r);
     r.upBadge.visible = canLvUp;
     if (canLvUp) {
       const bobUp = Math.abs(Math.sin(game.animTime * 5.2 + r.id)) * 5;
@@ -2032,7 +2265,28 @@ function updateTick(deltaFrames) {
   }
 
   game.elapsed += dt;
-  if (game.elapsed >= GAME_DURATION) { finishGame(); return; }
+  game.stageElapsed += dt;
+
+  if (metaState.boost2xTimer > 0) metaState.boost2xTimer = Math.max(0, metaState.boost2xTimer - dt);
+  if (metaState.boost5xTimer > 0) metaState.boost5xTimer = Math.max(0, metaState.boost5xTimer - dt);
+  if (metaState.freeBoostCd > 0) metaState.freeBoostCd = Math.max(0, metaState.freeBoostCd - dt);
+
+  // Free In-Game Diamond Bonus Event (Zero Ads, Zero Cash Paywall!)
+  if (game.eventActive) {
+    game.eventLife -= dt;
+    if (game.eventLife <= 0) {
+      game.eventActive = false;
+      game.eventTimer = 34 + Math.random() * 14;
+    }
+  } else {
+    game.eventTimer -= dt;
+    if (game.eventTimer <= 0) {
+      game.eventActive = true;
+      game.eventLife = 24;
+      game.eventGems = 8 + Math.min(8, game.stage.id * 2) + Math.floor(Math.random() * 4);
+      AudioEngine.play('vip');
+    }
+  }
 
   if (game.feverTimer > 0) {
     game.feverTimer = Math.max(0, game.feverTimer - dt);
@@ -2052,8 +2306,9 @@ function updateTick(deltaFrames) {
   if (game.spawnTimer <= 0) {
     spawnMaleGuest(false);
     const openCnt = game.upgrades.openRooms;
-    const valetSpeed = Math.max(0.42, 1 - game.facilities.valet * 0.22);
-    game.spawnTimer = (Math.max(1.3, 4.2 - openCnt * 0.38) * valetSpeed) + Math.random() * 0.65;
+    const inviteSpeed = Math.max(0.32, 1 - game.upgrades.inviteLv * 0.16 - game.facilities.valet * 0.14);
+    const baseSpawn = Math.max(1.2, game.stage.baseSpawnSec - (openCnt - 1) * 0.28);
+    game.spawnTimer = Math.max(0.75, baseSpawn * inviteSpeed) + Math.random() * 0.55;
   }
 
   game.autoSeatTimer -= dt;
@@ -2239,21 +2494,22 @@ function positionRoomPopover() {
 function renderRoomPopover() {
   if (!popoverState.open || !game) return;
   const r = game.rooms[popoverState.roomId];
-  if (!r) return;
+  if (!r || !r.inStage) { closeRoomPopover(); return; }
   const cost = getRoomNextLvCost(r);
+  const maxLv = getRoomMaxLv();
   const isLocked = !r.unlocked;
-  const isMax = r.lv >= ROOM_MAX_LV;
+  const isMax = r.lv >= maxLv;
   const canBuy = !isMax && game.cash >= cost && game.mode === 'playing';
 
   document.getElementById('rp-title').textContent = isLocked ? `${r.name} 오픈` : r.name;
-  document.getElementById('rp-lv-tag').textContent = isLocked ? `${r.floor}F VIP` : (isMax ? 'MAX' : `레벨 ${r.lv}`);
+  document.getElementById('rp-lv-tag').textContent = isLocked ? `${r.floor}F VIP` : (isMax ? `MAX (${maxLv})` : `레벨 ${r.lv}`);
 
   const { prev, next } = getNextMilestone(Math.max(1, r.lv));
   const prog = isLocked ? 0 : (isMax ? 1 : Math.max(0.06, (r.lv - prev) / Math.max(1, next - prev)));
   document.getElementById('rp-prog-fill').style.transform = `scaleX(${prog.toFixed(3)})`;
   document.getElementById('rp-mile-txt').textContent = isMax ? 'MAX' : `Lv.${next} x2`;
 
-  const displayRev = isLocked ? Math.round(55 * r.mult * getGlobalRevMult()) : getRoomDisplayRevenue(r);
+  const displayRev = isLocked ? Math.round(52 * r.mult * getGlobalRevMult() * getActiveBoostMult()) : getRoomDisplayRevenue(r);
   const displayDur = getRoomPlayDuration(r);
   document.getElementById('rp-rev').textContent = displayRev.toLocaleString();
   document.getElementById('rp-time').textContent = `${displayDur.toFixed(1)}초`;
@@ -2262,20 +2518,20 @@ function renderRoomPopover() {
   btn.disabled = !canBuy;
   btn.classList.toggle('is-unlock', isLocked);
   document.getElementById('rp-cost').textContent = isMax ? 'MAX' : (isLocked ? `오픈 ${cost}` : String(cost));
-  document.getElementById('rp-hold-hint').textContent = isLocked ? '터치해서 새 VIP 룸 오픈' : (isMax ? '최고 레벨 달성 완료!' : '꾹 눌러서 연속 레벨업');
+  document.getElementById('rp-hold-hint').textContent = isLocked ? '터치해서 새 VIP 룸 오픈' : (isMax ? '목표 레벨 달성 완료!' : '꾹 눌러서 연속 레벨업');
 }
 
 function performPopoverUpgrade() {
   if (!popoverState.open || !game || game.mode !== 'playing') { stopPopoverHold(); return false; }
   const r = game.rooms[popoverState.roomId];
-  if (!r) { stopPopoverHold(); return false; }
+  if (!r || !r.inStage) { stopPopoverHold(); return false; }
   const ok = tryUpgradeRoom(r, popoverState.holdStreak);
   if (!ok) {
     stopPopoverHold();
     return false;
   }
   popoverState.holdStreak += 1;
-  renderRoomPopover();
+  if (popoverState.open) renderRoomPopover();
   return true;
 }
 
@@ -2304,7 +2560,7 @@ function handleWorldTap(wx, wy) {
 
   // 1. Direct tap on Room's bouncing Red ↑ Level-Up Badge -> ALWAYS opens floating Level-Up Popover!
   for (const r of game.rooms) {
-    if (r.unlocked && r.upBadge.visible && Math.hypot(wx - r.upBadge.x, wy - r.upBadge.y) <= 38) {
+    if (r.inStage && r.unlocked && r.upBadge.visible && Math.hypot(wx - r.upBadge.x, wy - r.upBadge.y) <= 38) {
       openRoomPopover(r.id);
       return;
     }
@@ -2320,7 +2576,7 @@ function handleWorldTap(wx, wy) {
 
   // 3. Urgent Room Action Bubble tap!
   for (const r of game.rooms) {
-    if (r.unlocked && r.bubble.c.visible && Math.hypot(wx - r.bubble.c.x, wy - r.bubble.c.y) <= 58) {
+    if (r.inStage && r.unlocked && r.bubble.c.visible && Math.hypot(wx - r.bubble.c.x, wy - r.bubble.c.y) <= 58) {
       handleRoomTapAction(r);
       return;
     }
@@ -2335,10 +2591,14 @@ function handleWorldTap(wx, wy) {
     }
   }
 
-  // 5. Room Body tap -> open Room Level-Up / Unlock Floating Popover (Exact Screenshot 4!)
+  // 5. Room Body tap -> open Room Level-Up / Unlock Floating Popover (or Stage Map if out-of-stage!)
   for (const r of game.rooms) {
     const b = r.rect;
     if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
+      if (!r.inStage) {
+        openMapModal();
+        return;
+      }
       if (!r.unlocked) {
         openRoomPopover(r.id);
         return;
@@ -2364,14 +2624,14 @@ function handleRoomTapAction(r) {
   }
   if (r.state === 'champagne_rush') {
     r.champagneTaps += 1; r.bubble.punch = 1.0;
-    const popCash = Math.round((game.feverTimer > 0 ? 32 : 18) * Math.max(1, getRoomProfitMult(r) * 0.5));
-    game.cash += popCash; game.totalEarned += popCash; addFever(6);
+    const popCash = Math.round(18 * getActiveBoostMult() * Math.max(1, getRoomProfitMult(r) * 0.5));
+    game.cash += popCash; game.totalEarned += popCash; metaState.careerEarned += popCash; addFever(6);
     AudioEngine.play('pop'); triggerShake(3.5, 0.09);
     spawnSparkles(cx, cy - 28, 0xfde047, 10); spawnCoinMagnet(cx, cy - 18, 3);
     spawnNumPop(cx + (Math.random() - 0.5) * 40, cy - 42, `+${popCash}`, '#fde047', 24);
     if (r.champagneTaps >= 5) {
-      const finale = Math.round((game.feverTimer > 0 ? 130 : 75) * Math.max(1, getRoomProfitMult(r) * 0.5));
-      game.cash += finale; game.totalEarned += finale;
+      const finale = Math.round(75 * getActiveBoostMult() * Math.max(1, getRoomProfitMult(r) * 0.5));
+      game.cash += finale; game.totalEarned += finale; metaState.careerEarned += finale;
       r.drinksServed += 1; refreshTableDrink(r);
       r.state = 'playing'; r.timer = 2.0; r.maxTimer = 2.0;
       AudioEngine.play('upgrade'); triggerShake(7.0, 0.22);
@@ -2396,13 +2656,15 @@ function handleRoomTapAction(r) {
 }
 
 function tryUnlockRoom(room) {
-  if (room.unlocked) return false;
+  if (!room.inStage || room.unlocked) return false;
   if (game.cash < room.lockCost) { AudioEngine.play('alert'); triggerShake(4, 0.14); return false; }
   game.cash -= room.lockCost;
   room.unlocked = true;
   room.lv = 1;
   room.lockOverlay.c.visible = false;
-  game.upgrades.openRooms = game.rooms.filter((r) => r.unlocked).length;
+  game.upgrades.openRooms = game.rooms.filter((r) => r.inStage && r.unlocked).length;
+  metaState.maxRoomsReached = Math.max(metaState.maxRoomsReached, game.upgrades.openRooms);
+  saveMetaState();
   syncFacilityVisuals();
   addFever(20);
   AudioEngine.play('upgrade'); triggerShake(8, 0.28);
@@ -2410,31 +2672,36 @@ function tryUnlockRoom(room) {
   spawnShockwave(cx, cy, 0x22c55e, 4.6);
   spawnSparkles(cx, cy, 0xfbbf24, 18);
   spawnNumPop(cx, cy - 20, `${room.name} OPEN!`, '#4ade80', 26);
-  if (room.floor === 2) setFloor(2);
+  if (room.floor === 2 && MAX_CAM_Y > 0) setFloor(2);
   syncHudDom(true);
   return true;
 }
 
 function tryUpgradeRoom(room, holdStreak = 0) {
+  if (!room.inStage) return false;
   if (!room.unlocked) return tryUnlockRoom(room);
-  if (room.lv >= ROOM_MAX_LV) return false;
+  const maxLv = getRoomMaxLv();
+  if (room.lv >= maxLv) return false;
   const cost = getRoomNextLvCost(room);
   if (game.cash < cost) { AudioEngine.play('alert'); return false; }
   game.cash -= cost;
   room.lv += 1;
+  if (metaState.piggyGems < PIGGY_CAP) metaState.piggyGems = Math.min(PIGGY_CAP, metaState.piggyGems + 1);
   syncFacilityVisuals();
 
   const cx = room.tablePos.x, cy = room.tablePos.y - 24;
   const isMilestone = ROOM_MILESTONES.includes(room.lv);
   if (isMilestone) {
-    game.gems += 5;
+    metaState.gems += 4;
+    game.gems = metaState.gems;
+    saveMetaState();
     addFever(14);
     AudioEngine.play('milestone');
     triggerShake(6.5, 0.22);
     spawnShockwave(cx, cy, 0x38bdf8, 4.4);
     spawnSparkles(cx, cy, 0x38bdf8, 18);
-    spawnCoinMagnet(cx, cy, 5, true);
-    spawnNumPop(cx, cy - 36, `Lv.${room.lv} x2! +5◆`, '#38bdf8', 25);
+    spawnCoinMagnet(cx, cy, 4, true);
+    spawnNumPop(cx, cy - 36, `Lv.${room.lv} x2! +4◆`, '#38bdf8', 25);
   } else {
     const pitch = Math.min(1.5, 1 + holdStreak * 0.045);
     AudioEngine.play('levelup', pitch);
@@ -2443,74 +2710,103 @@ function tryUpgradeRoom(room, holdStreak = 0) {
     spawnNumPop(cx, cy - 26, `Lv.${room.lv}`, '#4ade80', 22);
   }
   syncHudDom(false);
+  checkStageClear();
   return true;
 }
 
 function setFloor(floorNum) {
-  game.targetCamY = floorNum === 2 ? MAX_CAM_Y : 0;
+  game.targetCamY = (floorNum === 2 && MAX_CAM_Y > 0) ? MAX_CAM_Y : 0;
   const h = getHudRefs();
-  const isF2 = floorNum === 2;
+  const isF2 = floorNum === 2 && MAX_CAM_Y > 0;
   hudCache.isF2 = isF2;
   h.floor1.classList.toggle('floor-active', !isF2);
   h.floor2.classList.toggle('floor-active', isF2);
 }
 
 // =========================================================================
-// 13. SKY-BLUE UPGRADE & STAFF HIRING MODAL (Exact Screenshot 5 UX!)
+// 13. SKY-BLUE UPGRADE MODAL + FREE PIGGY BANK (Exact Screenshot 4!)
 // =========================================================================
 const upgradeModalState = { open: false, tab: 'upgrades', lastSig: '' };
 
+const SPEED_COSTS  = [22, 65, 155, 320, 620];
+const INVITE_COSTS = [28, 80, 180, 360, 680, 1100];
 const FAC_COSTS = {
   karaoke: [50, 140, 290],
   lighting: [75, 180, 340],
   speaker: [90, 210, 390],
   valet: [95, 220, 410],
-  liquor: [0, 110, 240, 440],
-  sofa: [0, 120, 270]
+  liquor: [0, 95, 220, 420],
+  sofa: [0, 110, 250]
 };
 const STAFF_COSTS = { sales: [55, 175], madams: [120, 290] };
-const ROOM_BOOST_COSTS = [135, 240, 360, 520, 720, 960, 1250, 1600];
+const ROOM_BOOST_COSTS = [65, 160, 280, 420, 620, 860, 1150, 1500];
+const ROOM_BOOST2_COSTS = [240, 460, 720, 1050, 1450, 1950, 2500, 3200];
 
 // Zero-allocation counter for bottom-right yellow ⬆ red badge!
 function countAffordableUpgrades() {
   if (!game || game.mode !== 'playing') return 0;
-  const cash = game.cash;
+  const st = game.stage, cash = game.cash;
   const f = game.facilities, u = game.upgrades;
   let cnt = 0;
-  if (u.girls < 12 && cash >= 60 + (u.girls - 3) * 45) cnt++;
-  if (u.waiters < 4 && cash >= 80 + (u.waiters - 1) * 100) cnt++;
-  if (u.sales < 2 && cash >= STAFF_COSTS.sales[u.sales]) cnt++;
-  if (u.madams < 2 && cash >= STAFF_COSTS.madams[u.madams]) cnt++;
-  if (f.karaoke < 3 && cash >= FAC_COSTS.karaoke[f.karaoke]) cnt++;
+  if (u.speedLv < st.maxSpeedLv && cash >= SPEED_COSTS[u.speedLv]) cnt++;
+  if (u.inviteLv < st.maxInviteLv && cash >= INVITE_COSTS[u.inviteLv]) cnt++;
+  if (u.girls < st.maxGirls && cash >= 45 + Math.max(0, u.girls - 2) * 42) cnt++;
+  if (u.waiters < st.maxWaiters && cash >= 70 + (u.waiters - 1) * 95) cnt++;
+  if (st.allowSales && u.sales < 2 && cash >= STAFF_COSTS.sales[u.sales]) cnt++;
+  if (st.allowMadam && u.madams < 2 && cash >= STAFF_COSTS.madams[u.madams]) cnt++;
+  if (st.allowKaraoke && f.karaoke < 3 && cash >= FAC_COSTS.karaoke[f.karaoke]) cnt++;
   if (f.liquor < 4 && cash >= FAC_COSTS.liquor[f.liquor]) cnt++;
   if (f.sofa < 3 && cash >= FAC_COSTS.sofa[f.sofa]) cnt++;
-  if (f.lighting < 3 && cash >= FAC_COSTS.lighting[f.lighting]) cnt++;
-  if (f.speaker < 3 && cash >= FAC_COSTS.speaker[f.speaker]) cnt++;
-  if (f.valet < 3 && cash >= FAC_COSTS.valet[f.valet]) cnt++;
-  for (let i = 0; i < game.rooms.length; i++) {
-    if (game.rooms[i].unlocked && !game.roomBoosts[i] && cash >= ROOM_BOOST_COSTS[i]) cnt++;
+  if (st.allowLighting && f.lighting < 3 && cash >= FAC_COSTS.lighting[f.lighting]) cnt++;
+  if (st.allowSpeaker && f.speaker < 3 && cash >= FAC_COSTS.speaker[f.speaker]) cnt++;
+  if (st.allowValet && f.valet < 3 && cash >= FAC_COSTS.valet[f.valet]) cnt++;
+  for (let i = 0; i < st.maxRooms; i++) {
+    const r = game.rooms[i];
+    if (r.unlocked && !game.roomBoosts[i] && cash >= ROOM_BOOST_COSTS[i]) cnt++;
+    if (r.unlocked && game.roomBoosts[i] && r.lv >= 8 && !game.roomBoosts[`t2_${i}`] && cash >= ROOM_BOOST2_COSTS[i]) cnt++;
   }
+  if (metaState.piggyGems >= PIGGY_MIN_OPEN) cnt++;
   return cnt;
 }
 
-function hasAffordableLockedRoom() {
-  if (!game || game.mode !== 'playing') return false;
-  for (let i = 0; i < game.rooms.length; i++) {
-    if (!game.rooms[i].unlocked && game.cash >= game.rooms[i].lockCost) return true;
-  }
-  return false;
-}
-
 function buildUpgradeCards() {
-  const f = game.facilities, u = game.upgrades;
+  const st = game.stage, f = game.facilities, u = game.upgrades;
   const cards = [];
 
-  // 1. Staff Hiring Cards (Screenshot 5 "친구 초대! 고객+1" Style!)
-  if (u.girls < 12) {
+  // 0. Exact Screenshot 4 Core Pacing Accelerators ("신속!" + "친구 초대!")
+  if (u.speedLv < st.maxSpeedLv) {
     cards.push({
-      id: 'st_girls', title: '아가씨 영입!', sub: `초이스 아가씨 +1 (현재 ${u.girls}/12명)`,
+      id: 'up_speed', title: u.speedLv === 0 ? '신속!' : `신속! Lv.${u.speedLv + 1}`,
+      sub: '직원 이동·서빙 속도 +28% 증가',
+      icon: './assets/icon_speed.webp', badge: '⚡', badgeCls: 'spd',
+      cost: SPEED_COSTS[u.speedLv],
+      buy: () => {
+        u.speedLv += 1;
+        spawnShockwave(game.lucy.x, game.lucy.y - 20, 0x38bdf8, 3.2);
+        spawnNumPop(game.lucy.x, game.lucy.y - 52, 'SPEED UP!', '#38bdf8', 24);
+      }
+    });
+  }
+  if (u.inviteLv < st.maxInviteLv) {
+    cards.push({
+      id: 'up_invite', title: u.inviteLv === 0 ? '친구 초대!' : `VIP 입소문 Lv.${u.inviteLv + 1}`,
+      sub: '손님 +1 · 입장 속도 대폭 증가',
+      icon: './assets/guest_vip.webp', badge: '+', badgeCls: 'plus',
+      cost: INVITE_COSTS[u.inviteLv],
+      buy: () => {
+        u.inviteLv += 1;
+        spawnMaleGuest(u.inviteLv >= 2);
+        spawnShockwave(WP.ENTRANCE.x, WP.ENTRANCE.y + 30, 0xfbbf24, 3.2);
+      }
+    });
+  }
+
+  // 1. Staff Hiring Cards ("추가 일손")
+  if (u.girls < st.maxGirls) {
+    cards.push({
+      id: 'st_girls', title: '아가씨 영입!', sub: `초이스 아가씨 +1 (현재 ${u.girls}/${st.maxGirls}명)`,
       icon: './assets/icon_recruit.webp', badge: '+', badgeCls: 'plus',
-      cost: 60 + (u.girls - 3) * 45,
+      cost: 45 + Math.max(0, u.girls - 2) * 42,
       buy: () => {
         const g = createHostessEntity(game.girls.length);
         game.girls.push(g); u.girls = game.girls.length;
@@ -2519,7 +2815,26 @@ function buildUpgradeCards() {
       }
     });
   }
-  if (u.sales < 2) {
+  if (u.waiters < st.maxWaiters) {
+    cards.push({
+      id: 'st_waiter', title: '추가 일손 · 웨이터', sub: `양주·정산 직원 +1 (현재 ${u.waiters}/${st.maxWaiters}명)`,
+      icon: './assets/waiter.webp', badge: '+', badgeCls: 'plus',
+      cost: 70 + (u.waiters - 1) * 95,
+      buy: () => {
+        u.waiters += 1;
+        const wNode = makeCharNode('waiter', 0.42);
+        wNode.root.x = WP.BAR.x - (u.waiters - 1) * 16; wNode.root.y = WP.BAR.y; wNode.root.zIndex = Math.round(wNode.root.y);
+        layers.entities.addChild(wNode.root);
+        game.waiters.push({
+          node: wNode, x: wNode.root.x, y: wNode.root.y, zone: 'BAR',
+          path: [], walkPhase: 0, idleZTimer: 0, busyTimer: 0, busyMax: st.baseServeDur,
+          busyKind: 'serve', busyColor: 0x84cc16, pendingRoomId: undefined, task: null
+        });
+        spawnShockwave(WP.BAR.x, WP.BAR.y - 20, 0x38bdf8, 3.0);
+      }
+    });
+  }
+  if (st.allowSales && u.sales < 2) {
     cards.push({
       id: 'st_sales', title: '영업진(MD) 배치!', sub: `VIP 손님 자동 호출 +1 (${u.sales}/2명)`,
       icon: './assets/staff_sales.webp', badge: '+', badgeCls: 'plus',
@@ -2532,26 +2847,7 @@ function buildUpgradeCards() {
       }
     });
   }
-  if (u.waiters < 4) {
-    cards.push({
-      id: 'st_waiter', title: '웨이터 채용!', sub: `양주·정산 스태프 +1 (현재 ${u.waiters}/4명)`,
-      icon: './assets/waiter.webp', badge: '+', badgeCls: 'plus',
-      cost: 80 + (u.waiters - 1) * 100,
-      buy: () => {
-        u.waiters += 1;
-        const wNode = makeCharNode('waiter', 0.42);
-        wNode.root.x = WP.BAR.x - (u.waiters - 1) * 16; wNode.root.y = WP.BAR.y; wNode.root.zIndex = Math.round(wNode.root.y);
-        layers.entities.addChild(wNode.root);
-        game.waiters.push({
-          node: wNode, x: wNode.root.x, y: wNode.root.y, zone: 'BAR',
-          path: [], walkPhase: 0, idleZTimer: 0, busyTimer: 0, busyMax: 0.50,
-          busyKind: 'serve', busyColor: 0x84cc16, pendingRoomId: undefined, task: null
-        });
-        spawnShockwave(WP.BAR.x, WP.BAR.y - 20, 0x38bdf8, 3.0);
-      }
-    });
-  }
-  if (u.madams < 2) {
+  if (st.allowMadam && u.madams < 2) {
     cards.push({
       id: 'st_madam', title: '마담(총괄) 채용!', sub: `자동 초이스·재초이스 +30 (${u.madams}/2명)`,
       icon: './assets/staff_madam.webp', badge: '+', badgeCls: 'plus',
@@ -2565,11 +2861,11 @@ function buildUpgradeCards() {
     });
   }
 
-  // 2. Facility & Speed / Revenue Boosts
-  if (f.karaoke < 3) {
+  // 2. Stage-Unlocked Facilities
+  if (st.allowKaraoke && f.karaoke < 3) {
     cards.push({
       id: 'fac_karaoke', title: f.karaoke === 0 ? '노래방 기기 설치!' : `노래방 업그레이드 Lv.${f.karaoke + 1}`,
-      sub: f.karaoke === 0 ? '전 룸 TV 점등 · 수익 +25% · 속도 UP' : '전 룸 수익 +25% · 회전 속도 증가',
+      sub: '전 룸 TV 점등 · 수익 +25% · 회전 UP',
       icon: './assets/prop_karaoke.webp', badge: '%', badgeCls: 'pct',
       cost: FAC_COSTS.karaoke[f.karaoke],
       buy: () => {
@@ -2580,49 +2876,13 @@ function buildUpgradeCards() {
   }
   if (f.liquor < 4) {
     cards.push({
-      id: 'fac_liquor', title: f.liquor === 1 ? '빠르게 서빙 · 양주바!' : `프리미엄 양주바 Lv.${f.liquor + 1}`,
-      sub: '주대 수익 +30% · 스태프 속도 UP',
-      icon: './assets/prop_champagne.webp', badge: '⚡', badgeCls: 'spd',
+      id: 'fac_liquor', title: f.liquor === 1 ? '수익성 양주바!' : `프리미엄 양주바 Lv.${f.liquor + 1}`,
+      sub: '주대 수익 +30% · 속도 UP',
+      icon: './assets/prop_champagne.webp', badge: '%', badgeCls: 'pct',
       cost: FAC_COSTS.liquor[f.liquor],
       buy: () => {
         f.liquor += 1; syncFacilityVisuals();
         spawnShockwave(WP.BAR.x, WP.BAR.y - 18, 0xfbbf24, 3.4);
-      }
-    });
-  }
-  if (f.lighting < 3) {
-    cards.push({
-      id: 'fac_lighting', title: f.lighting === 0 ? '클럽 스포트라이트!' : `클럽 조명 Lv.${f.lighting + 1}`,
-      sub: '피버 충전 +35% · 전 룸 팁 +15%',
-      icon: './assets/prop_lighting.webp', badge: '⚡', badgeCls: 'spd',
-      cost: FAC_COSTS.lighting[f.lighting],
-      buy: () => {
-        f.lighting += 1; syncFacilityVisuals();
-        spawnShockwave(358, 72, 0xf472b6, 3.8);
-      }
-    });
-  }
-  if (f.speaker < 3) {
-    cards.push({
-      id: 'fac_speaker', title: f.speaker === 0 ? '골드 하이엔드 음향!' : `하이엔드 음향 Lv.${f.speaker + 1}`,
-      sub: '전 룸 스피커 배치 · 재초이스 보너스 +30%',
-      icon: './assets/prop_speaker.webp', badge: '%', badgeCls: 'pct',
-      cost: FAC_COSTS.speaker[f.speaker],
-      buy: () => {
-        f.speaker += 1; syncFacilityVisuals();
-        game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.speakerPos.x, r.speakerPos.y - 14, 0xfbbf24, 10));
-      }
-    });
-  }
-  if (f.valet < 3) {
-    cards.push({
-      id: 'fac_valet', title: f.valet === 0 ? 'VIP 발렛존 오픈!' : `VIP 발렛존 Lv.${f.valet + 1}`,
-      sub: '손님 입장 속도 UP · VIP 손님 확률 UP',
-      icon: './assets/prop_valet.webp', badge: '+', badgeCls: 'plus',
-      cost: FAC_COSTS.valet[f.valet],
-      buy: () => {
-        f.valet += 1; syncFacilityVisuals();
-        spawnShockwave(122, 152, 0xfbbf24, 3.4);
       }
     });
   }
@@ -2638,31 +2898,109 @@ function buildUpgradeCards() {
       }
     });
   }
+  if (st.allowLighting && f.lighting < 3) {
+    cards.push({
+      id: 'fac_lighting', title: f.lighting === 0 ? '클럽 스포트라이트!' : `클럽 조명 Lv.${f.lighting + 1}`,
+      sub: '피버 충전 +35% · 전 룸 팁 +15%',
+      icon: './assets/prop_lighting.webp', badge: '⚡', badgeCls: 'spd',
+      cost: FAC_COSTS.lighting[f.lighting],
+      buy: () => {
+        f.lighting += 1; syncFacilityVisuals();
+        spawnShockwave(358, 72, 0xf472b6, 3.8);
+      }
+    });
+  }
+  if (st.allowSpeaker && f.speaker < 3) {
+    cards.push({
+      id: 'fac_speaker', title: f.speaker === 0 ? '골드 하이엔드 음향!' : `하이엔드 음향 Lv.${f.speaker + 1}`,
+      sub: '전 룸 스피커 · 재초이스 보너스 +30%',
+      icon: './assets/prop_speaker.webp', badge: '%', badgeCls: 'pct',
+      cost: FAC_COSTS.speaker[f.speaker],
+      buy: () => {
+        f.speaker += 1; syncFacilityVisuals();
+        game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.speakerPos.x, r.speakerPos.y - 14, 0xfbbf24, 10));
+      }
+    });
+  }
+  if (st.allowValet && f.valet < 3) {
+    cards.push({
+      id: 'fac_valet', title: f.valet === 0 ? 'VIP 발렛존 오픈!' : `VIP 발렛존 Lv.${f.valet + 1}`,
+      sub: '손님 입장 속도 UP · VIP 확률 UP',
+      icon: './assets/prop_valet.webp', badge: '+', badgeCls: 'plus',
+      cost: FAC_COSTS.valet[f.valet],
+      buy: () => {
+        f.valet += 1; syncFacilityVisuals();
+        spawnShockwave(122, 152, 0xfbbf24, 3.4);
+      }
+    });
+  }
 
-  // 3. Per-Room x2 Profit Boosts (Exact Screenshot 5 "훌륭한 수확! 가격 x2" Cards!)
-  game.rooms.forEach((r) => {
-    if (r.unlocked && !game.roomBoosts[r.id]) {
+  // 3. Per-Room x2 & x3 Profit Multipliers (Exact Screenshot 4 "수익성 주스 · 가격 x2"!)
+  for (let i = 0; i < st.maxRooms; i++) {
+    const r = game.rooms[i];
+    if (r.unlocked && !game.roomBoosts[i]) {
       cards.push({
-        id: `rb_${r.id}`, title: `${r.name} 인기 폭발!`, sub: `${r.name} 모든 수익 x2`,
+        id: `rb_${i}`, title: `${r.name} 인기 폭발!`, sub: `${r.name} 모든 수익 x2`,
         icon: './assets/icon_whiskey.webp', badge: 'x2', badgeCls: 'pct',
-        cost: ROOM_BOOST_COSTS[r.id],
+        cost: ROOM_BOOST_COSTS[i],
         buy: () => {
-          game.roomBoosts[r.id] = true;
+          game.roomBoosts[i] = true;
           spawnShockwave(r.tablePos.x, r.tablePos.y - 16, 0xfbbf24, 3.8);
           spawnNumPop(r.tablePos.x, r.tablePos.y - 40, `${r.name} x2!`, '#fde047', 26);
         }
       });
+    } else if (r.unlocked && game.roomBoosts[i] && r.lv >= 8 && !game.roomBoosts[`t2_${i}`]) {
+      cards.push({
+        id: `rb2_${i}`, title: `${r.name} VIP 전성기!`, sub: `${r.name} 수익 추가 x3`,
+        icon: './assets/prop_champagne.webp', badge: 'x3', badgeCls: 'pct',
+        cost: ROOM_BOOST2_COSTS[i],
+        buy: () => {
+          game.roomBoosts[`t2_${i}`] = true;
+          spawnShockwave(r.tablePos.x, r.tablePos.y - 16, 0xf43f5e, 4.2);
+          spawnNumPop(r.tablePos.x, r.tablePos.y - 40, `${r.name} x3!`, '#fde047', 28);
+        }
+      });
     }
-  });
+  }
 
-  // Sort by cost ascending so affordable cheap upgrades always sit cleanly at top (Exact Screenshot 5!)
   cards.sort((a, b) => a.cost - b.cost);
   return cards;
+}
+
+function renderPiggyBar() {
+  const saved = metaState.piggyGems;
+  const fill = document.getElementById('piggy-fill');
+  const cnt = document.getElementById('piggy-count-txt');
+  const btn = document.getElementById('btn-piggy-open');
+  const sub = document.getElementById('piggy-sub-txt');
+  if (!fill || !cnt || !btn) return;
+  cnt.textContent = `${saved} / ${PIGGY_CAP}`;
+  fill.style.transform = `scaleX(${Math.min(1, saved / PIGGY_CAP).toFixed(3)})`;
+  const ready = saved >= PIGGY_MIN_OPEN;
+  btn.disabled = !ready;
+  btn.textContent = ready ? `+${saved} 열기` : '열기';
+  if (sub) sub.textContent = ready ? '지금 무료로 보석을 모두 꺼내세요!' : `${PIGGY_MIN_OPEN}개 이상 모이면 무료로 열 수 있어요!`;
+}
+
+function claimPiggyBank() {
+  if (metaState.piggyGems < PIGGY_MIN_OPEN) return;
+  const amt = metaState.piggyGems;
+  metaState.piggyGems = 0;
+  metaState.gems += amt;
+  if (game) game.gems = metaState.gems;
+  saveMetaState();
+  AudioEngine.play('milestone');
+  triggerShake(6, 0.20);
+  spawnCoinMagnet(360, game ? game.camY + VIEW_H * 0.3 : 300, Math.min(10, amt), true);
+  spawnNumPop(360, game ? game.camY + VIEW_H * 0.28 : 280, `+${amt} 보석!`, '#38bdf8', 30);
+  renderPiggyBar();
+  syncHudDom(true);
 }
 
 function openUpgradeModal(tab = 'upgrades') {
   if (!game || (game.mode !== 'playing' && game.mode !== 'tutorial')) return;
   closeRoomPopover();
+  closeBoostModal();
   AudioEngine.play('tap');
   upgradeModalState.open = true;
   upgradeModalState.tab = tab;
@@ -2678,14 +3016,18 @@ function closeUpgradeModal() {
 
 function renderUpgradeModal(force = false) {
   if (!upgradeModalState.open || !game) return;
-  const sig = `${upgradeModalState.tab}|${game.cash}|${game.upgrades.girls}|${game.upgrades.waiters}|${game.upgrades.sales}|${game.upgrades.madams}|${game.upgrades.openRooms}|${Object.values(game.facilities).join(',')}|${Object.keys(game.roomBoosts).length}|${game.rooms.map((r) => r.lv).join(',')}`;
+  const st = game.stage;
+  const maxLv = getRoomMaxLv();
+  const sig = `${st.id}|${upgradeModalState.tab}|${game.cash}|${metaState.piggyGems}|${game.upgrades.speedLv}|${game.upgrades.inviteLv}|${game.upgrades.girls}|${game.upgrades.waiters}|${game.upgrades.sales}|${game.upgrades.madams}|${game.upgrades.openRooms}|${Object.values(game.facilities).join(',')}|${Object.keys(game.roomBoosts).length}|${game.rooms.slice(0, st.maxRooms).map((r) => r.lv).join(',')}`;
   if (!force && sig === upgradeModalState.lastSig) return;
   upgradeModalState.lastSig = sig;
+
+  renderPiggyBar();
 
   document.querySelectorAll('.up-tab-pill').forEach((b) => {
     b.classList.toggle('active', b.dataset.utab === upgradeModalState.tab);
   });
-  document.getElementById('upgrade-modal-title').textContent = upgradeModalState.tab === 'rooms' ? 'VIP 룸 확장' : '업그레이드';
+  document.getElementById('upgrade-modal-title').textContent = upgradeModalState.tab === 'rooms' ? `${st.name} 룸 관리` : '업그레이드';
 
   const listEl = document.getElementById('upgrade-card-list');
   listEl.innerHTML = '';
@@ -2693,7 +3035,7 @@ function renderUpgradeModal(force = false) {
   if (upgradeModalState.tab === 'upgrades') {
     const cards = buildUpgradeCards();
     if (!cards.length) {
-      listEl.innerHTML = '<div class="up-empty-note">모든 인력과 시설 업그레이드를 완료했습니다!</div>';
+      listEl.innerHTML = '<div class="up-empty-note">현재 스테이지 업그레이드 완료! 모든 룸을 목표 레벨까지 올리세요.</div>';
       return;
     }
     cards.forEach((c) => {
@@ -2725,13 +3067,13 @@ function renderUpgradeModal(force = false) {
       listEl.appendChild(row);
     });
   } else {
-    // 8 Rooms Tab (101호 ~ 204호)
-    game.rooms.forEach((r) => {
+    for (let i = 0; i < st.maxRooms; i++) {
+      const r = game.rooms[i];
       const isLocked = !r.unlocked;
-      const isMax = r.lv >= ROOM_MAX_LV;
+      const isMax = r.lv >= maxLv;
       const cost = getRoomNextLvCost(r);
       const canBuy = !isMax && game.mode === 'playing' && game.cash >= cost;
-      const rev = isLocked ? Math.round(55 * r.mult * getGlobalRevMult()) : getRoomDisplayRevenue(r);
+      const rev = isLocked ? Math.round(52 * r.mult * getGlobalRevMult() * getActiveBoostMult()) : getRoomDisplayRevenue(r);
       const row = document.createElement('div');
       row.className = 'up-card';
       row.innerHTML = `
@@ -2740,8 +3082,8 @@ function renderUpgradeModal(force = false) {
           <span class="up-mini-badge room">${r.floor}F</span>
         </div>
         <div class="up-card-copy">
-          <div class="up-card-title">${r.name} ${isLocked ? '(잠김)' : `· Lv.${r.lv}`}</div>
-          <div class="up-card-sub">${isLocked ? `새 VIP 룸 오픈 · 기본 수익 ${rev}` : `현재 수익 ${rev.toLocaleString()} · 다음 Lv.${Math.min(ROOM_MAX_LV, r.lv + 1)}`}</div>
+          <div class="up-card-title">${r.name} ${isLocked ? '(잠김)' : `· Lv.${r.lv}/${maxLv}`}</div>
+          <div class="up-card-sub">${isLocked ? `새 VIP 룸 오픈 · 기본 수익 ${rev}` : `현재 수익 ${rev.toLocaleString()} · 목표 Lv.${maxLv}`}</div>
         </div>
         <button type="button" class="up-card-buy${isMax ? ' is-done' : ''}" ${canBuy ? '' : 'disabled'}>
           ${isMax ? '<span>MAX</span>' : `<img src="./assets/icon_coin.webp" alt="" /><span>${cost.toLocaleString()}</span>`}
@@ -2751,12 +3093,19 @@ function renderUpgradeModal(force = false) {
         if (!canBuy) return;
         const ok = tryUpgradeRoom(r, 0);
         if (ok) {
-          setFloor(r.floor);
+          if (r.floor === 2 && MAX_CAM_Y > 0) setFloor(2);
           renderUpgradeModal(true);
         }
       });
       listEl.appendChild(row);
-    });
+    }
+    if (st.maxRooms < 8) {
+      const nextSt = STAGES[Math.min(STAGES.length - 1, st.id + 1)];
+      const note = document.createElement('div');
+      note.className = 'up-empty-note';
+      note.textContent = `다음 스테이지 [${nextSt.name}]에서 최대 ${nextSt.maxRooms}개 룸으로 확장됩니다!`;
+      listEl.appendChild(note);
+    }
   }
 }
 
@@ -2766,14 +3115,26 @@ function renderUpgradeModal(force = false) {
 let HUD = null;
 const hudCache = {};
 
+function formatMinSec(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m > 0 ? `${m}분 ${String(r).padStart(2, '0')}초` : `${r}초`;
+}
+
 function getHudRefs() {
   if (HUD) return HUD;
   HUD = {
-    clock: document.getElementById('hud-clock'),
     cash: document.getElementById('hud-cash'),
+    multBadge: document.getElementById('hud-mult-badge'),
     gems: document.getElementById('hud-gems'),
     girlsFree: document.getElementById('hud-girls-free'),
-    timeBar: document.getElementById('hud-time-bar'),
+    goalTitle: document.getElementById('goal-title-txt'),
+    goalFill: document.getElementById('goal-fill'),
+    stageCode: document.getElementById('hud-stage-code'),
+    badgeMapClear: document.getElementById('badge-map-clear'),
+    freeEventBtn: document.getElementById('btn-free-event'),
+    freeEventLbl: document.getElementById('free-event-lbl'),
     floor1: document.getElementById('btn-floor-1'),
     floor2: document.getElementById('btn-floor-2'),
     alertF1: document.getElementById('alert-f1'),
@@ -2782,8 +3143,7 @@ function getHudRefs() {
     feverBtn: document.getElementById('btn-fever'),
     feverLbl: document.getElementById('fever-btn-label'),
     feverSub: document.getElementById('fever-sub-label'),
-    cntRooms: document.getElementById('cnt-rooms'),
-    dotRooms: document.getElementById('dot-rooms'),
+    dotBoost: document.getElementById('dot-boost'),
     upBtn: document.getElementById('dock-btn-upgrade'),
     upBadge: document.getElementById('badge-upgrade-cnt')
   };
@@ -2798,14 +3158,17 @@ function syncFloorAlerts(alertF1, alertF2) {
 
 function syncHudDom(forceModal = false) {
   const h = getHudRefs();
-  const mins = Math.floor((game.elapsed / GAME_DURATION) * 660);
-  const hh = (18 + Math.floor(mins / 60)) % 24;
-  const mm = Math.floor((mins % 60) / 5) * 5;
-  const clockStr = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-  if (hudCache.clock !== clockStr) { hudCache.clock = clockStr; h.clock.textContent = clockStr; }
+  game.gems = metaState.gems;
 
   if (hudCache.cash !== game.cash) { hudCache.cash = game.cash; h.cash.textContent = game.cash.toLocaleString(); }
-  if (hudCache.gems !== game.gems) { hudCache.gems = game.gems; h.gems.textContent = game.gems.toLocaleString(); }
+  if (hudCache.gems !== metaState.gems) { hudCache.gems = metaState.gems; h.gems.textContent = metaState.gems.toLocaleString(); }
+
+  const activeMult = getActiveBoostMult();
+  if (hudCache.activeMult !== activeMult) {
+    hudCache.activeMult = activeMult;
+    h.multBadge.classList.toggle('hidden', activeMult <= 1);
+    if (activeMult > 1) h.multBadge.textContent = `x${activeMult}`;
+  }
 
   let freeGirls = 0;
   for (let i = 0; i < game.girls.length; i++) {
@@ -2815,8 +3178,35 @@ function syncHudDom(forceModal = false) {
   const girlsStr = `${freeGirls}/${game.girls.length}`;
   if (hudCache.girlsStr !== girlsStr) { hudCache.girlsStr = girlsStr; h.girlsFree.textContent = girlsStr; }
 
-  const timeScale = Math.min(1, game.elapsed / GAME_DURATION).toFixed(3);
-  if (hudCache.timeScale !== timeScale) { hudCache.timeScale = timeScale; h.timeBar.style.transform = `scaleX(${timeScale})`; }
+  // Top Stage Goal Banner + Right Map Shortcut
+  const gs = getStageGoalStats();
+  const goalTitle = gs.complete
+    ? `목표 완료! 다음 장소로 이동!`
+    : `모든 룸 ${game.stage.goalLv}레벨 달성 (${gs.sum}/${gs.total})`;
+  if (hudCache.goalTitle !== goalTitle) { hudCache.goalTitle = goalTitle; h.goalTitle.textContent = goalTitle; }
+
+  const goalScale = Math.max(0.04, gs.pct).toFixed(3);
+  if (hudCache.goalScale !== goalScale) {
+    hudCache.goalScale = goalScale;
+    h.goalFill.style.transform = `scaleX(${goalScale})`;
+    h.goalFill.classList.toggle('is-done', gs.complete);
+  }
+
+  const sCode = getStageDisplayCode(game.stage.id);
+  if (hudCache.sCode !== sCode) { hudCache.sCode = sCode; h.stageCode.textContent = sCode; }
+  if (hudCache.goalDone !== gs.complete) {
+    hudCache.goalDone = gs.complete;
+    h.badgeMapClear.classList.toggle('hidden', !gs.complete);
+  }
+
+  // Left Free Diamond Event Button
+  const evVis = game.mode === 'playing' && game.eventActive;
+  const evKey = evVis ? `${game.eventGems}` : 'off';
+  if (hudCache.evKey !== evKey) {
+    hudCache.evKey = evKey;
+    h.freeEventBtn.classList.toggle('hidden', !evVis);
+    if (evVis) h.freeEventLbl.textContent = `+${game.eventGems}`;
+  }
 
   const isF2 = MAX_CAM_Y > 0 && game.camY >= MAX_CAM_Y * 0.5;
   if (hudCache.isF2 !== isF2) {
@@ -2825,17 +3215,35 @@ function syncHudDom(forceModal = false) {
     h.floor2.classList.toggle('floor-active', isF2);
   }
 
-  const feverScale = Math.max(0, Math.min(1, game.feverGauge / 100)).toFixed(2);
-  if (hudCache.feverScale !== feverScale) { hudCache.feverScale = feverScale; h.feverFill.style.transform = `scaleX(${feverScale})`; }
-
-  let fState, fDisabled, fText, fSub, fHot;
+  // Center Wide Booster / Fever Slot (Exact Screenshot 5!)
+  const has5x = metaState.boost5xTimer > 0;
+  const has2x = metaState.boost2xTimer > 0;
+  let fState, fDisabled, fText, fSub, fHot, fScale;
   if (game.feverTimer > 0) {
-    fText = `피버 x2 (${Math.ceil(game.feverTimer)}초)`; fSub = '모든 매출 2배 진행 중!'; fDisabled = true; fHot = true; fState = `act|${fText}`;
+    fText = `피버 x${activeMult} (${Math.ceil(game.feverTimer)}초)`;
+    fSub = '폭발 매출 진행 중!'; fDisabled = false; fHot = true;
+    fScale = (game.feverTimer / 15).toFixed(2);
+    fState = `fev|${fText}`;
+  } else if (has5x || has2x) {
+    const rem = has5x ? metaState.boost5xTimer : metaState.boost2xTimer;
+    fText = `보너스 x${activeMult}`;
+    fSub = formatMinSec(rem); fDisabled = false; fHot = true;
+    fScale = Math.min(1, rem / (has5x ? 60 : 180)).toFixed(2);
+    fState = `bst|${fText}|${fSub}`;
   } else if (game.feverGauge >= 100 && game.mode === 'playing') {
-    fText = '피버 x2 발동!'; fSub = '지금 터치해서 2배!'; fDisabled = false; fHot = true; fState = 'ready';
+    fText = '피버 x2 발동!'; fSub = '터치해서 매출 2배!'; fDisabled = false; fHot = true;
+    fScale = '1.00'; fState = 'ready_fev';
+  } else if (metaState.freeBoostCd <= 0 && game.mode === 'playing') {
+    fText = '보너스 x2'; fSub = '무료 2분 받기!'; fDisabled = false; fHot = true;
+    fScale = '1.00'; fState = 'ready_free';
   } else {
-    fText = '피버 x2'; fSub = `${Math.round(game.feverGauge)}% 충전 중`; fDisabled = true; fHot = false; fState = `idle|${Math.round(game.feverGauge)}`;
+    fText = '보너스 · 피버'; fSub = `피버 ${Math.round(game.feverGauge)}% · 부스터`;
+    fDisabled = false; fHot = false;
+    fScale = Math.max(0.08, Math.min(1, game.feverGauge / 100)).toFixed(2);
+    fState = `idle|${Math.round(game.feverGauge)}`;
   }
+
+  if (hudCache.feverScale !== fScale) { hudCache.feverScale = fScale; h.feverFill.style.transform = `scaleX(${fScale})`; }
   if (hudCache.fState !== fState) {
     hudCache.fState = fState;
     h.feverBtn.disabled = fDisabled;
@@ -2844,11 +3252,11 @@ function syncHudDom(forceModal = false) {
     h.feverBtn.classList.toggle('fever-hot', fHot);
   }
 
-  const openRooms = game.upgrades.openRooms;
-  if (hudCache.openRooms !== openRooms) { hudCache.openRooms = openRooms; h.cntRooms.textContent = `${openRooms}/8`; }
-
-  const canRoom = hasAffordableLockedRoom();
-  if (hudCache.canRoom !== canRoom) { hudCache.canRoom = canRoom; h.dotRooms.classList.toggle('hidden', !canRoom); }
+  const boostDot = metaState.freeBoostCd <= 0 || metaState.gems >= 12;
+  if (hudCache.boostDot !== boostDot) {
+    hudCache.boostDot = boostDot;
+    h.dotBoost.classList.toggle('hidden', !boostDot);
+  }
 
   const upCnt = countAffordableUpgrades();
   if (hudCache.upCnt !== upCnt) {
@@ -2860,6 +3268,336 @@ function syncHudDom(forceModal = false) {
 
   if (popoverState.open) renderRoomPopover();
   if (upgradeModalState.open) renderUpgradeModal(forceModal);
+  if (boostModalState.open) renderBoostModal(forceModal);
+}
+
+// =========================================================================
+// 14B. DISTRICT STAGE MAP (Screenshot 1), STAGE CLEAR (Screenshot 2),
+//      FREE DIAMOND EVENT & "총 수익" BOOSTER SHOP (Screenshot 3!)
+// =========================================================================
+const mapModalState = { open: false, selectedIdx: 0, prevMode: null };
+const boostModalState = { open: false, tab: 'boosts', lastSig: '' };
+
+function claimFreeEvent() {
+  if (!game || !game.eventActive) return;
+  const gems = game.eventGems || 10;
+  game.eventActive = false;
+  game.eventTimer = 38 + Math.random() * 14;
+  metaState.gems += gems;
+  game.gems = metaState.gems;
+  saveMetaState();
+  AudioEngine.play('milestone');
+  triggerShake(5.5, 0.18);
+  spawnCoinMagnet(140, game.camY + 180, Math.min(10, gems), true);
+  spawnNumPop(220, game.camY + 210, `이벤트 +${gems}◆`, '#38bdf8', 28);
+  syncHudDom(true);
+}
+
+function checkStageClear() {
+  if (!game || game.stageCleared || game.mode !== 'playing') return;
+  const gs = getStageGoalStats();
+  if (gs.complete) {
+    game.stageCleared = true;
+    closeRoomPopover();
+    closeUpgradeModal();
+    closeBoostModal();
+    setTimeout(() => {
+      if (game && game.stageCleared) triggerStageClear();
+    }, 320);
+  }
+}
+
+function triggerStageClear() {
+  if (!game) return;
+  const st = game.stage;
+  game.mode = 'cleared';
+
+  // Award stage completion diamonds once!
+  if (!game._stageRewardGiven) {
+    game._stageRewardGiven = true;
+    metaState.gems += st.rewardGems;
+    game.gems = metaState.gems;
+    saveMetaState();
+  }
+
+  const ratio = game.stageElapsed / Math.max(20, st.parSec);
+  const fasterPct = Math.max(16, Math.min(97, Math.round(92 - Math.max(0, ratio - 0.55) * 48)));
+  const isFinal = st.id >= STAGES.length - 1;
+
+  document.getElementById('sc-venue-img').src = st.icon;
+  document.getElementById('sc-stage-badge').textContent = `${getStageDisplayCode(st.id)} ${st.name}`;
+  document.getElementById('sc-gem-reward').textContent = `+${st.rewardGems} 보석 획득!`;
+  document.getElementById('sc-faster-pct').textContent = `${fasterPct}%`;
+  document.getElementById('sc-sub-stats').textContent = `클리어 시간 ${formatMinSec(game.stageElapsed)} · 누적 매출 ${getCareerRevenue().toLocaleString()}만`;
+
+  const nextBtn = document.getElementById('btn-next-stage');
+  nextBtn.textContent = isFinal ? `시즌 ${metaState.season + 1} (수입 +50%) 시작!` : '다음 장소로 이동!';
+
+  AudioEngine.play('milestone');
+  closeMapModal();
+  document.getElementById('stage-clear-modal').classList.remove('hidden');
+  syncHudDom(true);
+}
+
+function advanceToNextStage() {
+  document.getElementById('stage-clear-modal').classList.add('hidden');
+  if (metaState.stageIdx < STAGES.length - 1) {
+    metaState.stageIdx += 1;
+  } else {
+    metaState.season += 1;
+    metaState.stageIdx = 0;
+  }
+  saveMetaState();
+  startStageRun(metaState.stageIdx, false);
+}
+
+function openMapModal() {
+  if (!game || game.mode === 'intro') return;
+  closeRoomPopover();
+  closeUpgradeModal();
+  closeBoostModal();
+  AudioEngine.play('tap');
+  mapModalState.open = true;
+  mapModalState.selectedIdx = game.stage.id;
+  if (game.mode === 'playing') {
+    mapModalState.prevMode = 'playing';
+    game.mode = 'paused';
+  } else {
+    mapModalState.prevMode = null;
+  }
+  document.getElementById('overlay-pause').classList.add('hidden');
+  document.getElementById('map-modal').classList.remove('hidden');
+  renderMapModal();
+}
+
+function closeMapModal() {
+  if (!mapModalState.open) return;
+  mapModalState.open = false;
+  document.getElementById('map-modal').classList.add('hidden');
+  if (mapModalState.prevMode === 'playing' && game && game.mode === 'paused') {
+    game.mode = 'playing';
+    if (AudioEngine.isEnabled()) AudioEngine.startBgm();
+  }
+  mapModalState.prevMode = null;
+}
+
+function renderMapModal() {
+  if (!mapModalState.open || !game) return;
+  const curIdx = game.stage.id;
+  const selIdx = mapModalState.selectedIdx;
+  const selSt = STAGES[selIdx];
+
+  document.getElementById('map-district-name').textContent = selSt.district;
+  const sPill = document.getElementById('map-season-pill');
+  sPill.classList.toggle('hidden', metaState.season <= 1);
+  if (metaState.season > 1) sPill.textContent = `시즌 ${metaState.season}`;
+
+  const layer = document.getElementById('map-lots-layer');
+  layer.innerHTML = '';
+  STAGES.forEach((st, idx) => {
+    const isDone = idx < curIdx;
+    const isCur = idx === curIdx;
+    const isLocked = idx > curIdx;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `map-lot-node${isDone ? ' is-done' : ''}${isCur ? ' is-current' : ''}${isLocked ? ' is-locked' : ''}`;
+    btn.style.left = `${st.lotX}%`;
+    btn.style.top = `${st.lotY}%`;
+    btn.innerHTML = `
+      <img src="${st.icon}" alt="${st.name}" class="map-lot-venue" />
+      <span class="map-lot-tag">${isDone ? '완료 ' : ''}${getStageDisplayCode(idx)} ${st.name}</span>
+    `;
+    btn.addEventListener('click', () => {
+      AudioEngine.play('tap');
+      mapModalState.selectedIdx = idx;
+      renderMapModal();
+    });
+    layer.appendChild(btn);
+  });
+
+  // Position Floating White Mission Card cleanly above (or below for top lot 1-5) selected lot!
+  const card = document.getElementById('map-mission-card');
+  const placeBelow = selSt.lotY < 32;
+  card.classList.toggle('is-below', placeBelow);
+  card.style.left = `${Math.max(30, Math.min(70, selSt.lotX))}%`;
+  card.style.top = placeBelow ? `${selSt.lotY + 8}%` : `${selSt.lotY - 8}%`;
+
+  document.getElementById('mmc-head').textContent = `${selSt.name} (${getStageDisplayCode(selIdx)})`;
+  document.getElementById('mmc-task').innerHTML = `모든 룸(${selSt.maxRooms}개) <span>${selSt.goalLv}레벨</span> 달성`;
+  document.getElementById('mmc-reward-val').textContent = `x${selSt.rewardGems}`;
+
+  const progEl = document.getElementById('mmc-prog-txt');
+  const claimBtn = document.getElementById('btn-mmc-claim');
+  if (selIdx < curIdx) {
+    progEl.textContent = '이미 클리어 완료한 매장입니다!';
+    claimBtn.disabled = true;
+    claimBtn.textContent = '완료됨';
+  } else if (selIdx > curIdx) {
+    progEl.textContent = `${selSt.subtitle}`;
+    claimBtn.disabled = true;
+    claimBtn.textContent = '이전 스테이지 완료 필요';
+  } else {
+    const gs = getStageGoalStats();
+    progEl.textContent = `진행도 ${gs.sum} / ${gs.total} (${Math.round(gs.pct * 100)}%)`;
+    claimBtn.disabled = !gs.complete;
+    claimBtn.textContent = gs.complete ? '보상 받기 · 다음 이동!' : `진행 중 (${Math.round(gs.pct * 100)}%)`;
+  }
+}
+
+function openBoostModal(tab = 'boosts') {
+  if (!game || (game.mode !== 'playing' && game.mode !== 'tutorial')) return;
+  closeRoomPopover();
+  closeUpgradeModal();
+  AudioEngine.play('tap');
+  boostModalState.open = true;
+  boostModalState.tab = tab;
+  document.getElementById('boost-modal').classList.remove('hidden');
+  renderBoostModal(true);
+}
+
+function closeBoostModal() {
+  if (!boostModalState.open) return;
+  boostModalState.open = false;
+  document.getElementById('boost-modal').classList.add('hidden');
+}
+
+function getTimeSkipCashAmount() {
+  if (!game) return 150;
+  let perRoom = 0;
+  for (let i = 0; i < game.stage.maxRooms; i++) {
+    const r = game.rooms[i];
+    if (r.unlocked) perRoom += getRoomDisplayRevenue(r);
+  }
+  return Math.max(120, Math.round(perRoom * 3.8));
+}
+
+function renderBoostModal(force = false) {
+  if (!boostModalState.open || !game) return;
+  const sig = `${boostModalState.tab}|${metaState.gems}|${Math.ceil(metaState.boost2xTimer)}|${Math.ceil(metaState.boost5xTimer)}|${Math.ceil(metaState.freeBoostCd)}|${Object.values(metaState.research).join(',')}`;
+  if (!force && sig === boostModalState.lastSig) return;
+  boostModalState.lastSig = sig;
+
+  document.querySelectorAll('.bs-tab-pill').forEach((b) => {
+    b.classList.toggle('active', b.dataset.btab === boostModalState.tab);
+  });
+  document.getElementById('boost-modal-title').textContent = boostModalState.tab === 'boosts' ? '총 수익' : '영구 업그레이드';
+
+  const listEl = document.getElementById('boost-card-list');
+  listEl.innerHTML = '';
+
+  if (boostModalState.tab === 'boosts') {
+    const skipAmt = getTimeSkipCashAmount();
+    const freeReady = metaState.freeBoostCd <= 0;
+    const items = [
+      {
+        title: '3분 수입 증가', sub: '모든 수입 x2 (중첩 가능)',
+        icon: './assets/icon_coin.webp', badge: 'x2', badgeCls: 'spd',
+        timer: metaState.boost2xTimer, cost: 12, isFree: false,
+        buy: () => {
+          metaState.gems -= 12;
+          metaState.boost2xTimer += 180;
+          saveMetaState();
+          spawnNumPop(360, game.camY + VIEW_H * 0.35, '수입 x2 (+3분)!', '#fde047', 28);
+        }
+      },
+      {
+        title: '1분 슈퍼 수입 증가', sub: '모든 수입 x5 폭발 부스트',
+        icon: './assets/icon_fever.webp', badge: 'x5', badgeCls: 'pct',
+        timer: metaState.boost5xTimer, cost: 25, isFree: false,
+        buy: () => {
+          metaState.gems -= 25;
+          metaState.boost5xTimer += 60;
+          saveMetaState();
+          spawnNumPop(360, game.camY + VIEW_H * 0.35, '슈퍼 수입 x5!', '#4ade80', 30);
+        }
+      },
+      {
+        title: '시간 건너뛰기 정산', sub: `즉시 코인 +${skipAmt.toLocaleString()} 획득`,
+        icon: './assets/prop_champagne.webp', badge: '⚡', badgeCls: 'plus',
+        timer: 0, cost: 8, isFree: false,
+        buy: () => {
+          metaState.gems -= 8;
+          game.cash += skipAmt;
+          game.totalEarned += skipAmt;
+          metaState.careerEarned += skipAmt;
+          saveMetaState();
+          spawnCoinMagnet(360, game.camY + VIEW_H * 0.38, 12, false);
+          spawnNumPop(360, game.camY + VIEW_H * 0.35, `+${skipAmt.toLocaleString()}`, '#fde047', 30);
+        }
+      },
+      {
+        title: '무료 이벤트 수입 증가', sub: freeReady ? '수입 x2 · 2분 무료 지급!' : `다음 무료까지 ${formatMinSec(metaState.freeBoostCd)}`,
+        icon: './assets/icon_diamond.webp', badge: 'x2', badgeCls: 'room',
+        timer: metaState.boost2xTimer, cost: 0, isFree: true, disabled: !freeReady,
+        buy: () => {
+          metaState.boost2xTimer += 120;
+          metaState.freeBoostCd = 90;
+          saveMetaState();
+          spawnNumPop(360, game.camY + VIEW_H * 0.35, '무료 수입 x2!', '#38bdf8', 28);
+        }
+      }
+    ];
+
+    items.forEach((it) => {
+      const canBuy = it.isFree ? !it.disabled : (metaState.gems >= it.cost);
+      const row = document.createElement('div');
+      row.className = 'up-card';
+      row.innerHTML = `
+        <div class="up-card-icon-wrap">
+          <img src="${it.icon}" alt="" class="up-card-icon" />
+          <span class="up-mini-badge ${it.badgeCls}">${it.badge}</span>
+          ${it.timer > 0 ? `<span class="boost-timer-pill">${formatMinSec(it.timer)}</span>` : ''}
+        </div>
+        <div class="up-card-copy">
+          <div class="up-card-title">${it.title}</div>
+          <div class="up-card-sub">${it.sub}</div>
+        </div>
+        <button type="button" class="boost-gem-btn${it.isFree ? ' is-free' : ''}" ${canBuy ? '' : 'disabled'}>
+          ${it.isFree ? (canBuy ? '무료 받기' : '대기 중') : `<img src="./assets/icon_diamond.webp" alt="" /><span>${it.cost}</span>`}
+        </button>
+      `;
+      row.querySelector('.boost-gem-btn').addEventListener('click', () => {
+        if (!canBuy) return;
+        it.buy();
+        AudioEngine.play('milestone');
+        triggerShake(5.5, 0.18);
+        syncHudDom(true);
+      });
+      listEl.appendChild(row);
+    });
+  } else {
+    RESEARCH_DEFS.forEach((def) => {
+      const lv = metaState.research[def.key] || 0;
+      const isMax = lv >= def.maxLv;
+      const cost = def.baseCost + lv * def.stepCost;
+      const canBuy = !isMax && metaState.gems >= cost;
+      const row = document.createElement('div');
+      row.className = 'up-card';
+      row.innerHTML = `
+        <div class="up-card-icon-wrap">
+          <img src="${def.icon}" alt="" class="up-card-icon" />
+          <span class="up-mini-badge plus">Lv.${lv}</span>
+        </div>
+        <div class="up-card-copy">
+          <div class="up-card-title">${def.title} (${lv}/${def.maxLv})</div>
+          <div class="up-card-sub">${def.sub}</div>
+        </div>
+        <button type="button" class="boost-gem-btn" ${canBuy ? '' : 'disabled'}>
+          ${isMax ? '<span>MAX</span>' : `<img src="./assets/icon_diamond.webp" alt="" /><span>${cost}</span>`}
+        </button>
+      `;
+      row.querySelector('.boost-gem-btn').addEventListener('click', () => {
+        if (!canBuy) return;
+        metaState.gems -= cost;
+        metaState.research[def.key] = lv + 1;
+        saveMetaState();
+        AudioEngine.play('milestone');
+        triggerShake(5, 0.16);
+        syncHudDom(true);
+      });
+      listEl.appendChild(row);
+    });
+  }
 }
 
 // =========================================================================
@@ -2868,27 +3606,27 @@ function syncHudDom(forceModal = false) {
 const TUTORIAL_STEPS = [
   {
     portrait: './assets/lucy_serve.webp',
-    visualHtml: '<span class="tut-chip"><img src="./assets/icon_whiskey.webp" alt="" />1. 술 세팅</span><span class="tut-chip"><img src="./assets/icon_choice.webp" alt="" />2. 초이스 · 커플 착석</span>',
-    text: '손님이 착석하면 먼저 양주가 들어가고, 아가씨 초이스와 1:1 커플 착석이 자동으로 진행됩니다!',
+    visualHtml: '<span class="tut-chip"><img src="./assets/venue_s1.webp" alt="" />1-1 미니 부스</span><span class="tut-chip"><img src="./assets/venue_s3.webp" alt="" />1-5 메가 클럽</span>',
+    text: '작은 1룸 부스(1-1)부터 시작해 모든 룸을 목표 레벨까지 올리면 더 큰 강남 매장으로 확장 이동합니다!',
     pointDock: false
   },
   {
     portrait: './assets/lucy_idle.webp',
-    visualHtml: '<span class="tut-chip"><span class="tut-up-demo">↑</span>룸 터치 레벨업</span><span class="tut-chip"><img src="./assets/icon_diamond.webp" alt="" />Lv.5/10 수익 x2</span>',
-    text: '방 테이블에 빨간 ↑ 화살표가 뜨면 방을 터치해 레벨을 올리세요! 꾹 누르면 연속 레벨업 됩니다.',
+    visualHtml: '<span class="tut-chip"><span class="tut-up-demo">↑</span>룸 터치 레벨업</span><span class="tut-chip"><img src="./assets/icon_diamond.webp" alt="" />보석 마일스톤</span>',
+    text: '방에 빨간 ↑ 화살표가 뜨면 터치하거나 꾹 눌러 연속 레벨업하세요! Lv.5·10마다 수익 x2와 보석을 받습니다.',
     pointDock: false
   },
   {
     portrait: './assets/lucy_walk.webp',
-    visualHtml: '<span class="tut-chip"><img src="./assets/icon_choice.webp" alt="" />1/2 재초이스</span><span class="tut-chip"><img src="./assets/icon_seal.webp" alt="" />도장 보너스</span>',
-    text: '빈자리가 생긴 1/2 룸이나 도장·샴페인 말풍선을 터치하면 보너스 매출과 피버가 폭발합니다!',
-    pointDock: false
+    visualHtml: '<span class="tut-chip"><img src="./assets/icon_speed.webp" alt="" />신속! 속도 UP</span><span class="tut-chip"><img src="./assets/guest_vip.webp" alt="" />친구 초대!</span>',
+    text: '초반엔 여유롭게 시작하지만, 노란 ⬆ 버튼에서 속도·손님·직원 업그레이드를 올리면 손이 바빠집니다!',
+    pointDock: true
   },
   {
     portrait: './assets/lucy_serve.webp',
-    visualHtml: '<span class="tut-chip"><img src="./assets/staff_sales.webp" alt="" />영업진·마담</span><span class="tut-chip"><img src="./assets/prop_karaoke.webp" alt="" />노래방·수익 x2</span>',
-    text: '오른쪽 아래 노란 ⬆ 버튼에서 아가씨·웨이터·영업진·마담 채용과 시설 업그레이드를 진행하세요!',
-    pointDock: true
+    visualHtml: '<span class="tut-chip"><img src="./assets/icon_diamond.webp" alt="" />100% 무료 부스터</span><span class="tut-chip"><img src="./assets/icon_piggy.webp" alt="" />무료 저금통</span>',
+    text: '이벤트 보석과 무료 저금통으로 [총 수익] 메뉴에서 수입 x2·x5 부스터와 영구 업그레이드를 무료로 이용하세요!',
+    pointDock: false
   }
 ];
 
@@ -2927,7 +3665,7 @@ function advanceTutorial() {
 }
 
 function finishTutorial() {
-  try { localStorage.setItem('luna_tut_v3', '1'); } catch (e) {}
+  try { localStorage.setItem('luna_tut_v4', '1'); } catch (e) {}
   document.getElementById('tutorial-overlay').classList.add('hidden');
   if (tutReturnMode === 'start_fresh') {
     beginLiveShift();
@@ -3202,13 +3940,19 @@ function closeRankModal() {
 }
 
 // =========================================================================
-// 17. ENDING & SHAREABLE PNG
+// 17. CAREER RECORD SUMMARY, LIVE LEADERBOARD SUBMISSION & STAGE LIFECYCLE
 // =========================================================================
+function getCareerRevenue() {
+  return Math.max(metaState.careerEarned, game ? game.totalEarned : 0);
+}
+
 function getEnding() {
-  if (game.upgrades.openRooms >= 6 || game.totalEarned >= 3500) return { grade: 'S', title: '강남 8룸 메가 라운지', color: '#fde047' };
-  if (game.upgrades.openRooms >= 4 || game.totalEarned >= 1600) return { grade: 'A', title: '단골 만석 · 에이스 라운지', color: '#4ade80' };
-  if (game.upgrades.openRooms >= 2 || game.totalEarned >= 700) return { grade: 'B', title: '성장형 강남 라운지', color: '#38bdf8' };
-  return { grade: 'C', title: '오픈 루키 라운지', color: '#c084fc' };
+  const rev = getCareerRevenue();
+  const maxRm = Math.max(metaState.maxRoomsReached, game ? game.upgrades.openRooms : 1);
+  if (maxRm >= 6 || rev >= 3500) return { grade: 'S', title: '강남 메가 클럽 오너', color: '#fde047' };
+  if (maxRm >= 4 || rev >= 1600) return { grade: 'A', title: '선릉 하이퍼블릭 에이스', color: '#4ade80' };
+  if (maxRm >= 2 || rev >= 600) return { grade: 'B', title: '논현 부티크 바 성장주', color: '#38bdf8' };
+  return { grade: 'C', title: '역삼 미니 부스 루키', color: '#c084fc' };
 }
 
 function drawShareCard(ending, rankName = '', rankPos = 0) {
@@ -3223,14 +3967,15 @@ function drawShareCard(ending, rankName = '', rankPos = 0) {
   g.strokeStyle = '#1e293b'; g.lineWidth = 3; g.stroke();
   g.fillStyle = '#0f172a'; g.font = '900 42px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ending.grade, 92, 114);
   g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  const topTag = rankName ? `RANK #${rankPos} · ${rankName}` : 'LUNA LOUNGE INC. · 8 ROOMS';
+  const stageCode = getStageDisplayCode(game ? game.stage.id : metaState.stageIdx);
+  const topTag = rankName ? `RANK #${rankPos} · ${rankName}` : `LUNA LOUNGE INC. · STAGE ${stageCode}`;
   g.fillStyle = '#0284c7'; g.font = '900 15px sans-serif'; g.fillText(topTag, 150, 92);
   g.fillStyle = '#0f172a'; g.font = '900 25px sans-serif'; g.fillText(ending.title, 150, 128);
 
   const boxes = [
-    { k: 'REVENUE', v: `${game.totalEarned.toLocaleString()}만` },
-    { k: 'RE-CHOICE', v: `${game.rechoiceCount}회` },
-    { k: 'ROOMS', v: `${game.upgrades.openRooms}/8` }
+    { k: 'CAREER REV', v: `${getCareerRevenue().toLocaleString()}만` },
+    { k: 'STAGE', v: `${stageCode}` },
+    { k: 'MAX ROOMS', v: `${Math.max(metaState.maxRoomsReached, game ? game.upgrades.openRooms : 1)}/8` }
   ];
   boxes.forEach((b, i) => {
     const bx = 44 + i * 188;
@@ -3246,20 +3991,27 @@ function drawShareCard(ending, rankName = '', rankPos = 0) {
 async function finishGame() {
   closeRoomPopover();
   closeUpgradeModal();
+  closeBoostModal();
+  closeMapModal();
+  document.getElementById('stage-clear-modal').classList.add('hidden');
+  game._returnFromEnd = game.stageCleared ? 'cleared' : 'playing';
   game.mode = 'ended';
   game.rankSubmitted = false;
   AudioEngine.stopBgm(); AudioEngine.play('cash');
   document.getElementById('overlay-pause').classList.add('hidden');
   document.getElementById('btn-pause').classList.add('hidden');
-  document.getElementById('floor-nav').classList.add('hidden');
 
   const ending = getEnding();
+  const rev = getCareerRevenue();
+  const maxRm = Math.max(metaState.maxRoomsReached, game.upgrades.openRooms);
+  const totRechoice = Math.max(metaState.careerRechoices, game.rechoiceCount);
+  document.getElementById('end-stage-tag').textContent = `스테이지 ${getStageDisplayCode(game.stage.id)} · 누적 매출 정산`;
   document.getElementById('end-grade').textContent = ending.grade;
   document.getElementById('end-grade').style.background = ending.color;
   document.getElementById('end-title').textContent = ending.title;
-  document.getElementById('end-revenue').textContent = `${game.totalEarned.toLocaleString()}만`;
-  document.getElementById('end-rechoices').textContent = `${game.rechoiceCount}`;
-  document.getElementById('end-rooms').textContent = `${game.upgrades.openRooms}/8`;
+  document.getElementById('end-revenue').textContent = `${rev.toLocaleString()}만`;
+  document.getElementById('end-rechoices').textContent = `${totRechoice}`;
+  document.getElementById('end-rooms').textContent = `${maxRm}/8`;
   document.getElementById('save-msg').classList.add('hidden');
 
   const nameInput = document.getElementById('rank-name-input');
@@ -3277,7 +4029,7 @@ async function finishGame() {
 
   const paintBanner = () => {
     if (!game || game.rankSubmitted) return;
-    const proj = Leaderboard.getProjectedRank(game.totalEarned);
+    const proj = Leaderboard.getProjectedRank(rev);
     const banner = document.getElementById('end-rank-banner');
     if (proj === 1) banner.textContent = '축하합니다! 전체 1위 신기록 달성!';
     else if (proj <= 3) banner.textContent = `전체 ${proj}위 TOP 3 진입! 이름을 남겨주세요`;
@@ -3294,24 +4046,30 @@ function beginLiveShift() {
   AudioEngine.init();
   AudioEngine.startBgm();
   document.getElementById('btn-pause').classList.remove('hidden');
-  document.getElementById('floor-nav').classList.remove('hidden');
+  document.getElementById('stage-hud-row').classList.remove('hidden');
+  // Show 1F/2F Elevator pill ONLY on stages that have 2F rooms (Stage 1-4 & 1-5)!
+  document.getElementById('floor-nav').classList.toggle('hidden', game.stage.maxRooms <= 4);
   setFloor(1);
   spawnMaleGuest(false, 0);
-  setTimeout(() => { if (game && game.mode === 'playing') spawnMaleGuest(true); }, 1800);
+  const secondDelay = game.stage.id === 0 ? 3400 : 1900;
+  setTimeout(() => { if (game && game.mode === 'playing') spawnMaleGuest(game.stage.id > 0); }, secondDelay);
   syncHudDom(true);
 }
 
-function startNewRun(showGuideIfFirst = true) {
+function startStageRun(stageIdx = metaState.stageIdx, showGuideIfFirst = true) {
   AudioEngine.init();
   closeRoomPopover();
   closeUpgradeModal();
+  closeBoostModal();
+  closeMapModal();
   closeRankModal();
   Object.keys(hudCache).forEach((k) => { delete hudCache[k]; });
-  game = createWorldState();
+  game = createWorldState(stageIdx);
   syncFacilityVisuals();
   syncHudDom(true);
   document.getElementById('overlay-pause').classList.add('hidden');
   document.getElementById('overlay-end').classList.add('hidden');
+  document.getElementById('stage-clear-modal').classList.add('hidden');
 
   const intro = document.getElementById('intro-screen');
   if (!intro.classList.contains('hidden')) {
@@ -3320,13 +4078,17 @@ function startNewRun(showGuideIfFirst = true) {
   }
 
   let seen = false;
-  try { seen = Boolean(localStorage.getItem('luna_tut_v3')); } catch (e) {}
+  try { seen = Boolean(localStorage.getItem('luna_tut_v4')); } catch (e) {}
 
-  if (showGuideIfFirst && !seen) {
+  if (showGuideIfFirst && !seen && stageIdx === 0 && metaState.season === 1) {
     openTutorial('start_fresh');
   } else {
     beginLiveShift();
   }
+}
+
+function startNewRun(showGuideIfFirst = true) {
+  startStageRun(metaState.stageIdx, showGuideIfFirst);
 }
 
 // =========================================================================
@@ -3344,7 +4106,7 @@ async function boot() {
   const initRect = mount.getBoundingClientRect();
   if (initRect.width > 0 && initRect.height > 0) {
     VIEW_H = Math.max(540, Math.min(WORLD_H, Math.round(VIEW_W * (initRect.height / initRect.width))));
-    MAX_CAM_Y = Math.max(0, WORLD_H - VIEW_H);
+    MAX_CAM_Y = Math.max(0, getCurrentStageCfg().mapMaxY - VIEW_H);
   }
 
   // Optimal physical-pixel cap + Non-MSAA for silky 60fps on smartphones!
@@ -3363,9 +4125,11 @@ async function boot() {
     const rect = mount.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const nextH = Math.max(540, Math.min(WORLD_H, Math.round(VIEW_W * (rect.height / rect.width))));
-    if (nextH !== VIEW_H || Math.round(app.renderer.screen.height) !== nextH) {
+    const stageMaxY = (game && game.stage) ? game.stage.mapMaxY : getCurrentStageCfg().mapMaxY;
+    const nextMaxCam = Math.max(0, stageMaxY - nextH);
+    if (nextH !== VIEW_H || nextMaxCam !== MAX_CAM_Y || Math.round(app.renderer.screen.height) !== nextH) {
       VIEW_H = nextH;
-      MAX_CAM_Y = Math.max(0, WORLD_H - VIEW_H);
+      MAX_CAM_Y = nextMaxCam;
       app.renderer.resize(VIEW_W, VIEW_H);
       if (game) {
         game.camY = Math.max(0, Math.min(MAX_CAM_Y, game.camY));
@@ -3407,6 +4171,7 @@ async function boot() {
     if (!game || game.mode !== 'playing') return;
     if (popoverState.open) { closeRoomPopover(); return; }
     if (upgradeModalState.open) { closeUpgradeModal(); return; }
+    if (boostModalState.open) { closeBoostModal(); return; }
     dragActive = true; dragMoved = false; activePointerId = evt.pointerId;
     startClientX = evt.clientX; startClientY = evt.clientY;
     startCamY = game.targetCamY;
@@ -3443,11 +4208,15 @@ async function boot() {
     game.targetCamY = Math.max(0, Math.min(MAX_CAM_Y, game.targetCamY + evt.deltaY * 0.65));
   }, { passive: false });
 
-  game = createWorldState();
+  game = createWorldState(metaState.stageIdx);
   syncFacilityVisuals();
   syncHudDom(true);
   app.ticker.add((delta) => updateTick(delta));
 
+  const startLbl = document.getElementById('btn-start-label');
+  if (startLbl && (metaState.stageIdx > 0 || metaState.season > 1)) {
+    startLbl.textContent = `이어하기 (${getStageDisplayCode()})`;
+  }
   document.getElementById('intro-load-wrap').classList.add('hidden');
   document.getElementById('btn-start').classList.remove('hidden');
   document.getElementById('btn-intro-rank').classList.remove('hidden');
@@ -3456,8 +4225,46 @@ async function boot() {
 
 // Button & Gesture Bindings
 document.getElementById('btn-start').addEventListener('click', () => startNewRun(true));
-document.getElementById('btn-replay').addEventListener('click', () => startNewRun(false));
-document.getElementById('btn-restart-mid').addEventListener('click', () => startNewRun(false));
+document.getElementById('btn-replay').addEventListener('click', () => {
+  document.getElementById('overlay-end').classList.add('hidden');
+  document.getElementById('btn-pause').classList.remove('hidden');
+  if (game && game._returnFromEnd === 'cleared') {
+    advanceToNextStage();
+  } else if (game) {
+    game.mode = 'playing';
+    if (AudioEngine.isEnabled()) AudioEngine.startBgm();
+    syncHudDom(true);
+  }
+});
+document.getElementById('btn-restart-mid').addEventListener('click', () => {
+  resetMetaState();
+  startStageRun(0, false);
+});
+
+// Stage Map, Stage Clear, Free Event & Diamond Shop Bindings
+document.getElementById('btn-stage-map').addEventListener('click', openMapModal);
+document.getElementById('stage-goal-bar').addEventListener('click', openMapModal);
+document.getElementById('btn-map-pause').addEventListener('click', openMapModal);
+document.getElementById('btn-map-close').addEventListener('click', closeMapModal);
+document.getElementById('btn-mmc-claim').addEventListener('click', () => {
+  if (getStageGoalStats().complete) triggerStageClear();
+});
+document.getElementById('btn-next-stage').addEventListener('click', advanceToNextStage);
+document.getElementById('btn-clear-rank').addEventListener('click', () => finishGame());
+document.getElementById('btn-free-event').addEventListener('click', claimFreeEvent);
+
+// "총 수익" Diamond Booster Shop Bindings
+document.getElementById('btn-hud-gems').addEventListener('click', () => openBoostModal('boosts'));
+document.getElementById('dock-btn-boost').addEventListener('click', () => openBoostModal('boosts'));
+document.getElementById('btn-boost-close').addEventListener('click', closeBoostModal);
+document.getElementById('boost-backdrop').addEventListener('click', closeBoostModal);
+document.querySelectorAll('.bs-tab-pill').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    AudioEngine.play('tap');
+    boostModalState.tab = btn.dataset.btab;
+    renderBoostModal(true);
+  });
+});
 
 // Floating Room Popover Bindings (with Press-and-Hold Continuous Level-Up!)
 document.getElementById('room-popover-backdrop').addEventListener('click', closeRoomPopover);
@@ -3470,9 +4277,9 @@ window.addEventListener('pointerup', stopPopoverHold);
 window.addEventListener('pointercancel', stopPopoverHold);
 rpUpgradeBtn.addEventListener('pointerleave', stopPopoverHold);
 
-// Sky-Blue Upgrade Modal Bindings
+// Sky-Blue Upgrade Modal + Free Piggy Bank Bindings
 document.getElementById('dock-btn-upgrade').addEventListener('click', () => openUpgradeModal('upgrades'));
-document.getElementById('dock-tab-rooms').addEventListener('click', () => openUpgradeModal('rooms'));
+document.getElementById('btn-piggy-open').addEventListener('click', claimPiggyBank);
 document.getElementById('btn-upgrade-close').addEventListener('click', closeUpgradeModal);
 document.getElementById('upgrade-backdrop').addEventListener('click', closeUpgradeModal);
 document.querySelectorAll('.up-tab-pill').forEach((btn) => {
@@ -3516,9 +4323,12 @@ document.getElementById('end-rank-form').addEventListener('submit', async (evt) 
 
   btn.disabled = true; btn.textContent = '등록 중...';
   const ending = getEnding();
+  const rev = getCareerRevenue();
   const res = await Leaderboard.submitScore(name, {
-    revenue: game.totalEarned, rooms: game.upgrades.openRooms,
-    rechoices: game.rechoiceCount, grade: ending.grade
+    revenue: rev,
+    rooms: Math.max(metaState.maxRoomsReached, game.upgrades.openRooms),
+    rechoices: Math.max(metaState.careerRechoices, game.rechoiceCount),
+    grade: ending.grade
   });
 
   if (res.ok) {
@@ -3549,22 +4359,28 @@ document.getElementById('btn-tut-skip').addEventListener('click', finishTutorial
 document.getElementById('btn-floor-1').addEventListener('click', () => setFloor(1));
 document.getElementById('btn-floor-2').addEventListener('click', () => setFloor(2));
 
-// Fever, Audio, Pause, Save Card
+// Center Booster / Fever Button, Audio, Pause, Save Card
 document.getElementById('btn-fever').addEventListener('click', () => {
-  if (game.mode !== 'playing' || game.feverGauge < 100 || game.feverTimer > 0) return;
-  game.feverTimer = 15; AudioEngine.play('fever'); triggerShake(8, 0.30);
-  spawnShockwave(360, game.camY + VIEW_H * 0.46, 0xf43f5e, 6.2);
-  spawnSparkles(360, game.camY + VIEW_H * 0.46, 0xfbbf24, 18);
-  spawnNumPop(360, game.camY + VIEW_H * 0.42, 'x2 FEVER!', '#fde047', 36);
-  syncHudDom(false);
+  if (!game || game.mode !== 'playing') return;
+  if (game.feverGauge >= 100 && game.feverTimer <= 0) {
+    game.feverTimer = 15; AudioEngine.play('fever'); triggerShake(8, 0.30);
+    spawnShockwave(360, game.camY + VIEW_H * 0.46, 0xf43f5e, 6.2);
+    spawnSparkles(360, game.camY + VIEW_H * 0.46, 0xfbbf24, 18);
+    spawnNumPop(360, game.camY + VIEW_H * 0.42, 'x2 FEVER!', '#fde047', 36);
+    syncHudDom(false);
+  } else {
+    openBoostModal('boosts');
+  }
 });
 
 document.getElementById('btn-audio').addEventListener('click', () => AudioEngine.toggle());
 document.getElementById('btn-intro-sound').addEventListener('click', () => AudioEngine.toggle());
 document.getElementById('btn-pause').addEventListener('click', () => {
   if (game && game.mode === 'playing') {
-    closeRoomPopover(); closeUpgradeModal();
+    closeRoomPopover(); closeUpgradeModal(); closeBoostModal();
     game.mode = 'paused'; AudioEngine.stopBgm();
+    const lbl = document.getElementById('pause-stage-lbl');
+    if (lbl) lbl.textContent = `${getStageDisplayCode(game.stage.id)} ${game.stage.name}`;
     document.getElementById('overlay-pause').classList.remove('hidden');
   }
 });
@@ -3579,7 +4395,7 @@ document.getElementById('btn-save-card').addEventListener('click', () => {
   const msg = document.getElementById('save-msg');
   try {
     const url = document.getElementById('share-canvas').toDataURL('image/png');
-    const a = document.createElement('a'); a.href = url; a.download = `luna-lounge-v3-${game.totalEarned}.png`;
+    const a = document.createElement('a'); a.href = url; a.download = `luna-lounge-v4-${getCareerRevenue()}.png`;
     document.body.appendChild(a); a.click(); a.remove();
     msg.textContent = 'PNG 저장 완료!';
   } catch (e) { msg.textContent = '미리보기 창에서는 저장이 제한될 수 있습니다.'; }
