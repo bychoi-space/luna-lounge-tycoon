@@ -1,12 +1,14 @@
 // =========================================================================
-// 1. SELF-HOSTED 3D TOY WEBP ATLAS (50 sprites: 8-room diorama, toy chars, icons)
+// 1. SELF-HOSTED 3D TOY WEBP ATLAS (5 Unique Stage Venues + Toy Chars + Icons)
 // =========================================================================
 const ASSET_URIS = {
-  bg: './assets/lounge_8rooms_bg.webp',
+  bg_0: './assets/stage1_bg.webp',
+  bg_1: './assets/stage2_bg.webp',
+  bg_2: './assets/stage3_bg.webp',
+  bg_3: './assets/stage4_bg.webp',
+  bg_4: './assets/stage5_bg.webp',
   lucy_idle: './assets/lucy_idle.webp',
-  lucy_walk: './assets/lucy_walk.webp',
   lucy_serve: './assets/lucy_serve.webp',
-  lucy_serve_walk: './assets/lucy_serve_walk.webp',
   waiter: './assets/waiter.webp',
   staff_sales: './assets/staff_sales.webp',
   staff_madam: './assets/staff_madam.webp',
@@ -42,10 +44,11 @@ const ASSET_URIS = {
   icon_hand: './assets/icon_hand.webp',
   icon_choice: './assets/icon_choice.webp',
   icon_recruit: './assets/icon_recruit.webp',
-  table_0: './assets/table8_0.webp', table_1: './assets/table8_1.webp',
-  table_2: './assets/table8_2.webp', table_3: './assets/table8_3.webp',
-  table_4: './assets/table8_4.webp', table_5: './assets/table8_5.webp',
-  table_6: './assets/table8_6.webp', table_7: './assets/table8_7.webp'
+  s1_t0: './assets/s1_t0.webp',
+  s2_t0: './assets/s2_t0.webp', s2_t1: './assets/s2_t1.webp',
+  s3_t0: './assets/s3_t0.webp', s3_t1: './assets/s3_t1.webp', s3_t2: './assets/s3_t2.webp', s3_t3: './assets/s3_t3.webp',
+  s4_t0: './assets/s4_t0.webp', s4_t1: './assets/s4_t1.webp', s4_t2: './assets/s4_t2.webp', s4_t3: './assets/s4_t3.webp', s4_t4: './assets/s4_t4.webp', s4_t5: './assets/s4_t5.webp',
+  s5_t0: './assets/s5_t0.webp', s5_t1: './assets/s5_t1.webp', s5_t2: './assets/s5_t2.webp', s5_t3: './assets/s5_t3.webp', s5_t4: './assets/s5_t4.webp', s5_t5: './assets/s5_t5.webp', s5_t6: './assets/s5_t6.webp', s5_t7: './assets/s5_t7.webp'
 };
 
 // =========================================================================
@@ -57,7 +60,7 @@ const AudioEngine = (() => {
 
   function ensureBgm() {
     if (!bgmEl) {
-      bgmEl = new Audio('./assets/bgm_lounge_trap.mp3?v=20261229a');
+      bgmEl = new Audio('./assets/bgm_lounge_trap.mp3?v=20261229b');
       bgmEl.loop = true;
       bgmEl.preload = 'auto';
       bgmEl.volume = 0.44;
@@ -161,8 +164,8 @@ const AudioEngine = (() => {
 // =========================================================================
 const VIEW_W = 720;
 let VIEW_H = 1140;
-const WORLD_H = 1998;
-let MAX_CAM_Y = WORLD_H - VIEW_H;
+let WORLD_H = 1280;
+let MAX_CAM_Y = 0;
 const ROOM_MILESTONES = [5, 10, 15, 20, 25];
 const PIGGY_CAP = 15;
 const PIGGY_MIN_OPEN = 6;
@@ -176,8 +179,8 @@ const STAGES = [
     maxSpeedLv: 2, maxInviteLv: 2, maxGirls: 3, maxWaiters: 1,
     allowSales: false, allowMadam: false,
     allowKaraoke: false, allowLighting: false, allowSpeaker: false, allowValet: false,
-    icon: './assets/venue_s1.webp', lotX: 46, lotY: 81, mapMaxY: 830,
-    subtitle: '작은 1룸 부스 · 천천히 시작해요!'
+    icon: './assets/venue_s1.webp', lotX: 46, lotY: 81, mapMaxY: 1280,
+    subtitle: '야외 골목 핑크 미니 부스 · 1룸으로 시작!'
   },
   {
     id: 1, code: '1-2', name: '논현 부티크 바', district: '강남구',
@@ -186,8 +189,8 @@ const STAGES = [
     maxSpeedLv: 3, maxInviteLv: 3, maxGirls: 5, maxWaiters: 2,
     allowSales: true, allowMadam: false,
     allowKaraoke: true, allowLighting: false, allowSpeaker: false, allowValet: false,
-    icon: './assets/venue_s2.webp', lotX: 55, lotY: 65, mapMaxY: 830,
-    subtitle: '2룸 확장 · 영업진(MD) · 노래방 오픈!'
+    icon: './assets/venue_s2.webp', lotX: 55, lotY: 65, mapMaxY: 1280,
+    subtitle: '월넛 우드 2룸 부티크 바 · 영업진·노래방!'
   },
   {
     id: 2, code: '1-3', name: '선릉 하이퍼블릭', district: '강남구',
@@ -196,8 +199,8 @@ const STAGES = [
     maxSpeedLv: 4, maxInviteLv: 4, maxGirls: 8, maxWaiters: 3,
     allowSales: true, allowMadam: true,
     allowKaraoke: true, allowLighting: true, allowSpeaker: true, allowValet: false,
-    icon: './assets/venue_s2.webp', lotX: 48, lotY: 50, mapMaxY: 1196,
-    subtitle: '1F 4룸 풀가동 · 마담 · 조명 · 음향!'
+    icon: './assets/venue_s2.webp', lotX: 48, lotY: 50, mapMaxY: 1244,
+    subtitle: '모던 마블 4룸 하이퍼블릭 · 마담·조명·음향!'
   },
   {
     id: 3, code: '1-4', name: '삼성동 쩜오 라운지', district: '강남구',
@@ -206,8 +209,8 @@ const STAGES = [
     maxSpeedLv: 5, maxInviteLv: 5, maxGirls: 10, maxWaiters: 4,
     allowSales: true, allowMadam: true,
     allowKaraoke: true, allowLighting: true, allowSpeaker: true, allowValet: true,
-    icon: './assets/venue_s3.webp', lotX: 54, lotY: 34, mapMaxY: 1576,
-    subtitle: '2F 엘리베이터 개통 · 6룸 VIP 발렛!'
+    icon: './assets/venue_s3.webp', lotX: 54, lotY: 34, mapMaxY: 1518,
+    subtitle: '샴페인 골드 6룸 쩜오 · 2F 엘리베이터 개통!'
   },
   {
     id: 4, code: '1-5', name: '강남 메가 클럽', district: '강남구',
@@ -216,8 +219,8 @@ const STAGES = [
     maxSpeedLv: 5, maxInviteLv: 6, maxGirls: 12, maxWaiters: 4,
     allowSales: true, allowMadam: true,
     allowKaraoke: true, allowLighting: true, allowSpeaker: true, allowValet: true,
-    icon: './assets/venue_s3.webp', lotX: 49, lotY: 18, mapMaxY: 1998,
-    subtitle: '1F~2F 8룸 풀타워 · 손이 바빠지는 하이라이트!'
+    icon: './assets/venue_s3.webp', lotX: 49, lotY: 18, mapMaxY: 1840,
+    subtitle: '로열 펜트하우스 8룸 풀타워 클럽!'
   }
 ];
 
@@ -293,98 +296,325 @@ function getActiveBoostMult() {
   return m;
 }
 
-const WP = {
-  ENTRANCE:   { x: 198, y: 88 },
-  LOBBY_BOT:  { x: 198, y: 392 },
-  BAR_CORNER: { x: 360, y: 392 },
-  BAR:        { x: 525, y: 298 },
-  GIRL_HUB:   { x: 560, y: 358 },
-  HALL_ARCH:  { x: 360, y: 440 },
-  HALL_TOP:   { x: 360, y: 500 },
-  HALL_MID:   { x: 360, y: 820 },
-  HALL_R01:   { x: 360, y: 644 },
-  HALL_R23:   { x: 360, y: 1020 },
-  HALL_R45:   { x: 360, y: 644 + 754 },
-  HALL_R67:   { x: 360, y: 1020 + 754 }
-};
+// =========================================================================
+// 3B. 5 COMPLETELY UNIQUE 3D TOY STAGE VENUE ARCHITECTURES (EXACT GRIDS!)
+// =========================================================================
+function buildAllStageLayouts() {
+  // Stage 1-1: Outdoor Sunlit Alley Pink Mini Booth (1 Room!)
+  const layout0 = {
+    bgKey: 'bg_0', worldH: 1280, bgColor: 0x9b958b,
+    barGlowPos: { x: 472, y: 356 }, doorFlarePos: { x: 260, y: 245 },
+    valetPos: { x: 178, y: 312 }, lightRigPos: { x: 360, y: 208 },
+    wp: {
+      ENTRANCE:   { x: 260, y: 248 },
+      LOBBY_BOT:  { x: 344, y: 492 },
+      BAR_CORNER: { x: 478, y: 492 },
+      BAR:        { x: 472, y: 496 },
+      GIRL_HUB:   { x: 522, y: 556 },
+      HALL_ARCH:  { x: 512, y: 520 },
+      HALL_TOP:   { x: 512, y: 580 },
+      HALL_R01:   { x: 512, y: 678 }
+    },
+    waitSlots: [{ x: 240, y: 452 }, { x: 196, y: 452 }, { x: 284, y: 452 }, { x: 332, y: 458 }],
+    girlSlots: [{ x: 510, y: 544 }, { x: 554, y: 562 }, { x: 516, y: 604 }, { x: 554, y: 620 }],
+    salesSlots: [{ x: 346, y: 348 }],
+    madamSlots: [{ x: 512, y: 635 }],
+    rooms: [{
+      id: 0, name: '101호', floor: 1, unlocked: true, lockCost: 0, glowColor: 0xf43f5e, mult: 1.0,
+      hallNode: 'HALL_R01',
+      rect: { x: 138, y: 548, w: 320, h: 344 },
+      tv: { x: 244, y: 566, w: 108, h: 28 },
+      karaokePos: { x: 388, y: 618 }, speakerPos: { x: 198, y: 618 },
+      door: { x: 458, y: 678 }, servePos: { x: 396, y: 678 },
+      maleSeats: [{ x: 196, y: 696, flip: 1 }, { x: 256, y: 842, flip: 1 }],
+      girlSeats: [{ x: 196, y: 764, flip: 1 }, { x: 344, y: 842, flip: -1 }],
+      choiceSpots: [{ x: 266, y: 650 }, { x: 318, y: 650 }, { x: 368, y: 650 }],
+      tableFg: { key: 's1_t0', x: 252, y: 734, z: 788 },
+      tablePos: { x: 300, y: 760 },
+      bubblePos: { x: 300, y: 716 },
+      upBadgePos: { x: 244, y: 732 }
+    }]
+  };
 
-const WAIT_SLOTS = [
-  { x: 198, y: 386 },
-  { x: 198, y: 344 },
-  { x: 198, y: 302 },
-  { x: 268, y: 344 }
-];
+  // Stage 1-2: Walnut Wood & Emerald Boutique Cocktail Bar (2 Rooms!)
+  const layout1 = {
+    bgKey: 'bg_1', worldH: 1280, bgColor: 0xd5cbc0,
+    barGlowPos: { x: 530, y: 318 }, doorFlarePos: { x: 212, y: 198 },
+    valetPos: { x: 128, y: 268 }, lightRigPos: { x: 360, y: 152 },
+    wp: {
+      ENTRANCE:   { x: 212, y: 198 },
+      LOBBY_BOT:  { x: 294, y: 446 },
+      BAR_CORNER: { x: 360, y: 482 },
+      BAR:        { x: 462, y: 484 },
+      GIRL_HUB:   { x: 536, y: 492 },
+      HALL_ARCH:  { x: 360, y: 518 },
+      HALL_TOP:   { x: 360, y: 625 },
+      HALL_R01:   { x: 360, y: 905 }
+    },
+    waitSlots: [{ x: 242, y: 320 }, { x: 242, y: 270 }, { x: 298, y: 320 }, { x: 298, y: 270 }],
+    girlSlots: [
+      { x: 490, y: 492 }, { x: 536, y: 492 }, { x: 582, y: 492 },
+      { x: 512, y: 460 }, { x: 560, y: 460 }, { x: 608, y: 492 }
+    ],
+    salesSlots: [{ x: 156, y: 348 }, { x: 336, y: 350 }],
+    madamSlots: [{ x: 360, y: 740 }],
+    rooms: [
+      {
+        id: 0, name: '101호', floor: 1, unlocked: true, lockCost: 0, glowColor: 0x10b981, mult: 1.0,
+        hallNode: 'HALL_R01',
+        rect: { x: 54, y: 725, w: 236, h: 335 },
+        tv: { x: 126, y: 744, w: 108, h: 32 },
+        karaokePos: { x: 242, y: 810 }, speakerPos: { x: 110, y: 810 },
+        door: { x: 288, y: 905 }, servePos: { x: 244, y: 905 },
+        maleSeats: [{ x: 114, y: 924, flip: 1 }, { x: 152, y: 1026, flip: 1 }],
+        girlSeats: [{ x: 114, y: 980, flip: 1 }, { x: 222, y: 1026, flip: -1 }],
+        choiceSpots: [{ x: 132, y: 846 }, { x: 182, y: 846 }, { x: 230, y: 846 }],
+        tableFg: { key: 's2_t0', x: 158, y: 898, z: 988 },
+        tablePos: { x: 188, y: 940 },
+        bubblePos: { x: 188, y: 904 },
+        upBadgePos: { x: 152, y: 906 }
+      },
+      {
+        id: 1, name: '102호', floor: 1, unlocked: false, lockCost: 75, glowColor: 0xf59e0b, mult: 1.25,
+        hallNode: 'HALL_R01',
+        rect: { x: 430, y: 725, w: 236, h: 335 },
+        tv: { x: 486, y: 744, w: 108, h: 32 },
+        karaokePos: { x: 478, y: 810 }, speakerPos: { x: 610, y: 810 },
+        door: { x: 432, y: 905 }, servePos: { x: 476, y: 905 },
+        maleSeats: [{ x: 606, y: 924, flip: -1 }, { x: 568, y: 1026, flip: -1 }],
+        girlSeats: [{ x: 606, y: 980, flip: -1 }, { x: 498, y: 1026, flip: 1 }],
+        choiceSpots: [{ x: 490, y: 846 }, { x: 538, y: 846 }, { x: 588, y: 846 }],
+        tableFg: { key: 's2_t1', x: 502, y: 898, z: 988 },
+        tablePos: { x: 532, y: 940 },
+        bubblePos: { x: 532, y: 904 },
+        upBadgePos: { x: 568, y: 906 }
+      }
+    ]
+  };
 
-const GIRL_LOUNGE_SLOTS = [
-  { x: 468, y: 342 }, { x: 514, y: 346 }, { x: 560, y: 342 }, { x: 606, y: 346 },
-  { x: 650, y: 342 }, { x: 468, y: 384 }, { x: 514, y: 388 }, { x: 560, y: 384 },
-  { x: 606, y: 388 }, { x: 650, y: 384 }, { x: 492, y: 364 }, { x: 628, y: 364 }
-];
-
-const SALES_DESK_SLOTS = [
-  { x: 282, y: 196 },
-  { x: 112, y: 242 }
-];
-
-const MADAM_PATROL_SLOTS = [
-  { x: 360, y: 600 },
-  { x: 360, y: 600 + 754 }
-];
-
-function build8RoomConfigs() {
-  const base8 = [
-    { name: '101호', side: 'L', row: 0, yOff: 0,   glow: 0xf43f5e, unlocked: true,  cost: 0,   hall: 'HALL_R01', mult: 1.0 },
-    { name: '102호', side: 'R', row: 0, yOff: 0,   glow: 0x38bdf8, unlocked: false, cost: 75,  hall: 'HALL_R01', mult: 1.2 },
-    { name: '103호', side: 'L', row: 1, yOff: 0,   glow: 0xf59e0b, unlocked: false, cost: 140, hall: 'HALL_R23', mult: 1.4 },
-    { name: '104호', side: 'R', row: 1, yOff: 0,   glow: 0xa855f7, unlocked: false, cost: 220, hall: 'HALL_R23', mult: 1.65 },
-    { name: '201호', side: 'L', row: 0, yOff: 754, glow: 0x10b981, unlocked: false, cost: 320, hall: 'HALL_R45', mult: 1.95 },
-    { name: '202호', side: 'R', row: 0, yOff: 754, glow: 0xec4899, unlocked: false, cost: 450, hall: 'HALL_R45', mult: 2.3 },
-    { name: '203호', side: 'L', row: 1, yOff: 754, glow: 0x06b6d4, unlocked: false, cost: 620, hall: 'HALL_R67', mult: 2.7 },
-    { name: '204호', side: 'R', row: 1, yOff: 754, glow: 0xf97316, unlocked: false, cost: 820, hall: 'HALL_R67', mult: 3.2 }
+  // Stage 1-3: Modern Marble Pastel Hyperpublic (4 Rooms!)
+  const s3Base = [
+    { name: '101호', side: 'L', row: 0, glow: 0xf43f5e, unlocked: true,  cost: 0,   hall: 'HALL_R01', mult: 1.0 },
+    { name: '102호', side: 'R', row: 0, glow: 0x38bdf8, unlocked: false, cost: 75,  hall: 'HALL_R01', mult: 1.2 },
+    { name: '103호', side: 'L', row: 1, glow: 0xf59e0b, unlocked: false, cost: 140, hall: 'HALL_R23', mult: 1.45 },
+    { name: '104호', side: 'R', row: 1, glow: 0xa855f7, unlocked: false, cost: 220, hall: 'HALL_R23', mult: 1.7 }
   ];
+  const layout2 = {
+    bgKey: 'bg_2', worldH: 1244, bgColor: 0xebe3d5,
+    barGlowPos: { x: 550, y: 175 }, doorFlarePos: { x: 198, y: 80 },
+    valetPos: { x: 122, y: 152 }, lightRigPos: { x: 358, y: 72 },
+    wp: {
+      ENTRANCE:   { x: 198, y: 88 },
+      LOBBY_BOT:  { x: 198, y: 392 },
+      BAR_CORNER: { x: 360, y: 392 },
+      BAR:        { x: 525, y: 298 },
+      GIRL_HUB:   { x: 560, y: 358 },
+      HALL_ARCH:  { x: 360, y: 440 },
+      HALL_TOP:   { x: 360, y: 500 },
+      HALL_R01:   { x: 360, y: 644 },
+      HALL_R23:   { x: 360, y: 1020 }
+    },
+    waitSlots: [{ x: 198, y: 386 }, { x: 198, y: 344 }, { x: 198, y: 302 }, { x: 268, y: 344 }],
+    girlSlots: [
+      { x: 468, y: 342 }, { x: 514, y: 346 }, { x: 560, y: 342 }, { x: 606, y: 346 },
+      { x: 650, y: 342 }, { x: 468, y: 384 }, { x: 514, y: 388 }, { x: 560, y: 384 },
+      { x: 606, y: 388 }, { x: 650, y: 384 }
+    ],
+    salesSlots: [{ x: 282, y: 196 }, { x: 112, y: 242 }],
+    madamSlots: [{ x: 360, y: 600 }, { x: 360, y: 920 }],
+    rooms: s3Base.map((b, id) => {
+      const isL = b.side === 'L';
+      const ry = b.row === 0 ? 428 : 804;
+      const tvY = b.row === 0 ? 444 : 820;
+      const tabY = b.row === 0 ? 624 : 1000;
+      const doorY = b.row === 0 ? 644 : 1020;
+      const seatBaseY = b.row === 0 ? 620 : 996;
+      const tablePos = { x: isL ? 152 : 568, y: tabY + 46 };
+      return {
+        id, name: b.name, floor: 1, unlocked: b.unlocked, lockCost: b.cost, glowColor: b.glow, mult: b.mult,
+        hallNode: b.hall,
+        rect: { x: isL ? 26 : 464, y: ry, w: 230, h: 368 },
+        tv: { x: isL ? 92 : 518, y: tvY, w: 110, h: 44 },
+        karaokePos: { x: isL ? 216 : 504, y: tvY + 72 },
+        speakerPos: { x: isL ? 66 : 654, y: tvY + 72 },
+        door: { x: isL ? 266 : 454, y: doorY },
+        servePos: { x: isL ? 222 : 498, y: doorY - 8 },
+        maleSeats: isL ? [{ x: 84, y: seatBaseY + 34, flip: 1 }, { x: 118, y: seatBaseY + 146, flip: 1 }]
+                       : [{ x: 636, y: seatBaseY + 34, flip: -1 }, { x: 602, y: seatBaseY + 146, flip: -1 }],
+        girlSeats: isL ? [{ x: 84, y: seatBaseY + 100, flip: 1 }, { x: 186, y: seatBaseY + 146, flip: -1 }]
+                       : [{ x: 636, y: seatBaseY + 100, flip: -1 }, { x: 534, y: seatBaseY + 146, flip: 1 }],
+        choiceSpots: isL ? [{ x: 102, y: seatBaseY - 46 }, { x: 152, y: seatBaseY - 46 }, { x: 202, y: seatBaseY - 46 }]
+                         : [{ x: 518, y: seatBaseY - 46 }, { x: 568, y: seatBaseY - 46 }, { x: 618, y: seatBaseY - 46 }],
+        tableFg: { key: `s3_t${id}`, x: isL ? 122 : 538, y: tabY, z: tabY + 86 },
+        tablePos,
+        bubblePos: { x: tablePos.x, y: tabY + 8 },
+        upBadgePos: { x: tablePos.x + (isL ? -36 : 36), y: tabY + 8 }
+      };
+    })
+  };
 
-  return base8.map((b, id) => {
-    const isL = b.side === 'L';
-    const ry = (b.row === 0 ? 428 : 804) + b.yOff;
-    const tvY = (b.row === 0 ? 444 : 820) + b.yOff;
-    const tabY = (b.row === 0 ? 624 : 1000) + b.yOff;
-    const doorY = (b.row === 0 ? 644 : 1020) + b.yOff;
-    const seatBaseY = (b.row === 0 ? 620 : 996) + b.yOff;
-    const floor = id < 4 ? 1 : 2;
+  // Stage 1-4: Champagne-Gold Luxury 6-Room Jjumo Lounge (1F 4 + 2F 2!)
+  const s4Base = [
+    { name: '101호', side: 'L', row: 0, glow: 0xe11d48, unlocked: true,  cost: 0,   hall: 'HALL_R01', mult: 1.0,  floor: 1 },
+    { name: '102호', side: 'R', row: 0, glow: 0x2563eb, unlocked: false, cost: 85,  hall: 'HALL_R01', mult: 1.25, floor: 1 },
+    { name: '103호', side: 'L', row: 1, glow: 0x10b981, unlocked: false, cost: 160, hall: 'HALL_R23', mult: 1.5,  floor: 1 },
+    { name: '104호', side: 'R', row: 1, glow: 0xf59e0b, unlocked: false, cost: 260, hall: 'HALL_R23', mult: 1.8,  floor: 1 },
+    { name: '201호', side: 'L', row: 2, glow: 0xa855f7, unlocked: false, cost: 380, hall: 'HALL_R45', mult: 2.2,  floor: 2 },
+    { name: '202호', side: 'R', row: 2, glow: 0x14b8a6, unlocked: false, cost: 520, hall: 'HALL_R45', mult: 2.6,  floor: 2 }
+  ];
+  const s4RowYs = [548, 850, 1150];
+  const layout3 = {
+    bgKey: 'bg_3', worldH: 1518, bgColor: 0xdad3c7,
+    barGlowPos: { x: 525, y: 260 }, doorFlarePos: { x: 195, y: 175 },
+    valetPos: { x: 118, y: 216 }, lightRigPos: { x: 360, y: 140 },
+    wp: {
+      ENTRANCE:   { x: 195, y: 178 },
+      LOBBY_BOT:  { x: 204, y: 522 },
+      BAR_CORNER: { x: 360, y: 522 },
+      BAR:        { x: 482, y: 492 },
+      GIRL_HUB:   { x: 540, y: 496 },
+      HALL_ARCH:  { x: 360, y: 548 },
+      HALL_TOP:   { x: 360, y: 605 },
+      HALL_R01:   { x: 360, y: 736 },
+      HALL_R23:   { x: 360, y: 1038 },
+      HALL_R45:   { x: 360, y: 1338 }
+    },
+    waitSlots: [{ x: 204, y: 486 }, { x: 204, y: 438 }, { x: 204, y: 390 }, { x: 204, y: 342 }],
+    girlSlots: [
+      { x: 422, y: 488 }, { x: 468, y: 492 }, { x: 514, y: 488 }, { x: 560, y: 492 }, { x: 606, y: 488 },
+      { x: 444, y: 516 }, { x: 490, y: 516 }, { x: 536, y: 516 }, { x: 582, y: 516 }, { x: 620, y: 516 }
+    ],
+    salesSlots: [{ x: 274, y: 268 }, { x: 336, y: 318 }],
+    madamSlots: [{ x: 360, y: 685 }, { x: 360, y: 1255 }],
+    rooms: s4Base.map((b, id) => {
+      const isL = b.side === 'L';
+      const ry = s4RowYs[b.row];
+      const tvY = ry + 16;
+      const tabY = ry + 148;
+      const doorY = ry + 188;
+      const tablePos = { x: isL ? 177 : 543, y: tabY + 42 };
+      return {
+        id, name: b.name, floor: b.floor, unlocked: b.unlocked, lockCost: b.cost, glowColor: b.glow, mult: b.mult,
+        hallNode: b.hall,
+        rect: { x: isL ? 64 : 448, y: ry, w: 208, h: 296 },
+        tv: { x: isL ? 124 : 494, y: tvY, w: 102, h: 30 },
+        karaokePos: { x: isL ? 236 : 484, y: tvY + 58 },
+        speakerPos: { x: isL ? 96 : 624, y: tvY + 58 },
+        door: { x: isL ? 274 : 446, y: doorY },
+        servePos: { x: isL ? 234 : 486, y: doorY },
+        maleSeats: isL ? [{ x: 104, y: ry + 162, flip: 1 }, { x: 136, y: ry + 264, flip: 1 }]
+                       : [{ x: 616, y: ry + 162, flip: -1 }, { x: 584, y: ry + 264, flip: -1 }],
+        girlSeats: isL ? [{ x: 104, y: ry + 220, flip: 1 }, { x: 202, y: ry + 264, flip: -1 }]
+                       : [{ x: 616, y: ry + 220, flip: -1 }, { x: 518, y: ry + 264, flip: 1 }],
+        choiceSpots: isL ? [{ x: 126, y: ry + 114 }, { x: 170, y: ry + 114 }, { x: 214, y: ry + 114 }]
+                         : [{ x: 506, y: ry + 114 }, { x: 550, y: ry + 114 }, { x: 594, y: ry + 114 }],
+        tableFg: { key: `s4_t${id}`, x: isL ? 150 : 516, y: tabY, z: tabY + 82 },
+        tablePos,
+        bubblePos: { x: tablePos.x, y: tabY + 6 },
+        upBadgePos: { x: tablePos.x + (isL ? -32 : 32), y: tabY + 6 }
+      };
+    })
+  };
 
-    // 1:1 Side-by-Side Couple Seating centered cleanly on the U-shaped Toy Sofas
-    const maleSeats = isL
-      ? [{ x: 84, y: seatBaseY + 34, flip: 1 },  { x: 118, y: seatBaseY + 146, flip: 1 }]
-      : [{ x: 636, y: seatBaseY + 34, flip: -1 }, { x: 602, y: seatBaseY + 146, flip: -1 }];
+  // Stage 1-5: Royal Penthouse 8-Room Mega Club (1F 4 + 2F 4!)
+  const s5Base = [
+    { name: '101호', side: 'L', row: 0, glow: 0xf43f5e, unlocked: true,  cost: 0,   hall: 'HALL_R01', mult: 1.0,  floor: 1 },
+    { name: '102호', side: 'R', row: 0, glow: 0x06b6d4, unlocked: false, cost: 90,  hall: 'HALL_R01', mult: 1.25, floor: 1 },
+    { name: '103호', side: 'L', row: 1, glow: 0xa855f7, unlocked: false, cost: 175, hall: 'HALL_R23', mult: 1.55, floor: 1 },
+    { name: '104호', side: 'R', row: 1, glow: 0xf97316, unlocked: false, cost: 280, hall: 'HALL_R23', mult: 1.85, floor: 1 },
+    { name: '201호', side: 'L', row: 2, glow: 0x22c55e, unlocked: false, cost: 410, hall: 'HALL_R45', mult: 2.25, floor: 2 },
+    { name: '202호', side: 'R', row: 2, glow: 0xec4899, unlocked: false, cost: 560, hall: 'HALL_R45', mult: 2.7,  floor: 2 },
+    { name: '203호', side: 'L', row: 3, glow: 0x3b82f6, unlocked: false, cost: 740, hall: 'HALL_R67', mult: 3.2,  floor: 2 },
+    { name: '204호', side: 'R', row: 3, glow: 0xe879f9, unlocked: false, cost: 960, hall: 'HALL_R67', mult: 3.8,  floor: 2 }
+  ];
+  const s5RowYs = [504, 816, 1126, 1438];
+  const layout4 = {
+    bgKey: 'bg_4', worldH: 1840, bgColor: 0x67728c,
+    barGlowPos: { x: 525, y: 315 }, doorFlarePos: { x: 206, y: 215 },
+    valetPos: { x: 118, y: 260 }, lightRigPos: { x: 360, y: 175 },
+    wp: {
+      ENTRANCE:   { x: 206, y: 222 },
+      LOBBY_BOT:  { x: 252, y: 486 },
+      BAR_CORNER: { x: 360, y: 486 },
+      BAR:        { x: 466, y: 452 },
+      GIRL_HUB:   { x: 530, y: 462 },
+      HALL_ARCH:  { x: 360, y: 512 },
+      HALL_TOP:   { x: 360, y: 565 },
+      HALL_R01:   { x: 360, y: 690 },
+      HALL_R23:   { x: 360, y: 1002 },
+      HALL_R45:   { x: 360, y: 1312 },
+      HALL_R67:   { x: 360, y: 1624 }
+    },
+    waitSlots: [{ x: 248, y: 458 }, { x: 248, y: 408 }, { x: 248, y: 358 }, { x: 248, y: 308 }],
+    girlSlots: [
+      { x: 422, y: 454 }, { x: 466, y: 456 }, { x: 510, y: 454 }, { x: 554, y: 456 }, { x: 598, y: 454 },
+      { x: 438, y: 482 }, { x: 482, y: 484 }, { x: 526, y: 482 }, { x: 570, y: 484 }, { x: 614, y: 482 },
+      { x: 460, y: 468 }, { x: 548, y: 468 }
+    ],
+    salesSlots: [{ x: 346, y: 276 }, { x: 346, y: 348 }],
+    madamSlots: [{ x: 360, y: 650 }, { x: 360, y: 1275 }],
+    rooms: s5Base.map((b, id) => {
+      const isL = b.side === 'L';
+      const ry = s5RowYs[b.row];
+      const tvY = ry + 14;
+      const tabY = ry + 146;
+      const doorY = ry + 186;
+      const tablePos = { x: isL ? 184 : 536, y: tabY + 46 };
+      return {
+        id, name: b.name, floor: b.floor, unlocked: b.unlocked, lockCost: b.cost, glowColor: b.glow, mult: b.mult,
+        hallNode: b.hall,
+        rect: { x: isL ? 64 : 434, y: ry, w: 222, h: 306 },
+        tv: { x: isL ? 120 : 498, y: tvY, w: 102, h: 32 },
+        karaokePos: { x: isL ? 248 : 472, y: tvY + 58 },
+        speakerPos: { x: isL ? 96 : 624, y: tvY + 58 },
+        door: { x: isL ? 284 : 436, y: doorY },
+        servePos: { x: isL ? 244 : 476, y: doorY },
+        maleSeats: isL ? [{ x: 104, y: ry + 162, flip: 1 }, { x: 140, y: ry + 272, flip: 1 }]
+                       : [{ x: 616, y: ry + 162, flip: -1 }, { x: 580, y: ry + 272, flip: -1 }],
+        girlSeats: isL ? [{ x: 104, y: ry + 222, flip: 1 }, { x: 208, y: ry + 272, flip: -1 }]
+                       : [{ x: 616, y: ry + 222, flip: -1 }, { x: 512, y: ry + 272, flip: 1 }],
+        choiceSpots: isL ? [{ x: 128, y: ry + 114 }, { x: 174, y: ry + 114 }, { x: 220, y: ry + 114 }]
+                         : [{ x: 500, y: ry + 114 }, { x: 546, y: ry + 114 }, { x: 592, y: ry + 114 }],
+        tableFg: { key: `s5_t${id}`, x: isL ? 156 : 508, y: tabY, z: tabY + 90 },
+        tablePos,
+        bubblePos: { x: tablePos.x, y: tabY + 8 },
+        upBadgePos: { x: tablePos.x + (isL ? -34 : 34), y: tabY + 8 }
+      };
+    })
+  };
 
-    const girlSeats = isL
-      ? [{ x: 84, y: seatBaseY + 100, flip: 1 }, { x: 186, y: seatBaseY + 146, flip: -1 }]
-      : [{ x: 636, y: seatBaseY + 100, flip: -1 }, { x: 534, y: seatBaseY + 146, flip: 1 }];
-
-    const choiceSpots = isL
-      ? [{ x: 102, y: seatBaseY - 46 }, { x: 152, y: seatBaseY - 46 }, { x: 202, y: seatBaseY - 46 }]
-      : [{ x: 518, y: seatBaseY - 46 }, { x: 568, y: seatBaseY - 46 }, { x: 618, y: seatBaseY - 46 }];
-
-    const tablePos = { x: isL ? 152 : 568, y: tabY + 46 };
-    return {
-      id, name: b.name, floor, unlocked: b.unlocked, lockCost: b.cost, glowColor: b.glow, mult: b.mult,
-      hallNode: b.hall,
-      rect: { x: isL ? 26 : 464, y: ry, w: 230, h: 368 },
-      tv: { x: isL ? 92 : 518, y: tvY, w: 110, h: 44 },
-      karaokePos: { x: isL ? 216 : 504, y: tvY + 72 },
-      speakerPos: { x: isL ? 66 : 654, y: tvY + 72 },
-      door: { x: isL ? 266 : 454, y: doorY },
-      servePos: { x: isL ? 222 : 498, y: doorY - 8 },
-      maleSeats, girlSeats, choiceSpots,
-      tableFg: { key: `table_${id}`, x: isL ? 122 : 538, y: tabY, z: tabY + 86 },
-      tablePos,
-      bubblePos: { x: tablePos.x, y: tabY + 8 },
-      upBadgePos: { x: tablePos.x + (isL ? -36 : 36), y: tabY + 8 }
-    };
-  });
+  return [layout0, layout1, layout2, layout3, layout4];
 }
 
-const ROOM_CONFIGS = build8RoomConfigs();
+const STAGE_LAYOUTS = buildAllStageLayouts();
+let WP = STAGE_LAYOUTS[0].wp;
+let WAIT_SLOTS = STAGE_LAYOUTS[0].waitSlots;
+let GIRL_LOUNGE_SLOTS = STAGE_LAYOUTS[0].girlSlots;
+let SALES_DESK_SLOTS = STAGE_LAYOUTS[0].salesSlots;
+let MADAM_PATROL_SLOTS = STAGE_LAYOUTS[0].madamSlots;
+let ROOM_CONFIGS = STAGE_LAYOUTS[0].rooms;
+
+function applyStageLayout(stageIdx) {
+  const layout = STAGE_LAYOUTS[Math.max(0, Math.min(STAGE_LAYOUTS.length - 1, stageIdx))];
+  WP = layout.wp;
+  WAIT_SLOTS = layout.waitSlots;
+  GIRL_LOUNGE_SLOTS = layout.girlSlots;
+  SALES_DESK_SLOTS = layout.salesSlots;
+  MADAM_PATROL_SLOTS = layout.madamSlots;
+  ROOM_CONFIGS = layout.rooms;
+  WORLD_H = layout.worldH;
+  MAX_CAM_Y = Math.max(0, WORLD_H - VIEW_H);
+  if (layers && layers.bgSprite && textures[layout.bgKey]) {
+    layers.bgSprite.texture = textures[layout.bgKey];
+    layers.bgSprite.width = VIEW_W;
+    layers.bgSprite.height = layout.worldH;
+  }
+  if (app && app.renderer && app.renderer.background) {
+    app.renderer.background.color = layout.bgColor;
+  }
+  if (fitViewportFn) fitViewportFn();
+  return layout;
+}
 
 const MALE_GUEST_CATALOG = [
   { key: 'guest_biz',    seatKey: 'seat_biz',   pay: 55,  count: 2, isVip: false, trouble: 0.08 },
@@ -404,16 +634,21 @@ function buildPath(fromZone, toZone, roomObj, customEnd) {
   if (fromZone === toZone && !customEnd) return [];
   const pts = [];
   const add = (p) => {
+    if (!p) return;
     if (!pts.length || Math.hypot(pts[pts.length - 1].x - p.x, pts[pts.length - 1].y - p.y) > 8) {
       pts.push({ x: p.x, y: p.y });
     }
   };
+  const girlHubInHall = WP.GIRL_HUB && WP.BAR_CORNER && WP.GIRL_HUB.y > WP.BAR_CORNER.y + 24;
 
   if (typeof fromZone === 'number') {
     const r = ROOM_CONFIGS[fromZone];
-    add(r.door); add(WP[r.hallNode]);
-  } else if (fromZone === 'BAR' || fromZone === 'GIRL_HUB') {
+    if (r) { add(r.door); add(WP[r.hallNode]); }
+  } else if (fromZone === 'BAR') {
     add(WP.BAR_CORNER); add(WP.HALL_ARCH);
+  } else if (fromZone === 'GIRL_HUB') {
+    if (!girlHubInHall) add(WP.BAR_CORNER);
+    add(WP.HALL_ARCH);
   } else if (fromZone === 'QUEUE') {
     add(WP.LOBBY_BOT); add(WP.BAR_CORNER); add(WP.HALL_ARCH);
   }
@@ -421,12 +656,16 @@ function buildPath(fromZone, toZone, roomObj, customEnd) {
   if (toZone === 'BAR') {
     add(WP.HALL_ARCH); add(WP.BAR_CORNER); add(WP.BAR);
   } else if (toZone === 'GIRL_HUB') {
-    add(WP.HALL_ARCH); add(WP.BAR_CORNER); add(customEnd || WP.GIRL_HUB);
+    add(WP.HALL_ARCH);
+    if (!girlHubInHall) add(WP.BAR_CORNER);
+    add(customEnd || WP.GIRL_HUB);
   } else if (typeof toZone === 'number') {
     const dest = roomObj || ROOM_CONFIGS[toZone];
-    add(WP[dest.hallNode]);
-    add(dest.door);
-    add(customEnd || dest.servePos);
+    if (dest) {
+      add(WP[dest.hallNode]);
+      add(dest.door);
+      add(customEnd || dest.servePos);
+    }
   } else {
     add(customEnd || WP.HALL_TOP);
   }
@@ -436,7 +675,7 @@ function buildPath(fromZone, toZone, roomObj, customEnd) {
 // =========================================================================
 // 4. PIXIJS 7 PROCEDURAL TEXTURES, POOLING & ZERO-LEAK CLEANUP
 // =========================================================================
-let app = null, textures = {}, layers = {}, game = null, nextUid = 1;
+let app = null, textures = {}, layers = {}, game = null, nextUid = 1, fitViewportFn = null;
 
 function makeRadialGlow(hex, radius = 140) {
   const c = document.createElement('canvas'); c.width = radius * 2; c.height = radius * 2;
@@ -695,7 +934,14 @@ function makeCharNode(texKey, scale = 0.42, opts = {}) {
     root.addChild(badge);
   }
 
-  return { root, shadow, sprite, workRing, baseScale: scale, facing: 1, halo, badge };
+  return {
+    root, shadow, sprite, workRing, baseScale: scale,
+    facing: 1, smoothFacing: 1,
+    animY: 0, animRot: 0, animSx: 1, animSy: 1,
+    vx: 0, vy: 0, moveSpeed: 0, dustCd: 0,
+    phaseSeed: Math.random() * 6.28,
+    halo, badge
+  };
 }
 
 // Exact Screenshot 3 Crisp White Speech Bubble + Dark Outline + Blue Count Badge!
@@ -893,35 +1139,6 @@ function getStageGoalStats() {
   return { sum, total, pct: Math.min(1, sum / Math.max(1, total)), doneRooms, complete: sum >= total };
 }
 
-function makeStageMaskOverlay(cfg) {
-  const c = new PIXI.Container();
-  const r = cfg.rect;
-  const bg = new PIXI.Graphics();
-  bg.beginFill(0xe8dfd0, 0.96);
-  bg.lineStyle(3, 0xcabca6, 1);
-  bg.drawRoundedRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4, 14);
-  bg.endFill();
-  c.addChild(bg);
-
-  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-  const pill = new PIXI.Graphics();
-  pill.beginFill(0xffffff, 0.92);
-  pill.lineStyle(2.5, 0x94a3b8, 1);
-  pill.drawRoundedRect(cx - 72, cy - 22, 144, 44, 14);
-  pill.endFill();
-  c.addChild(pill);
-
-  const unlockStage = STAGES.find((s) => cfg.id < s.maxRooms);
-  const label = unlockStage ? `스테이지 ${metaState.season}-${unlockStage.id + 1} 확장` : '다음 스테이지 확장';
-  const txt = new PIXI.Text(label, {
-    fontFamily: 'sans-serif', fontSize: 13.5, fontWeight: '900', fill: '#475569'
-  });
-  txt.anchor.set(0.5);
-  txt.x = cx; txt.y = cy;
-  c.addChild(txt);
-  return c;
-}
-
 function createHostessEntity(idx) {
   const style = GIRL_STYLES[idx % GIRL_STYLES.length];
   const slot = GIRL_LOUNGE_SLOTS[idx % GIRL_LOUNGE_SLOTS.length];
@@ -963,8 +1180,9 @@ function createMadamEntity(idx) {
 }
 
 function createWorldState(stageIdx = metaState.stageIdx) {
-  const stage = STAGES[Math.max(0, Math.min(STAGES.length - 1, stageIdx))];
-  MAX_CAM_Y = Math.max(0, stage.mapMaxY - VIEW_H);
+  const safeIdx = Math.max(0, Math.min(STAGES.length - 1, stageIdx));
+  const stage = STAGES[safeIdx];
+  const layout = applyStageLayout(safeIdx);
 
   clearLayer(layers.entities);
   clearLayer(layers.tvs);
@@ -976,12 +1194,12 @@ function createWorldState(stageIdx = metaState.stageIdx) {
   clearLayer(layers.links);
 
   const barGlow = new PIXI.Sprite(textures.glowAmber);
-  barGlow.anchor.set(0.5); barGlow.x = 550; barGlow.y = 175;
+  barGlow.anchor.set(0.5); barGlow.x = layout.barGlowPos.x; barGlow.y = layout.barGlowPos.y;
   barGlow.scale.set(1.0, 0.72); barGlow.alpha = 0.22; barGlow.blendMode = PIXI.BLEND_MODES.ADD;
   layers.lights.addChild(barGlow);
 
   const doorFlare = new PIXI.Sprite(textures.glowAmber);
-  doorFlare.anchor.set(0.5); doorFlare.x = 198; doorFlare.y = 80;
+  doorFlare.anchor.set(0.5); doorFlare.x = layout.doorFlarePos.x; doorFlare.y = layout.doorFlarePos.y;
   doorFlare.scale.set(0.85); doorFlare.alpha = 0; doorFlare.visible = false; doorFlare.blendMode = PIXI.BLEND_MODES.ADD;
   layers.lights.addChild(doorFlare);
 
@@ -998,20 +1216,22 @@ function createWorldState(stageIdx = metaState.stageIdx) {
   // Physical Lounge-Wide 3D Toy Facility Props (HIDDEN until installed!)
   const valetProp = new PIXI.Sprite(textures.prop_valet);
   valetProp.anchor.set(0.5, 0.9);
-  valetProp.x = 122; valetProp.y = 152; valetProp.scale.set(0.42); valetProp.zIndex = 152;
+  valetProp.x = layout.valetPos.x; valetProp.y = layout.valetPos.y;
+  valetProp.scale.set(0.42); valetProp.zIndex = Math.round(layout.valetPos.y);
   valetProp.visible = false;
   layers.entities.addChild(valetProp);
 
   const lightRigProp = new PIXI.Sprite(textures.prop_lighting);
   lightRigProp.anchor.set(0.5, 0.5);
-  lightRigProp.x = 358; lightRigProp.y = 72; lightRigProp.scale.set(0.42); lightRigProp.zIndex = 80;
+  lightRigProp.x = layout.lightRigPos.x; lightRigProp.y = layout.lightRigPos.y;
+  lightRigProp.scale.set(0.42); lightRigProp.zIndex = Math.round(layout.lightRigPos.y) + 8;
   lightRigProp.visible = false;
   layers.entities.addChild(lightRigProp);
 
-  // 8 Rooms (Stage-Gated: ONLY rooms < stage.maxRooms are active in this stage!)
+  // Stage-Specific Rooms (1, 2, 4, 6, or 8 rooms mapped to this stage's unique venue!)
   const rooms = ROOM_CONFIGS.map((cfg) => {
-    const inStage = cfg.id < stage.maxRooms;
-    const isUnlocked = inStage && cfg.id === 0;
+    const inStage = true;
+    const isUnlocked = cfg.id === 0;
 
     const gTex = cfg.id % 4 === 0 ? textures.glowRose : cfg.id % 4 === 1 ? textures.glowCyan : cfg.id % 4 === 2 ? textures.glowAmber : textures.glowViolet;
     const glow = new PIXI.Sprite(gTex);
@@ -1051,7 +1271,7 @@ function createWorldState(stageIdx = metaState.stageIdx) {
     // Foreground Coffee Table Depth Cutout
     const tableFg = new PIXI.Sprite(textures[cfg.tableFg.key]);
     tableFg.x = cfg.tableFg.x; tableFg.y = cfg.tableFg.y; tableFg.zIndex = cfg.tableFg.z;
-    tableFg.visible = inStage;
+    tableFg.visible = true;
     layers.entities.addChild(tableFg);
 
     const tableDrink = new PIXI.Sprite(textures.icon_whiskey);
@@ -1091,12 +1311,8 @@ function createWorldState(stageIdx = metaState.stageIdx) {
     layers.bubbles.addChild(bubble.c);
 
     const lockOverlay = makeLockOverlay(cfg);
-    lockOverlay.c.visible = inStage && !isUnlocked;
+    lockOverlay.c.visible = !isUnlocked;
     layers.locks.addChild(lockOverlay.c);
-
-    const stageMask = makeStageMaskOverlay(cfg);
-    stageMask.visible = !inStage;
-    layers.locks.addChild(stageMask);
 
     return {
       ...cfg,
@@ -1114,7 +1330,7 @@ function createWorldState(stageIdx = metaState.stageIdx) {
       eventTimer: 0, maxEventTimer: 0,
       champagneTaps: 0, billAmount: 0, drinksServed: 0,
       glow, tv, karaokeProp, speakerProp, starTxt,
-      tableFg, tableDrink, upBadge, emptySeatRing, playBar, rolePie, bubble, lockOverlay, stageMask
+      tableFg, tableDrink, upBadge, emptySeatRing, playBar, rolePie, bubble, lockOverlay
     };
   });
 
@@ -1137,6 +1353,8 @@ function createWorldState(stageIdx = metaState.stageIdx) {
   return {
     mode: 'intro',
     stage,
+    layout,
+    lastDt: 1 / 60,
     stageElapsed: 0,
     stageCleared: false,
     elapsed: 0, animTime: 0, hudTimer: 0,
@@ -1177,11 +1395,10 @@ function syncFacilityVisuals() {
   game.lightRigProp.visible = game.facilities.lighting > 0;
   const goalLv = getRoomMaxLv();
   game.rooms.forEach((r) => {
-    r.stageMask.visible = !r.inStage;
-    r.tableFg.visible = r.inStage;
-    r.karaokeProp.visible = r.inStage && r.unlocked && game.facilities.karaoke > 0;
-    r.speakerProp.visible = r.inStage && r.unlocked && game.facilities.speaker > 0;
-    if (r.inStage && r.unlocked) {
+    r.tableFg.visible = true;
+    r.karaokeProp.visible = r.unlocked && game.facilities.karaoke > 0;
+    r.speakerProp.visible = r.unlocked && game.facilities.speaker > 0;
+    if (r.unlocked) {
       r.starTxt.visible = true;
       const isMax = r.lv >= goalLv;
       const stars = isMax ? ' MAX' : (r.lv >= 15 ? ' ★★' : r.lv >= 5 ? ' ★' : '');
@@ -1289,54 +1506,150 @@ function spawnSealStamp(x, y) {
   spawnShockwave(x, y - 16, 0xfbbf24, 4.2);
 }
 
+function spawnStepDust(x, y) {
+  if (!game || game.vfxList.length >= MAX_VFX - 6) return;
+  const sp = acquireSprite(textures.mist);
+  sp.x = x + (Math.random() - 0.5) * 10; sp.y = y - 2;
+  sp.scale.set(0.15); sp.alpha = 0.28; sp.tint = 0xfffbf0;
+  layers.vfx.addChild(sp);
+  game.vfxList.push({
+    sprite: sp,
+    vx: (Math.random() - 0.5) * 16,
+    vy: -6 - Math.random() * 8,
+    vr: 0.25, life: 0.26, maxLife: 0.26, baseScale: 0.20, dust: true
+  });
+}
+
 // =========================================================================
-// 8. CHARACTER ANIMATION & PATHING
+// 8. SMOOTH TOY CHARACTER ANIMATION & NATURAL CORNER-STEERING PATHING
 // =========================================================================
-function animateChar(node, isMoving, walkPhase, animTime, isLucy, carryingDrink) {
+function animateChar(node, isMoving, walkPhase, animTime, isLucy, carryingDrink, isWorking = false) {
   const base = node.baseScale;
+  const dt = (game && game.lastDt) ? game.lastDt : (1 / 60);
+
+  // Zero-flicker Lucy posture texture (NO rapid walk-frame silhouette jitter!)
   if (isLucy) {
-    const stepFrame = isMoving && Math.sin(walkPhase) > 0;
-    const targetTex = carryingDrink
-      ? (stepFrame ? textures.lucy_serve_walk : textures.lucy_serve)
-      : (stepFrame ? textures.lucy_walk : textures.lucy_idle);
+    const targetTex = carryingDrink ? textures.lucy_serve : textures.lucy_idle;
     if (node.sprite.texture !== targetTex) node.sprite.texture = targetTex;
   }
-  if (node.halo && node.halo.visible) node.halo.rotation += 0.03;
+  if (node.halo && node.halo.visible) node.halo.rotation += dt * 1.8;
   if (node.badge && node.badge.visible) {
-    const beat = 1 + Math.sin(animTime * 9) * 0.10;
+    const beat = 1 + Math.sin(animTime * 8) * 0.08;
     node.badge.scale.set(beat);
   }
 
+  // Smooth horizontal pivot instead of jarring 1-frame mirror flip
+  const faceTarget = node.facing >= 0 ? 1 : -1;
+  node.smoothFacing += (faceTarget - node.smoothFacing) * Math.min(1, dt * 12);
+  if (Math.abs(node.smoothFacing) < 0.22) node.smoothFacing = faceTarget * 0.22;
+
+  let targetY = 0, targetRot = 0, targetSx = 1, targetSy = 1;
+  let targetShX = 0.68, targetShY = 0.52;
+
   if (isMoving) {
     const hop = Math.abs(Math.sin(walkPhase));
-    node.sprite.scale.set(node.facing * base * (1 - hop * 0.05), base * (1 + hop * 0.085));
-    node.sprite.y = -hop * 10; node.sprite.rotation = Math.sin(walkPhase) * 0.075;
-    node.shadow.scale.set(0.68 - hop * 0.14, 0.52 - hop * 0.10);
+    const stride = Math.sin(walkPhase);
+    const spdFactor = Math.min(1.25, Math.max(0.75, (node.moveSpeed || 200) / 230));
+    targetY = -hop * (3.4 + spdFactor * 1.1);
+    const lean = Math.max(-0.042, Math.min(0.042, (node.vx || 0) / 6200));
+    targetRot = stride * 0.068 + lean;
+    targetSx = 1 + (1 - hop) * 0.026;
+    targetSy = 1 + hop * 0.040;
+    targetShX = 0.68 - hop * 0.07;
+    targetShY = 0.52 - hop * 0.05;
+
+    if ((node.moveSpeed || 0) > 235) {
+      node.dustCd = (node.dustCd || 0) - dt;
+      if (node.dustCd <= 0) {
+        node.dustCd = 0.23;
+        spawnStepDust(node.root.x, node.root.y);
+      }
+    }
+  } else if (isWorking) {
+    const wWave = Math.sin(animTime * 11.2 + (node.phaseSeed || 0));
+    const wHop = Math.abs(wWave);
+    targetY = -wHop * 2.8;
+    targetRot = wWave * 0.052;
+    targetSx = 1 + wWave * 0.024;
+    targetSy = 1 - wWave * 0.024;
+    targetShX = 0.68 - wHop * 0.04;
+    targetShY = 0.52 - wHop * 0.03;
   } else {
-    const b = Math.sin(animTime * 4.2 + node.root.x * 0.05);
-    node.sprite.scale.set(node.facing * base * (1 + b * 0.018), base * (1 - b * 0.018));
-    node.sprite.y = 0; node.sprite.rotation = 0;
-    node.shadow.scale.set(0.68, 0.52);
+    const seed = node.phaseSeed || (node.root.x * 0.05);
+    const b = Math.sin(animTime * 3.1 + seed);
+    targetY = 0;
+    targetRot = Math.sin(animTime * 1.9 + seed) * 0.012;
+    targetSx = 1 + b * 0.015;
+    targetSy = 1 - b * 0.015;
   }
+
+  const damp = Math.min(1, dt * 14);
+  node.animY += (targetY - node.animY) * damp;
+  node.animRot += (targetRot - node.animRot) * damp;
+  node.animSx += (targetSx - node.animSx) * damp;
+  node.animSy += (targetSy - node.animSy) * damp;
+
+  node.sprite.y = node.animY;
+  node.sprite.rotation = node.animRot;
+  node.sprite.scale.set(node.smoothFacing * base * node.animSx, base * node.animSy);
+  node.shadow.scale.set(targetShX, targetShY);
 }
 
 function followPath(ent, speed, dt) {
-  if (!ent.path || ent.path.length === 0) return true;
-  const target = ent.path[0];
-  const dx = target.x - ent.x, dy = target.y - ent.y;
-  const dist = Math.hypot(dx, dy);
-  if (Math.abs(dx) > 3) ent.node.facing = dx >= 0 ? 1 : -1;
-  if (dist <= speed * dt + 3) {
-    ent.x = target.x; ent.y = target.y; ent.path.shift();
-  } else {
-    ent.x += (dx / dist) * speed * dt;
-    ent.y += (dy / dist) * speed * dt;
-    ent.walkPhase += dt * 15;
+  if (!ent.path || ent.path.length === 0) {
+    ent.node.vx = 0; ent.node.vy = 0; ent.node.moveSpeed = 0;
+    return true;
   }
+  let remaining = speed * dt;
+  let totalMoved = 0;
+  let lastDx = 0, lastDy = 0;
+
+  while (ent.path.length > 0 && remaining > 0.001) {
+    const target = ent.path[0];
+    const dx = target.x - ent.x, dy = target.y - ent.y;
+    const dist = Math.hypot(dx, dy);
+    const isCorner = ent.path.length > 1;
+
+    if (isCorner && dist <= Math.max(20, remaining * 1.15)) {
+      ent.path.shift();
+      continue;
+    }
+    if (!isCorner && dist <= remaining + 1.5) {
+      totalMoved += dist;
+      ent.x = target.x; ent.y = target.y;
+      ent.path.shift();
+      remaining = 0;
+      break;
+    }
+    const step = Math.min(remaining, dist);
+    const invDist = dist > 0.001 ? 1 / dist : 0;
+    ent.x += dx * invDist * step;
+    ent.y += dy * invDist * step;
+    totalMoved += step;
+    lastDx = dx; lastDy = dy;
+    remaining -= step;
+  }
+
+  if (totalMoved > 0.01) {
+    ent.walkPhase += totalMoved * 0.085;
+    const invDt = dt > 0.001 ? 1 / dt : 60;
+    const lMag = Math.hypot(lastDx, lastDy) || 1;
+    const curVx = (lastDx / lMag) * speed;
+    const curVy = (lastDy / lMag) * speed;
+    ent.node.vx = (ent.node.vx || 0) * 0.55 + curVx * 0.45;
+    ent.node.vy = (ent.node.vy || 0) * 0.55 + curVy * 0.45;
+    ent.node.moveSpeed = totalMoved * invDt;
+    if (Math.abs(lastDx) > 8) ent.node.facing = lastDx > 0 ? 1 : -1;
+  } else {
+    ent.node.vx = 0; ent.node.vy = 0; ent.node.moveSpeed = 0;
+  }
+
   ent.node.root.x = ent.x; ent.node.root.y = ent.y;
   const rz = Math.round(ent.y);
   if (ent.node.root.zIndex !== rz) ent.node.root.zIndex = rz;
-  return ent.path.length === 0;
+  const done = ent.path.length === 0;
+  if (done) { ent.node.vx = 0; ent.node.vy = 0; ent.node.moveSpeed = 0; }
+  return done;
 }
 
 // =========================================================================
@@ -1618,9 +1931,10 @@ function updateGirls(dt) {
         g.node.facing = (g.roomId % 2 === 0) ? -1 : 1;
       }
     } else if (g.state === 'posing') {
-      const hop = Math.abs(Math.sin(game.animTime * 9 + g.uid));
-      g.node.sprite.y = -hop * 6;
-      g.node.sprite.rotation = Math.sin(game.animTime * 9 + g.uid) * 0.08;
+      const hop = Math.abs(Math.sin(game.animTime * 6.2 + g.uid));
+      g.node.sprite.y = -hop * 3.4;
+      g.node.sprite.rotation = Math.sin(game.animTime * 6.2 + g.uid) * 0.052;
+      g.node.sprite.scale.set(g.node.facing * g.node.baseScale * (1 + (1 - hop) * 0.018), g.node.baseScale * (1 + hop * 0.025));
     } else if (g.state === 'to_rechoice') {
       const done = followPath(g, spd * 1.32, dt);
       animateChar(g.node, !done, g.walkPhase, game.animTime, false, false);
@@ -1635,10 +1949,10 @@ function updateGirls(dt) {
         }
       }
     } else if (g.state === 'seated') {
-      const groove = Math.sin(game.animTime * (game.feverTimer > 0 ? 9 : 6) + g.uid);
-      g.node.sprite.scale.set(g.node.facing * g.node.baseScale * (1 + groove * 0.024), g.node.baseScale * (1 - groove * 0.024));
-      g.node.sprite.rotation = groove * 0.035;
-      g.node.sprite.y = -Math.abs(groove) * 2.5;
+      const groove = Math.sin(game.animTime * (game.feverTimer > 0 ? 6.4 : 3.2) + g.uid);
+      g.node.sprite.scale.set(g.node.facing * g.node.baseScale * (1 + groove * 0.016), g.node.baseScale * (1 - groove * 0.016));
+      g.node.sprite.rotation = groove * 0.024;
+      g.node.sprite.y = -Math.abs(groove) * 1.4;
     } else if (g.state === 'exiting_free') {
       const arrivedHall = followPath(g, spd, dt);
       animateChar(g.node, !arrivedHall, g.walkPhase, game.animTime, false, false);
@@ -1795,7 +2109,7 @@ function updateStaff(staff, isLucy, dt) {
     staff.busyTimer -= dt;
     const ratio = 1 - Math.max(0, staff.busyTimer / staff.busyMax);
     drawActionPie(staff.node.workRing, ratio, staff.busyColor || 0x84cc16, 19);
-    animateChar(staff.node, false, staff.walkPhase, game.animTime, isLucy, staff.carryingDrink);
+    animateChar(staff.node, false, staff.walkPhase, game.animTime, isLucy, staff.carryingDrink, true);
     if (staff.busyTimer <= 0) {
       drawActionPie(staff.node.workRing, 0);
       if (staff.busyKind === 'bar_prep' && staff.task) {
@@ -1898,7 +2212,7 @@ function updateMadams(dt) {
       m.busyTimer -= dt;
       const ratio = 1 - Math.max(0, m.busyTimer / m.busyMax);
       drawActionPie(m.node.workRing, ratio, 0xec4899, 18);
-      animateChar(m.node, false, m.walkPhase, game.animTime, false, false);
+      animateChar(m.node, false, m.walkPhase, game.animTime, false, false, true);
       if (m.busyTimer <= 0) {
         drawActionPie(m.node.workRing, 0);
         const rm = game.rooms[m.task.roomId];
@@ -2003,23 +2317,11 @@ function updateRoomsVisuals(dt) {
   game.rooms.forEach((r) => {
     const onScreen = (r.rect.y + r.rect.h >= visTop) && (r.rect.y <= visBot);
 
-    if (!r.inStage) {
-      r.glow.visible = false;
-      r.tv.c.visible = false;
-      r.rolePie.visible = false;
-      r.upBadge.visible = false;
-      r.lockOverlay.c.visible = false;
-      r.bubble.c.visible = false;
-      r.stageMask.visible = onScreen;
-      return;
-    }
-
     if (!r.unlocked) {
       r.glow.visible = false;
       r.tv.c.visible = false;
       r.rolePie.visible = false;
       r.upBadge.visible = false;
-      r.stageMask.visible = false;
       const canBuy = game.mode === 'playing' && game.cash >= r.lockCost;
       if (canBuy && r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
       const lo = r.lockOverlay;
@@ -2091,10 +2393,10 @@ function updateRoomsVisuals(dt) {
     else { r.glow.tint = 0xffffff; r.glow.alpha = 0.06; }
 
     r.maleNodes.forEach((n, idx) => {
-      const gr = Math.sin(game.animTime * (isFever ? 9 : 5.5) + r.id * 2 + idx);
-      n.sprite.scale.set(n.facing * n.baseScale * (1 + gr * 0.024), n.baseScale * (1 - gr * 0.024));
-      n.sprite.rotation = r.state === 'trouble' ? Math.sin(game.animTime * 22) * 0.12 : gr * 0.03;
-      n.sprite.y = -Math.abs(gr) * 2;
+      const gr = Math.sin(game.animTime * (isFever ? 6.4 : 3.2) + r.id * 2 + idx);
+      n.sprite.scale.set(n.facing * n.baseScale * (1 + gr * 0.016), n.baseScale * (1 - gr * 0.016));
+      n.sprite.rotation = r.state === 'trouble' ? Math.sin(game.animTime * 18) * 0.09 : gr * 0.024;
+      n.sprite.y = -Math.abs(gr) * 1.4;
     });
 
     const noteProb = (isFever ? 0.032 : 0.013) + game.facilities.speaker * 0.005;
@@ -2239,6 +2541,7 @@ function updateRoomsVisuals(dt) {
 
 function updateTick(deltaFrames) {
   const dt = Math.min(0.1, deltaFrames / 60);
+  game.lastDt = dt;
   game.animTime += dt;
 
   const prevCamY = game.camY;
@@ -2246,7 +2549,7 @@ function updateTick(deltaFrames) {
   layers.world.y = -game.camY;
   if (popoverState.open && Math.abs(game.camY - prevCamY) > 0.2) positionRoomPopover();
 
-  const barVis = game.camY < 360;
+  const barVis = game.camY < (game.barGlow.y + 240);
   game.barGlow.visible = barVis;
   if (barVis) game.barGlow.alpha = 0.20 + Math.sin(game.animTime * 3.2) * 0.06;
   if (game.doorFlareAlpha > 0) {
@@ -2397,6 +2700,7 @@ function updateTick(deltaFrames) {
     const v = game.vfxList[i]; v.life -= dt;
     const t = Math.max(0, v.life / v.maxLife);
     if (v.ripple) { v.sprite.scale.set(v.baseScale * (1 + (1 - t) * (v.maxScale || 2.5))); v.sprite.alpha = t * 0.9; }
+    else if (v.dust) { v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt; v.sprite.scale.set(v.baseScale * (1.25 - t * 0.45)); v.sprite.alpha = t * 0.28; }
     else if (v.mist) { v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt; v.sprite.scale.set(v.baseScale * (1.3 - t * 0.5)); v.sprite.alpha = t * 0.36; }
     else { v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt; v.vy += 200 * dt; v.sprite.rotation += v.vr * dt; v.sprite.alpha = t; v.sprite.scale.set(v.baseScale * (0.45 + t * 0.55)); }
     if (v.life <= 0) { releaseSprite(v.sprite); game.vfxList.splice(i, 1); }
@@ -2906,7 +3210,7 @@ function buildUpgradeCards() {
       cost: FAC_COSTS.lighting[f.lighting],
       buy: () => {
         f.lighting += 1; syncFacilityVisuals();
-        spawnShockwave(358, 72, 0xf472b6, 3.8);
+        spawnShockwave(game.lightRigProp.x, game.lightRigProp.y, 0xf472b6, 3.8);
       }
     });
   }
@@ -2930,7 +3234,7 @@ function buildUpgradeCards() {
       cost: FAC_COSTS.valet[f.valet],
       buy: () => {
         f.valet += 1; syncFacilityVisuals();
-        spawnShockwave(122, 152, 0xfbbf24, 3.4);
+        spawnShockwave(game.valetProp.x, game.valetProp.y, 0xfbbf24, 3.4);
       }
     });
   }
@@ -3617,7 +3921,7 @@ const TUTORIAL_STEPS = [
     pointDock: false
   },
   {
-    portrait: './assets/lucy_walk.webp',
+    portrait: './assets/lucy_idle.webp',
     visualHtml: '<span class="tut-chip"><img src="./assets/icon_speed.webp" alt="" />신속! 속도 UP</span><span class="tut-chip"><img src="./assets/guest_vip.webp" alt="" />친구 초대!</span>',
     text: '초반엔 여유롭게 시작하지만, 노란 ⬆ 버튼에서 속도·손님·직원 업그레이드를 올리면 손이 바빠집니다!',
     pointDock: true
@@ -4047,8 +4351,8 @@ function beginLiveShift() {
   AudioEngine.startBgm();
   document.getElementById('btn-pause').classList.remove('hidden');
   document.getElementById('stage-hud-row').classList.remove('hidden');
-  // Show 1F/2F Elevator pill ONLY on stages that have 2F rooms (Stage 1-4 & 1-5)!
-  document.getElementById('floor-nav').classList.toggle('hidden', game.stage.maxRooms <= 4);
+  // Show 1F/2F Elevator pill ONLY on 2-floor stages with vertical scroll (Stage 1-4 & 1-5)!
+  document.getElementById('floor-nav').classList.toggle('hidden', game.stage.maxRooms <= 4 || MAX_CAM_Y <= 10);
   setFloor(1);
   spawnMaleGuest(false, 0);
   const secondDelay = game.stage.id === 0 ? 3400 : 1900;
@@ -4102,11 +4406,13 @@ async function boot() {
     if (txt) txt.textContent = `LOADING... ${pct}%`;
   });
 
+  const initLayout = STAGE_LAYOUTS[Math.max(0, Math.min(STAGE_LAYOUTS.length - 1, metaState.stageIdx))];
+  WORLD_H = initLayout.worldH;
   const mount = document.getElementById('pixi-mount');
   const initRect = mount.getBoundingClientRect();
   if (initRect.width > 0 && initRect.height > 0) {
     VIEW_H = Math.max(540, Math.min(WORLD_H, Math.round(VIEW_W * (initRect.height / initRect.width))));
-    MAX_CAM_Y = Math.max(0, getCurrentStageCfg().mapMaxY - VIEW_H);
+    MAX_CAM_Y = Math.max(0, WORLD_H - VIEW_H);
   }
 
   // Optimal physical-pixel cap + Non-MSAA for silky 60fps on smartphones!
@@ -4115,7 +4421,7 @@ async function boot() {
   const targetRes = Math.min(1.15, Math.max(1, Number(((cssStageW * dpr) / VIEW_W).toFixed(2))));
 
   app = new PIXI.Application({
-    width: VIEW_W, height: VIEW_H, backgroundColor: 0xebe3d5,
+    width: VIEW_W, height: VIEW_H, backgroundColor: initLayout.bgColor,
     antialias: false, resolution: targetRes,
     autoDensity: false, powerPreference: 'high-performance'
   });
@@ -4125,8 +4431,7 @@ async function boot() {
     const rect = mount.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const nextH = Math.max(540, Math.min(WORLD_H, Math.round(VIEW_W * (rect.height / rect.width))));
-    const stageMaxY = (game && game.stage) ? game.stage.mapMaxY : getCurrentStageCfg().mapMaxY;
-    const nextMaxCam = Math.max(0, stageMaxY - nextH);
+    const nextMaxCam = Math.max(0, WORLD_H - nextH);
     if (nextH !== VIEW_H || nextMaxCam !== MAX_CAM_Y || Math.round(app.renderer.screen.height) !== nextH) {
       VIEW_H = nextH;
       MAX_CAM_Y = nextMaxCam;
@@ -4138,6 +4443,7 @@ async function boot() {
       if (popoverState.open) positionRoomPopover();
     }
   }
+  fitViewportFn = fitViewport;
   fitViewport();
   window.addEventListener('resize', fitViewport);
   window.addEventListener('orientationchange', () => setTimeout(fitViewport, 120));
@@ -4146,7 +4452,7 @@ async function boot() {
 
   const world = new PIXI.Container();
   const mapLayer = new PIXI.Container();
-  const bgSprite = new PIXI.Sprite(textures.bg);
+  const bgSprite = new PIXI.Sprite(textures[initLayout.bgKey] || textures.bg_0);
   bgSprite.width = VIEW_W; bgSprite.height = WORLD_H;
   mapLayer.addChild(bgSprite);
 
@@ -4162,7 +4468,7 @@ async function boot() {
 
   world.addChild(mapLayer, tvs, lights, bars, entities, locks, links, bubbles, vfx);
   app.stage.addChild(world);
-  layers = { world, mapLayer, tvs, lights, bars, entities, locks, links, bubbles, vfx };
+  layers = { world, mapLayer, bgSprite, tvs, lights, bars, entities, locks, links, bubbles, vfx };
 
   // Crisp Mobile Touch-Drag Scroll vs Tap Detection (18px jitter tolerance + pointerId tracking)
   let dragActive = false, dragMoved = false, activePointerId = null;
