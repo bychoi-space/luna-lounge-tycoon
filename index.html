@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e293b" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>루나 라운지 타이쿤 — 강남 5스테이지 성장 &amp; 실시간 매출 랭킹</title>
-  <meta name="description" content="작은 1룸 부스부터 8룸 강남 메가 클럽까지! 3D 토이 감성 스테이지 성장·룸 레벨업·다이아 부스터·실시간 매출 랭킹." />
+  <title>루나 라운지 타이쿤 v5.0 — 강남 5스테이지 성장 &amp; 실시간 매출 랭킹</title>
+  <meta name="description" content="작은 1룸 부스부터 8룸 강남 메가 클럽까지! 3D 토이 감성 4방향 캐릭터·언박싱·직관 아이콘·실시간 매출 랭킹." />
 
   <!-- Open Graph / KakaoTalk / Telegram Share Preview -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="루나 라운지 타이쿤 v4.5" />
+  <meta property="og:title" content="루나 라운지 타이쿤 v5.0" />
   <meta property="og:description" content="설치 없이 1초 플레이! 작은 부스부터 8룸 강남 메가 클럽까지 5개 전용 매장 성장 타이쿤" />
   <meta property="og:url" content="https://bychoi-space.github.io/luna-lounge-tycoon/" />
   <meta property="og:image" content="https://bychoi-space.github.io/luna-lounge-tycoon/og-cover.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="루나 라운지 타이쿤 v4.5" />
+  <meta name="twitter:title" content="루나 라운지 타이쿤 v5.0" />
   <meta name="twitter:image" content="https://bychoi-space.github.io/luna-lounge-tycoon/og-cover.jpg" />
 
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="apple-touch-icon" href="./favicon.png" />
-  <link rel="stylesheet" href="./css/game.css?v=20261229b" />
+  <link rel="stylesheet" href="./css/game.css?v=20261230a" />
 </head>
 <body>
   <div class="phone-frame">
@@ -33,7 +33,7 @@
       <div class="intro-vignette"></div>
 
       <div class="intro-top-bar">
-        <span class="intro-ver-pill">v4.5</span>
+        <span class="intro-ver-pill">v5.0</span>
         <div class="intro-top-right">
           <button id="btn-intro-rank" type="button" class="intro-pill-btn hidden">순위표</button>
           <button id="btn-intro-sound" type="button" class="intro-sound-btn" aria-label="배경음악">
@@ -79,6 +79,7 @@
           <img src="./assets/icon_diamond.webp" alt="" class="toy-pill-icon" />
           <span id="hud-gems" class="toy-pill-val">0</span>
           <span class="gem-plus-dot">+</span>
+          <span id="dot-boost" class="hud-boost-dot hidden"></span>
         </button>
 
         <div class="toy-pill pill-meta">
@@ -102,28 +103,11 @@
     <div id="stage-viewport" class="stage-viewport">
       <div id="pixi-mount"></div>
 
-      <!-- Top Floating Stage Goal Banner + Right Map Shortcut (Exact Screenshot 5!) -->
+      <!-- Minimal Floating Free Diamond Event Corner Button (Zero Top Banner Clutter!) -->
       <div id="stage-hud-row" class="stage-hud-row hidden">
         <button id="btn-free-event" type="button" class="free-event-btn hidden" title="무료 VIP 다이아 이벤트">
           <img src="./assets/icon_diamond.webp" alt="" />
           <span id="free-event-lbl" class="free-event-lbl">+10</span>
-        </button>
-
-        <button id="stage-goal-bar" type="button" class="stage-goal-bar" title="스테이지 진행 현황">
-          <span class="goal-max-seal">MAX</span>
-          <div class="goal-mid">
-            <div id="goal-title-txt" class="goal-title-txt">모든 룸 10레벨로 업그레이드</div>
-            <div class="goal-track">
-              <div id="goal-fill" class="goal-fill"></div>
-            </div>
-          </div>
-          <img src="./assets/icon_map.webp" alt="" class="goal-mini-map" />
-        </button>
-
-        <button id="btn-stage-map" type="button" class="stage-map-btn" title="강남구 스테이지 지도">
-          <span id="badge-map-clear" class="map-clear-dot hidden">!</span>
-          <img src="./assets/icon_map.webp" alt="" class="stage-map-icon" />
-          <span id="hud-stage-code" class="stage-code-pill">1-1</span>
         </button>
       </div>
 
@@ -139,22 +123,28 @@
         </button>
       </div>
 
-      <!-- Floating Room Level-Up Speech-Bubble Popover (Press-and-Hold Continuous Level-Up!) -->
+      <!-- Floating Eatventure-Style 4-Star Room Level-Up Speech-Bubble Popover -->
       <div id="room-popover-backdrop" class="room-popover-backdrop hidden"></div>
       <div id="room-popover" class="room-popover hidden">
-        <div class="rp-head-row">
-          <span id="rp-title" class="rp-title">101호</span>
-          <span id="rp-lv-tag" class="rp-lv-tag">레벨 1</span>
+        <div id="rp-bonus-toast" class="rp-bonus-toast hidden">
+          <span class="rp-bt-k">★ 보너스</span>
+          <strong id="rp-bonus-val" class="rp-bt-v">수익 2배</strong>
+        </div>
+
+        <div class="rp-head-center">
+          <div id="rp-lv-tag" class="rp-lv-main">레벨 1</div>
+          <div id="rp-title" class="rp-sub-name">101호</div>
+        </div>
+
+        <div id="rp-stars" class="rp-stars" aria-label="마일스톤 별">
+          <span class="rp-star">★</span><span class="rp-star">★</span><span class="rp-star">★</span><span class="rp-star">★</span>
         </div>
 
         <div class="rp-mile-row">
           <div class="rp-prog-track">
             <div id="rp-prog-fill" class="rp-prog-fill"></div>
           </div>
-          <div id="rp-mile-reward" class="rp-mile-reward">
-            <img src="./assets/icon_diamond.webp" alt="" />
-            <span id="rp-mile-txt">Lv.5 x2</span>
-          </div>
+          <img id="rp-mile-gem" src="./assets/icon_diamond.webp" alt="" class="rp-mile-gem" />
         </div>
 
         <div class="rp-stats-row">
@@ -163,7 +153,7 @@
             <span id="rp-rev">55</span>
           </div>
           <div class="rp-stat">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
             <span id="rp-time">4.8초</span>
           </div>
         </div>
@@ -172,7 +162,7 @@
           <img src="./assets/icon_coin.webp" alt="" />
           <span id="rp-cost">14</span>
         </button>
-        <div id="rp-hold-hint" class="rp-hold-hint">꾹 눌러서 연속 레벨업</div>
+        <div id="rp-hold-hint" class="rp-hold-hint">꾹 눌러 연속 레벨업</div>
         <div id="rp-arrow" class="rp-arrow"></div>
       </div>
 
@@ -259,38 +249,35 @@
       </div>
     </div>
 
-    <!-- 3. Foodventure-Style Glossy Bottom Action Dock -->
+    <!-- 3. Eatventure-Clean 4-Button Iconic Bottom Action Dock -->
     <section class="bottom-dock">
-      <button id="dock-btn-boost" type="button" class="dock-sq-btn" title="총 수익 부스터 (다이아)">
-        <span id="dot-boost" class="dock-badge-dot hidden">!</span>
-        <img src="./assets/icon_diamond.webp" alt="" class="dock-sq-img" />
-        <span class="dock-sq-tag">총 수익</span>
+      <!-- Bottom-Left: Remodel / Stage Map Button with Live Progress Strip -->
+      <button id="btn-stage-map" type="button" class="dock-ev-btn dock-ev-map" aria-label="매장 확장 지도" title="강남구 스테이지 확장">
+        <span id="badge-map-clear" class="dock-badge-dot hidden">!</span>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        <span id="hud-stage-code" class="dock-stage-code">1-1</span>
+        <div class="dock-map-track"><div id="goal-fill" class="dock-map-fill"></div></div>
       </button>
 
-      <button id="btn-rank" type="button" class="dock-sq-btn" title="실시간 매출 순위표">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-        <span class="dock-sq-tag">랭킹</span>
-      </button>
-
-      <!-- Center Wide x2 Booster / Fever Button (Exact Screenshot 5 Center Slot!) -->
+      <!-- Center Wide x2 Booster / Fever Button -->
       <button id="btn-fever" type="button" class="dock-fever-btn">
         <div class="dock-fever-bg"><div id="fever-fill" class="fever-fill"></div></div>
         <div class="dock-fever-inner">
           <img src="./assets/icon_fever.webp" alt="" class="dock-fever-icon" />
           <div class="dock-fever-copy">
-            <span id="fever-btn-label" class="dock-fever-title">보너스 x2</span>
-            <span id="fever-sub-label" class="dock-fever-sub">무료 2분 받기</span>
+            <span id="fever-btn-label" class="dock-fever-title">부스터 x2</span>
+            <span id="fever-sub-label" class="dock-fever-sub">무료 2분</span>
           </div>
         </div>
       </button>
 
-      <button id="btn-guide" type="button" class="dock-sq-btn" title="게임 방법">
-        <img src="./assets/lucy_idle.webp" alt="" class="dock-sq-img" />
-        <span class="dock-sq-tag">가이드</span>
+      <!-- Right-Mid: Live Leaderboard Trophy -->
+      <button id="btn-rank" type="button" class="dock-ev-btn dock-ev-rank" aria-label="매출 랭킹" title="실시간 매출 순위표">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
       </button>
 
-      <!-- Chunky Yellow Up-Arrow Upgrade Button (Exact Screenshot 4/5 Bottom-Right!) -->
-      <button id="dock-btn-upgrade" type="button" class="dock-upgrade-btn" aria-label="업그레이드">
+      <!-- Bottom-Right: Chunky Eatventure Up-Arrow Upgrade Button -->
+      <button id="dock-btn-upgrade" type="button" class="dock-upgrade-btn" aria-label="업그레이드" title="업그레이드">
         <span id="badge-upgrade-cnt" class="upgrade-cnt-badge hidden">1</span>
         <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l8 8h-5v10H9V11H4l8-8z"/></svg>
       </button>
@@ -482,8 +469,8 @@
   </div>
 
   <!-- Zero External CDN: Self-hosted PixiJS 7.4.2 + CSP-safe Eval Patch + Game Logic -->
-  <script src="./js/pixi.min.js?v=20261229b"></script>
-  <script src="./js/unsafe-eval.min.js?v=20261229b"></script>
-  <script src="./js/game.js?v=20261229b"></script>
+  <script src="./js/pixi.min.js?v=20261230a"></script>
+  <script src="./js/unsafe-eval.min.js?v=20261230a"></script>
+  <script src="./js/game.js?v=20261230a"></script>
 </body>
 </html>

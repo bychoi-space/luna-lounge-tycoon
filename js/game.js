@@ -1,5 +1,5 @@
 // =========================================================================
-// 1. SELF-HOSTED 3D TOY WEBP ATLAS (5 Unique Stage Venues + Toy Chars + Icons)
+// 1. SELF-HOSTED 3D TOY WEBP ATLAS (5 Unique Venues + 4-Way Chars + Crate)
 // =========================================================================
 const ASSET_URIS = {
   bg_0: './assets/stage1_bg.webp',
@@ -9,24 +9,36 @@ const ASSET_URIS = {
   bg_4: './assets/stage5_bg.webp',
   lucy_idle: './assets/lucy_idle.webp',
   lucy_serve: './assets/lucy_serve.webp',
+  lucy_back: './assets/lucy_back.webp',
   waiter: './assets/waiter.webp',
+  waiter_idle: './assets/waiter_idle.webp',
+  waiter_back: './assets/waiter_back.webp',
   staff_sales: './assets/staff_sales.webp',
   staff_madam: './assets/staff_madam.webp',
+  madam_back: './assets/madam_back.webp',
   guest_vip: './assets/guest_vip.webp',
+  guest_vip_back: './assets/guest_vip_back.webp',
   guest_biz: './assets/guest_biz.webp',
+  guest_biz_back: './assets/guest_biz_back.webp',
   guest_rookie: './assets/guest_rookie.webp',
   guest_rowdy: './assets/guest_rowdy.webp',
+  guest_rowdy_back: './assets/guest_rowdy_back.webp',
   seat_vip: './assets/seat_vip.webp',
   seat_biz: './assets/seat_biz.webp',
   seat_rowdy: './assets/seat_rowdy.webp',
   girl_wine: './assets/guest_party.webp',
+  girl_wine_back: './assets/girl_wine_back.webp',
   seat_wine: './assets/seat_party.webp',
   girl_ivory: './assets/girl_ivory.webp',
+  girl_ivory_back: './assets/girl_ivory_back.webp',
   seat_ivory: './assets/seat_ivory.webp',
   girl_blue: './assets/girl_blue.webp',
+  girl_blue_back: './assets/girl_blue_back.webp',
   seat_blue: './assets/seat_blue.webp',
   girl_mint: './assets/girl_mint.webp',
+  girl_mint_back: './assets/girl_mint_back.webp',
   seat_mint: './assets/seat_mint.webp',
+  crate_vip: './assets/crate_vip.webp',
   icon_whiskey: './assets/icon_whiskey.webp',
   icon_seal: './assets/icon_seal.webp',
   icon_trouble: './assets/icon_trouble.webp',
@@ -51,6 +63,19 @@ const ASSET_URIS = {
   s5_t0: './assets/s5_t0.webp', s5_t1: './assets/s5_t1.webp', s5_t2: './assets/s5_t2.webp', s5_t3: './assets/s5_t3.webp', s5_t4: './assets/s5_t4.webp', s5_t5: './assets/s5_t5.webp', s5_t6: './assets/s5_t6.webp', s5_t7: './assets/s5_t7.webp'
 };
 
+// Eatventure-Style Compact 3~4 Char Number Formatter (950, 1.25K, 24.5K, 1.5M)
+function formatCompact(raw) {
+  const n = Math.round(Number(raw) || 0);
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '-' : '';
+  if (abs < 1000) return `${sign}${abs}`;
+  if (abs < 10000) return `${sign}${(abs / 1000).toFixed(2).replace(/\.?0+$/, '')}K`;
+  if (abs < 100000) return `${sign}${(abs / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+  if (abs < 1000000) return `${sign}${Math.round(abs / 1000)}K`;
+  if (abs < 10000000) return `${sign}${(abs / 1000000).toFixed(2).replace(/\.?0+$/, '')}M`;
+  return `${sign}${(abs / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+}
+
 // =========================================================================
 // 2. MELODIC TRAP MP3 BGM + JUICY WEBAUDIO SFX ENGINE (0원, Hardware Decoded!)
 // =========================================================================
@@ -60,7 +85,7 @@ const AudioEngine = (() => {
 
   function ensureBgm() {
     if (!bgmEl) {
-      bgmEl = new Audio('./assets/bgm_lounge_trap.mp3?v=20261229b');
+      bgmEl = new Audio('./assets/bgm_lounge_trap.mp3?v=20261230a');
       bgmEl.loop = true;
       bgmEl.preload = 'auto';
       bgmEl.volume = 0.44;
@@ -594,6 +619,30 @@ let SALES_DESK_SLOTS = STAGE_LAYOUTS[0].salesSlots;
 let MADAM_PATROL_SLOTS = STAGE_LAYOUTS[0].madamSlots;
 let ROOM_CONFIGS = STAGE_LAYOUTS[0].rooms;
 
+const tonedBgCache = {};
+function getTonedBgTexture(bgKey) {
+  if (tonedBgCache[bgKey]) return tonedBgCache[bgKey];
+  const baseTex = textures[bgKey];
+  if (!baseTex || !baseTex.baseTexture || !baseTex.baseTexture.resource) return baseTex;
+  try {
+    const src = baseTex.baseTexture.resource.source;
+    const w = src.naturalWidth || src.width || VIEW_W;
+    const h = src.naturalHeight || src.height || WORLD_H;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.filter = 'saturate(0.82) brightness(1.04) contrast(0.94)';
+    g.drawImage(src, 0, 0, w, h);
+    g.filter = 'none';
+    g.fillStyle = 'rgba(248, 244, 236, 0.08)';
+    g.fillRect(0, 0, w, h);
+    tonedBgCache[bgKey] = PIXI.Texture.from(c);
+    return tonedBgCache[bgKey];
+  } catch (e) {
+    return baseTex;
+  }
+}
+
 function applyStageLayout(stageIdx) {
   const layout = STAGE_LAYOUTS[Math.max(0, Math.min(STAGE_LAYOUTS.length - 1, stageIdx))];
   WP = layout.wp;
@@ -605,7 +654,7 @@ function applyStageLayout(stageIdx) {
   WORLD_H = layout.worldH;
   MAX_CAM_Y = Math.max(0, WORLD_H - VIEW_H);
   if (layers && layers.bgSprite && textures[layout.bgKey]) {
-    layers.bgSprite.texture = textures[layout.bgKey];
+    layers.bgSprite.texture = getTonedBgTexture(layout.bgKey);
     layers.bgSprite.width = VIEW_W;
     layers.bgSprite.height = layout.worldH;
   }
@@ -617,17 +666,17 @@ function applyStageLayout(stageIdx) {
 }
 
 const MALE_GUEST_CATALOG = [
-  { key: 'guest_biz',    seatKey: 'seat_biz',   pay: 55,  count: 2, isVip: false, trouble: 0.08 },
-  { key: 'guest_vip',    seatKey: 'seat_vip',   pay: 115, count: 2, isVip: true,  trouble: 0.08 },
-  { key: 'guest_rowdy',  seatKey: 'seat_rowdy', pay: 75,  count: 2, isVip: false, trouble: 0.42 },
-  { key: 'guest_rookie', seatKey: 'seat_biz',   pay: 45,  count: 1, isVip: false, trouble: 0.00 }
+  { key: 'guest_biz',    backKey: 'guest_biz_back',   seatKey: 'seat_biz',   pay: 55,  count: 2, isVip: false, trouble: 0.08 },
+  { key: 'guest_vip',    backKey: 'guest_vip_back',   seatKey: 'seat_vip',   pay: 115, count: 2, isVip: true,  trouble: 0.08 },
+  { key: 'guest_rowdy',  backKey: 'guest_rowdy_back', seatKey: 'seat_rowdy', pay: 75,  count: 2, isVip: false, trouble: 0.42 },
+  { key: 'guest_rookie', backKey: 'guest_biz_back',   seatKey: 'seat_biz',   pay: 45,  count: 1, isVip: false, trouble: 0.00 }
 ];
 
 const GIRL_STYLES = [
-  { stand: 'girl_wine',  seat: 'seat_wine',  accent: 0xf43f5e },
-  { stand: 'girl_ivory', seat: 'seat_ivory', accent: 0xf59e0b },
-  { stand: 'girl_blue',  seat: 'seat_blue',  accent: 0x38bdf8 },
-  { stand: 'girl_mint',  seat: 'seat_mint',  accent: 0x10b981 }
+  { stand: 'girl_wine',  back: 'girl_wine_back',  seat: 'seat_wine',  accent: 0xf43f5e },
+  { stand: 'girl_ivory', back: 'girl_ivory_back', seat: 'seat_ivory', accent: 0xf59e0b },
+  { stand: 'girl_blue',  back: 'girl_blue_back',  seat: 'seat_blue',  accent: 0x38bdf8 },
+  { stand: 'girl_mint',  back: 'girl_mint_back',  seat: 'seat_mint',  accent: 0x10b981 }
 ];
 
 function buildPath(fromZone, toZone, roomObj, customEnd) {
@@ -827,6 +876,157 @@ function getEmoteTexture(sym, col, size) {
   return tex;
 }
 
+// Eatventure-Style Chunky White Low-Poly Cloud Puff Texture (Crate Unboxing!)
+function makeCloudPuffTex() {
+  const c = document.createElement('canvas'); c.width = 84; c.height = 84;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(203, 213, 225, 0.92)';
+  g.beginPath(); g.arc(42, 46, 30, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.arc(42, 40, 30, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(26, 44, 18, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(58, 44, 18, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(42, 26, 17, 0, Math.PI * 2); g.fill();
+  return PIXI.Texture.from(c);
+}
+
+// Eatventure Investor-Style Vertical Golden Light Pillar (Zero-Text VIP Signal!)
+function makeLightPillarTex() {
+  const c = document.createElement('canvas'); c.width = 110; c.height = 200;
+  const g = c.getContext('2d');
+  const vGrad = g.createLinearGradient(0, 190, 0, 8);
+  vGrad.addColorStop(0, 'rgba(253, 224, 71, 0.56)');
+  vGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.22)');
+  vGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+  const hGrad = g.createLinearGradient(10, 0, 100, 0);
+  hGrad.addColorStop(0, 'rgba(255,255,255,0)');
+  hGrad.addColorStop(0.25, 'rgba(255,255,255,1)');
+  hGrad.addColorStop(0.75, 'rgba(255,255,255,1)');
+  hGrad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = vGrad;
+  g.fillRect(14, 6, 82, 184);
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = hGrad;
+  g.fillRect(0, 0, 110, 200);
+  g.globalCompositeOperation = 'source-over';
+  const baseGrad = g.createRadialGradient(55, 182, 4, 55, 182, 38);
+  baseGrad.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+  baseGrad.addColorStop(0.65, 'rgba(250, 204, 21, 0.35)');
+  baseGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  g.fillStyle = baseGrad;
+  g.beginPath(); g.ellipse(55, 182, 38, 15, 0, 0, Math.PI * 2); g.fill();
+  return PIXI.Texture.from(c);
+}
+
+// Board-Game Pawn Base Role Ring (Instant 0.1s Staff / Hostess / Player Readability!)
+function makeRoleRingTex(strokeHex, fillRgba, doubleRing = false) {
+  const c = document.createElement('canvas'); c.width = 112; c.height = 56;
+  const g = c.getContext('2d');
+  g.fillStyle = fillRgba;
+  g.beginPath(); g.ellipse(56, 28, 42, 18, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = strokeHex;
+  g.lineWidth = doubleRing ? 5.5 : 4.5;
+  g.beginPath(); g.ellipse(56, 28, 40, 17, 0, 0, Math.PI * 2); g.stroke();
+  if (doubleRing) {
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 2.2;
+    g.beginPath(); g.ellipse(56, 28, 45, 20, 0, 0, Math.PI * 2); g.stroke();
+  }
+  return PIXI.Texture.from(c);
+}
+
+// Eatventure Bold-Outlined Flat Vector Icons for Crisp 28px Speech Bubbles!
+function makeFlatBubbleIcon(kind) {
+  const c = document.createElement('canvas'); c.width = 96; c.height = 96;
+  const g = c.getContext('2d');
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const ink = '#1e293b';
+
+  if (kind === 'whiskey') {
+    // Bold amber whiskey bottle + rocks glass
+    g.fillStyle = '#d97706'; g.strokeStyle = ink; g.lineWidth = 5;
+    g.beginPath(); g.roundRect(18, 34, 34, 48, 7); g.fill(); g.stroke();
+    g.fillStyle = '#92400e';
+    g.beginPath(); g.roundRect(27, 14, 16, 22, 4); g.fill(); g.stroke();
+    g.fillStyle = '#fde68a';
+    g.fillRect(24, 48, 22, 16);
+    g.strokeRect(24, 48, 22, 16);
+    // Rocks glass
+    g.fillStyle = '#e0f2fe';
+    g.beginPath(); g.roundRect(56, 52, 24, 30, 5); g.fill(); g.stroke();
+    g.fillStyle = '#f59e0b';
+    g.fillRect(59, 63, 18, 16);
+  } else if (kind === 'champagne') {
+    // Festive emerald/gold champagne bottle with popping golden foam
+    g.save(); g.translate(48, 52); g.rotate(-0.32);
+    g.fillStyle = '#15803d'; g.strokeStyle = ink; g.lineWidth = 5;
+    g.beginPath(); g.roundRect(-16, -12, 32, 48, 9); g.fill(); g.stroke();
+    g.fillStyle = '#facc15';
+    g.beginPath(); g.roundRect(-7, -36, 14, 26, 4); g.fill(); g.stroke();
+    g.fillStyle = '#fef08a';
+    g.fillRect(-11, 2, 22, 14);
+    g.strokeRect(-11, 2, 22, 14);
+    g.restore();
+    // Spark bursts
+    g.fillStyle = '#facc15'; g.strokeStyle = ink; g.lineWidth = 3.5;
+    [[26, 20, 7], [68, 22, 8], [76, 42, 5]].forEach(([sx, sy, sr]) => {
+      g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill(); g.stroke();
+    });
+  } else if (kind === 'choice') {
+    // Crisp bold-outlined glossy pink heart
+    g.fillStyle = '#f43f5e'; g.strokeStyle = ink; g.lineWidth = 5.5;
+    g.beginPath();
+    g.moveTo(48, 78);
+    g.bezierCurveTo(14, 56, 12, 26, 30, 20);
+    g.bezierCurveTo(40, 17, 46, 25, 48, 31);
+    g.bezierCurveTo(50, 25, 56, 17, 66, 20);
+    g.bezierCurveTo(84, 26, 82, 56, 48, 78);
+    g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#fda4af';
+    g.beginPath(); g.ellipse(32, 33, 7, 4, -0.55, 0, Math.PI * 2); g.fill();
+  } else if (kind === 'seal') {
+    // Crisp gold bill/check coin stamp
+    g.fillStyle = '#22c55e'; g.strokeStyle = ink; g.lineWidth = 5.5;
+    g.beginPath(); g.arc(48, 48, 32, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 9;
+    g.beginPath(); g.moveTo(32, 49); g.lineTo(43, 61); g.lineTo(66, 36); g.stroke();
+  } else if (kind === 'trouble') {
+    // High-contrast crimson lightning bolt
+    g.fillStyle = '#ef4444'; g.strokeStyle = ink; g.lineWidth = 5.5;
+    g.beginPath(); g.arc(48, 48, 33, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#fef08a';
+    g.beginPath();
+    g.moveTo(52, 22); g.lineTo(31, 52); g.lineTo(46, 52);
+    g.lineTo(42, 74); g.lineTo(66, 44); g.lineTo(50, 44);
+    g.closePath(); g.fill(); g.stroke();
+  } else if (kind === 'crate_arrow') {
+    // Eatventure crisp white downward triangle pointer with dark ink border
+    g.fillStyle = '#ffffff'; g.strokeStyle = ink; g.lineWidth = 6;
+    g.beginPath(); g.moveTo(16, 22); g.lineTo(80, 22); g.lineTo(48, 76); g.closePath();
+    g.fill(); g.stroke();
+  }
+  return PIXI.Texture.from(c);
+}
+
+function drawDashedRect(g, x, y, w, h, col = 0xffffff, alpha = 0.85, dash = 12, gap = 8, lineW = 3.5) {
+  g.lineStyle(lineW, col, alpha);
+  const segs = [
+    [x, y, x + w, y],
+    [x + w, y, x + w, y + h],
+    [x + w, y + h, x, y + h],
+    [x, y + h, x, y]
+  ];
+  segs.forEach(([x1, y1, x2, y2]) => {
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const dx = (x2 - x1) / dist, dy = (y2 - y1) / dist;
+    for (let d = 0; d < dist; d += dash + gap) {
+      const d2 = Math.min(dist, d + dash);
+      g.moveTo(x1 + dx * d, y1 + dy * d);
+      g.lineTo(x1 + dx * d2, y1 + dy * d2);
+    }
+  });
+}
+
 function preloadAll(onProgress) {
   const entries = Object.entries(ASSET_URIS);
   let loaded = 0;
@@ -844,9 +1044,22 @@ function preloadAll(onProgress) {
     textures.shadow = makeShadowTex();
     textures.sparkle = makeSparkleTex();
     textures.mist = makeMistTex();
+    textures.cloudPuff = makeCloudPuffTex();
+    textures.lightPillar = makeLightPillarTex();
     textures.ring = makeRingTex();
     textures.seatRing = makeSeatRingTex();
     textures.upBadge = makeUpBadgeTex();
+    textures.roleGold = makeRoleRingTex('#f59e0b', 'rgba(254, 240, 138, 0.36)', true);
+    textures.roleBlue = makeRoleRingTex('#0284c7', 'rgba(56, 189, 248, 0.28)', false);
+    textures.rolePink = makeRoleRingTex('#ec4899', 'rgba(244, 114, 182, 0.26)', false);
+    textures.rolePurple = makeRoleRingTex('#9333ea', 'rgba(192, 132, 252, 0.28)', false);
+    textures.roleCyan = makeRoleRingTex('#0891b2', 'rgba(34, 211, 238, 0.26)', false);
+    textures.flat_whiskey = makeFlatBubbleIcon('whiskey');
+    textures.flat_champagne = makeFlatBubbleIcon('champagne');
+    textures.flat_choice = makeFlatBubbleIcon('choice');
+    textures.flat_seal = makeFlatBubbleIcon('seal');
+    textures.flat_trouble = makeFlatBubbleIcon('trouble');
+    textures.flat_crate_arrow = makeFlatBubbleIcon('crate_arrow');
     textures.sunburstGold = makeSunburstTex('rgba(250, 204, 21, 0.56)');
     textures.sunburstPink = makeSunburstTex('rgba(244, 114, 182, 0.58)');
     textures.sunburstRed  = makeSunburstTex('rgba(248, 113, 113, 0.58)');
@@ -859,10 +1072,9 @@ function preloadAll(onProgress) {
 }
 
 // =========================================================================
-// 5. EATVENTURE-STYLE CIRCULAR PIE LOADER & TOY SPEECH BUBBLES
+// 5. EATVENTURE-STYLE CIRCULAR PIE LOADER & ZERO-NOISE SPEECH BUBBLES
 // =========================================================================
-// Exact Screenshot 3 Dark-Circle + Lime-Green Wedge Pie Loader!
-function drawActionPie(gfx, ratio, color = 0x84cc16, radius = 19) {
+function drawActionPie(gfx, ratio, color = 0x4ade80, radius = 17) {
   if (ratio <= 0.01 || ratio >= 1) {
     if (gfx.visible) { gfx.visible = false; gfx.clear(); gfx._pieKey = ''; }
     return;
@@ -874,8 +1086,8 @@ function drawActionPie(gfx, ratio, color = 0x84cc16, radius = 19) {
   gfx._pieKey = key;
 
   gfx.clear();
-  gfx.beginFill(0x1e293b, 0.92);
-  gfx.lineStyle(2.5, 0xffffff, 0.92);
+  gfx.beginFill(0x334155, 0.94);
+  gfx.lineStyle(2.5, 0x1e293b, 0.95);
   gfx.drawCircle(0, 0, radius);
   gfx.endFill();
 
@@ -884,77 +1096,104 @@ function drawActionPie(gfx, ratio, color = 0x84cc16, radius = 19) {
   gfx.lineStyle(0);
   gfx.beginFill(color, 1.0);
   gfx.moveTo(0, 0);
-  gfx.arc(0, 0, radius - 3, start, end);
+  gfx.arc(0, 0, radius - 2.6, start, end);
   gfx.lineTo(0, 0);
   gfx.endFill();
 }
 
 function makeCharNode(texKey, scale = 0.42, opts = {}) {
   const root = new PIXI.Container();
-  let halo = null, badge = null;
-
-  if (opts.isVip || opts.isGirl || opts.isMadam) {
-    halo = new PIXI.Sprite(opts.isGirl || opts.isMadam ? textures.sunburstPink : textures.sunburstGold);
-    halo.anchor.set(0.5); halo.y = -44; halo.scale.set(0.55);
-    halo.visible = Boolean(opts.isVip || opts.isMadam);
-    root.addChild(halo);
-  }
+  let halo = null, badge = null, roleRing = null, carrySprite = null;
 
   const shadow = new PIXI.Sprite(textures.shadow);
-  shadow.anchor.set(0.5); shadow.scale.set(0.68, 0.52); shadow.y = 3;
+  shadow.anchor.set(0.5); shadow.scale.set(0.76, 0.56); shadow.y = 3;
   root.addChild(shadow);
+
+  // Board-Game Pawn Base Role Ring (Instant role contrast against 3D floor!)
+  const ringMap = { gold: 'roleGold', blue: 'roleBlue', pink: 'rolePink', purple: 'rolePurple', cyan: 'roleCyan' };
+  if (opts.roleRing && textures[ringMap[opts.roleRing]]) {
+    roleRing = new PIXI.Sprite(textures[ringMap[opts.roleRing]]);
+    roleRing.anchor.set(0.5);
+    roleRing.scale.set(opts.roleRing === 'gold' ? 0.68 : 0.60);
+    roleRing.y = 2;
+    root.addChild(roleRing);
+  }
+
+  // VIP Guest: Eatventure Investor-Style Vertical Golden Light Pillar (Zero-text VIP signal!)
+  if (opts.isVip) {
+    halo = new PIXI.Sprite(textures.lightPillar);
+    halo.anchor.set(0.5, 0.92);
+    halo.y = 8;
+    halo.scale.set(0.86, 0.84);
+    halo.blendMode = PIXI.BLEND_MODES.ADD;
+    halo.visible = true;
+    root.addChild(halo);
+  } else if (opts.isGirl || opts.isMadam) {
+    halo = new PIXI.Sprite(textures.sunburstPink);
+    halo.anchor.set(0.5); halo.y = -44; halo.scale.set(0.46);
+    halo.visible = false;
+    root.addChild(halo);
+  }
 
   const sprite = new PIXI.Sprite(textures[texKey]);
   sprite.anchor.set(0.5, 0.94); sprite.scale.set(scale);
   root.addChild(sprite);
 
+  // Phase 2 In-Hand Oversized Carry Prop Socket (Whiskey / Champagne held right in front!)
+  if (opts.canCarry) {
+    carrySprite = new PIXI.Sprite(textures.icon_whiskey);
+    carrySprite.anchor.set(0.5, 0.65);
+    carrySprite.x = 12;
+    carrySprite.y = -34;
+    carrySprite.scale.set(0.36);
+    carrySprite.visible = false;
+    root.addChild(carrySprite);
+  }
+
   const workRing = new PIXI.Graphics();
-  workRing.x = 0; workRing.y = -Math.round(210 * scale) - 22;
+  workRing.x = 0; workRing.y = -Math.round(212 * scale) - 18;
   workRing.visible = false; workRing._pieKey = '';
   root.addChild(workRing);
 
-  if (opts.isVip) {
+  // Only show re-choice heart badge when girl is exiting_free (zero clutter on normal VIP!)
+  if (opts.isGirl) {
     badge = new PIXI.Container();
     badge.y = -Math.round(210 * scale) - 14;
-    const ring = new PIXI.Graphics();
-    ring.beginFill(0xffffff, 0.98); ring.lineStyle(3, 0x1e293b); ring.drawCircle(0, 0, 20); ring.endFill();
-    const seal = new PIXI.Sprite(textures.icon_seal); seal.anchor.set(0.5); seal.scale.set(0.24);
-    const x2 = new PIXI.Sprite(getEmoteTexture('x2', '#fde047', 12));
-    x2.anchor.set(0.5); x2.x = 16; x2.y = 12;
-    badge.addChild(ring, seal, x2);
-    root.addChild(badge);
-  } else if (opts.isGirl) {
-    badge = new PIXI.Container();
-    badge.y = -Math.round(210 * scale) - 16;
     badge.visible = false;
     const ring = new PIXI.Graphics();
-    ring.beginFill(0xffffff, 0.98); ring.lineStyle(3, 0xec4899); ring.drawCircle(0, 0, 20); ring.endFill();
-    const ic = new PIXI.Sprite(textures.icon_choice); ic.anchor.set(0.5); ic.scale.set(0.26);
+    ring.beginFill(0xffffff, 0.98); ring.lineStyle(3, 0x1e293b); ring.drawCircle(0, 0, 18); ring.endFill();
+    const ic = new PIXI.Sprite(textures.flat_choice); ic.anchor.set(0.5); ic.scale.set(0.30);
     badge.addChild(ring, ic);
     root.addChild(badge);
   }
 
   return {
-    root, shadow, sprite, workRing, baseScale: scale,
+    root, shadow, roleRing, sprite, carrySprite, workRing, baseScale: scale,
+    frontTexKey: texKey,
+    backTexKey: opts.backKey || null,
+    isVipPillar: Boolean(opts.isVip),
+    backFacing: false,
     facing: 1, smoothFacing: 1,
     animY: 0, animRot: 0, animSx: 1, animSy: 1,
+    wasMoving: false, settleTimer: 0,
+    carryPop: 0, spawnPop: opts.spawnPop ? 0.01 : 1,
     vx: 0, vy: 0, moveSpeed: 0, dustCd: 0,
     phaseSeed: Math.random() * 6.28,
     halo, badge
   };
 }
 
-// Exact Screenshot 3 Crisp White Speech Bubble + Dark Outline + Blue Count Badge!
+// Eatventure Zero-Noise Speech Bubble: Crisp White Circle + Bold Flat Icon + Count Pill!
 function makeActionBubble(x, y) {
   const c = new PIXI.Container();
   c.x = x; c.y = y; c.visible = false;
 
   const sunburst = new PIXI.Sprite(textures.sunburstGold);
-  sunburst.anchor.set(0.5); sunburst.scale.set(0.8);
+  sunburst.anchor.set(0.5); sunburst.scale.set(0.68); sunburst.visible = false;
   c.addChild(sunburst);
 
   const radar = new PIXI.Sprite(textures.ring);
-  radar.anchor.set(0.5); radar.y = -2;
+  radar.anchor.set(0.5); radar.y = -2; radar.visible = false;
   c.addChild(radar);
 
   const body = new PIXI.Graphics();
@@ -963,21 +1202,21 @@ function makeActionBubble(x, y) {
   const arc = new PIXI.Graphics();
   c.addChild(arc);
 
-  const icon = new PIXI.Sprite(textures.icon_choice);
-  icon.anchor.set(0.5); icon.scale.set(0.40); icon.y = -2;
+  const icon = new PIXI.Sprite(textures.flat_choice);
+  icon.anchor.set(0.5); icon.scale.set(0.46); icon.y = -2;
   c.addChild(icon);
 
   const numBadge = new PIXI.Container();
-  numBadge.x = 26; numBadge.y = 22; numBadge.visible = false;
+  numBadge.x = 20; numBadge.y = 17; numBadge.visible = false;
   const nbBg = new PIXI.Graphics();
-  const nbTxt = new PIXI.Text('1/2', { fontFamily: 'monospace', fontSize: 13, fontWeight: '900', fill: '#ffffff' });
+  const nbTxt = new PIXI.Text('1', { fontFamily: 'monospace', fontSize: 12.5, fontWeight: '900', fill: '#ffffff' });
   nbTxt.anchor.set(0.5);
   numBadge.addChild(nbBg, nbTxt);
   c.addChild(numBadge);
 
   const hand = new PIXI.Sprite(textures.icon_hand);
   hand.anchor.set(0.35, 0.2);
-  hand.x = 28; hand.y = 32; hand.scale.set(0.38); hand.rotation = -0.18;
+  hand.x = 24; hand.y = 26; hand.scale.set(0.34); hand.rotation = -0.18; hand.visible = false;
   c.addChild(hand);
 
   return {
@@ -1027,40 +1266,41 @@ function drawStraightTV(tvObj, active, karaokeLv, fever, animTime, seed) {
   tvObj.glow.alpha = (fever ? 0.48 : 0.22 + karaokeLv * 0.06) + Math.sin(animTime * 8 + seed) * 0.06;
 }
 
+// Eatventure Dashed Blueprint Slot + Clean Price Pill for Locked Rooms!
 function makeLockOverlay(room) {
   const c = new PIXI.Container();
   const { x, y, w, h } = room.rect;
   const dim = new PIXI.Graphics();
-  dim.beginFill(0x1e293b, 0.42);
-  dim.lineStyle(3, 0xffffff, 0.65);
-  dim.drawRoundedRect(x + 4, y + 4, w - 8, h - 8, 14);
+  dim.beginFill(0x1e293b, 0.24);
+  dim.drawRoundedRect(x + 8, y + 8, w - 16, h - 16, 14);
   dim.endFill();
+  drawDashedRect(dim, x + 12, y + 12, w - 24, h - 24, 0xffffff, 0.9, 14, 9, 3.5);
   c.addChild(dim);
 
   const cx = x + w / 2, cy = y + h / 2;
   const sunburst = new PIXI.Sprite(textures.sunburstGold);
   sunburst.anchor.set(0.5); sunburst.x = cx; sunburst.y = cy - 16;
-  sunburst.scale.set(0.95); sunburst.visible = false;
+  sunburst.scale.set(0.85); sunburst.visible = false;
   c.addChild(sunburst);
 
   const lockWrap = new PIXI.Container();
-  lockWrap.x = cx; lockWrap.y = cy - 16;
+  lockWrap.x = cx; lockWrap.y = cy - 18;
   const lockIcon = new PIXI.Sprite(textures.icon_lock);
-  lockIcon.anchor.set(0.5); lockIcon.scale.set(0.56);
+  lockIcon.anchor.set(0.5); lockIcon.scale.set(0.48);
   lockWrap.addChild(lockIcon); c.addChild(lockWrap);
 
-  const pill = new PIXI.Container(); pill.x = cx; pill.y = cy + 48;
+  const pill = new PIXI.Container(); pill.x = cx; pill.y = cy + 40;
   const pBg = new PIXI.Graphics();
   pBg.beginFill(0xffffff, 0.98); pBg.lineStyle(3, 0x1e293b, 1);
-  pBg.drawRoundedRect(-56, -20, 112, 40, 20); pBg.endFill();
-  const coin = new PIXI.Sprite(textures.icon_coin); coin.anchor.set(0.5); coin.scale.set(0.20); coin.x = -28;
-  const priceTxt = new PIXI.Text(String(room.lockCost), { fontFamily: 'monospace', fontSize: 19, fontWeight: '900', fill: '#0f172a' });
+  pBg.drawRoundedRect(-54, -19, 108, 38, 19); pBg.endFill();
+  const coin = new PIXI.Sprite(textures.icon_coin); coin.anchor.set(0.5); coin.scale.set(0.19); coin.x = -26;
+  const priceTxt = new PIXI.Text(formatCompact(room.lockCost), { fontFamily: 'monospace', fontSize: 18, fontWeight: '900', fill: '#dc2626' });
   priceTxt.anchor.set(0.5); priceTxt.x = 12; priceTxt.y = 1;
   pill.addChild(pBg, coin, priceTxt); c.addChild(pill);
 
-  const hand = new PIXI.Sprite(textures.icon_hand);
-  hand.anchor.set(0.35, 0.2); hand.x = cx + 40; hand.y = cy + 36;
-  hand.scale.set(0.38); hand.rotation = -0.2; hand.visible = false;
+  const hand = new PIXI.Sprite(textures.flat_crate_arrow);
+  hand.anchor.set(0.5, 1); hand.x = cx; hand.y = cy - 58;
+  hand.scale.set(0.46); hand.visible = false;
   c.addChild(hand);
 
   return { c, sunburst, lockWrap, priceTxt, hand, lastCanBuy: null };
@@ -1139,10 +1379,12 @@ function getStageGoalStats() {
   return { sum, total, pct: Math.min(1, sum / Math.max(1, total)), doneRooms, complete: sum >= total };
 }
 
-function createHostessEntity(idx) {
+function createHostessEntity(idx, spawnPop = false) {
   const style = GIRL_STYLES[idx % GIRL_STYLES.length];
   const slot = GIRL_LOUNGE_SLOTS[idx % GIRL_LOUNGE_SLOTS.length];
-  const node = makeCharNode(style.stand, 0.39, { isGirl: true });
+  const node = makeCharNode(style.stand, 0.39, {
+    isGirl: true, backKey: style.back, roleRing: 'pink', spawnPop
+  });
   node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = Math.round(slot.y);
   layers.entities.addChild(node.root);
 
@@ -1154,9 +1396,9 @@ function createHostessEntity(idx) {
   };
 }
 
-function createSalesEntity(idx) {
+function createSalesEntity(idx, spawnPop = false) {
   const slot = SALES_DESK_SLOTS[idx % SALES_DESK_SLOTS.length];
-  const node = makeCharNode('staff_sales', 0.42);
+  const node = makeCharNode('staff_sales', 0.42, { roleRing: 'cyan', spawnPop });
   node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = Math.round(slot.y);
   node.facing = 1;
   layers.entities.addChild(node.root);
@@ -1167,9 +1409,11 @@ function createSalesEntity(idx) {
   };
 }
 
-function createMadamEntity(idx) {
+function createMadamEntity(idx, spawnPop = false) {
   const slot = MADAM_PATROL_SLOTS[idx % MADAM_PATROL_SLOTS.length];
-  const node = makeCharNode('staff_madam', 0.42, { isMadam: true });
+  const node = makeCharNode('staff_madam', 0.42, {
+    isMadam: true, backKey: 'madam_back', roleRing: 'purple', spawnPop
+  });
   node.root.x = slot.x; node.root.y = slot.y; node.root.zIndex = Math.round(slot.y);
   layers.entities.addChild(node.root);
   return {
@@ -1192,6 +1436,7 @@ function createWorldState(stageIdx = metaState.stageIdx) {
   clearLayer(layers.vfx);
   clearLayer(layers.lights);
   clearLayer(layers.links);
+  if (layers.crates) clearLayer(layers.crates);
 
   const barGlow = new PIXI.Sprite(textures.glowAmber);
   barGlow.anchor.set(0.5); barGlow.x = layout.barGlowPos.x; barGlow.y = layout.barGlowPos.y;
@@ -1236,12 +1481,16 @@ function createWorldState(stageIdx = metaState.stageIdx) {
     const gTex = cfg.id % 4 === 0 ? textures.glowRose : cfg.id % 4 === 1 ? textures.glowCyan : cfg.id % 4 === 2 ? textures.glowAmber : textures.glowViolet;
     const glow = new PIXI.Sprite(gTex);
     glow.anchor.set(0.5); glow.x = cfg.rect.x + cfg.rect.w / 2; glow.y = cfg.rect.y + cfg.rect.h / 2;
-    glow.scale.set(0.95, 0.92); glow.alpha = isUnlocked ? 0.14 : 0; glow.visible = isUnlocked; glow.blendMode = PIXI.BLEND_MODES.ADD;
+    glow.scale.set(0.95, 0.92); glow.alpha = isUnlocked ? 0.12 : 0; glow.visible = isUnlocked; glow.blendMode = PIXI.BLEND_MODES.ADD;
     layers.lights.addChild(glow);
 
     const tv = makeStraightTV(cfg);
     tv.c.visible = isUnlocked;
     layers.tvs.addChild(tv.c);
+
+    // Subtle Eatventure Dashed Blueprint Slots for uninstalled room facilities
+    const blueprintGfx = new PIXI.Graphics();
+    layers.bars.addChild(blueprintGfx);
 
     // Physical Room Toy Props (Karaoke + Gold Speaker)
     const karaokeProp = new PIXI.Sprite(textures.prop_karaoke);
@@ -1258,14 +1507,9 @@ function createWorldState(stageIdx = metaState.stageIdx) {
     speakerProp.visible = false;
     layers.entities.addChild(speakerProp);
 
-    // Crisp Room Level Label above TV
-    const starTxt = new PIXI.Text(`${cfg.name} Lv.1`, {
-      fontFamily: 'sans-serif', fontSize: 12.5, fontWeight: '900',
-      fill: '#ffffff', stroke: '#1e293b', strokeThickness: 4
-    });
-    starTxt.anchor.set(0.5);
-    starTxt.x = cfg.tv.x + cfg.tv.w / 2; starTxt.y = cfg.tv.y - 12;
-    starTxt.visible = isUnlocked;
+    // Kept off-screen for zero text clutter above rooms (room lv shown cleanly in Popover!)
+    const starTxt = new PIXI.Text('', { fontFamily: 'sans-serif', fontSize: 11, fill: '#ffffff' });
+    starTxt.visible = false;
     layers.bars.addChild(starTxt);
 
     // Foreground Coffee Table Depth Cutout
@@ -1284,7 +1528,7 @@ function createWorldState(stageIdx = metaState.stageIdx) {
     const upBadge = new PIXI.Sprite(textures.upBadge);
     upBadge.anchor.set(0.5);
     upBadge.x = cfg.upBadgePos.x; upBadge.y = cfg.upBadgePos.y;
-    upBadge.scale.set(0.56);
+    upBadge.scale.set(0.52);
     upBadge.visible = false;
     layers.bubbles.addChild(upBadge);
 
@@ -1292,16 +1536,10 @@ function createWorldState(stageIdx = metaState.stageIdx) {
     emptySeatRing.anchor.set(0.5); emptySeatRing.visible = false;
     layers.bars.addChild(emptySeatRing);
 
+    // Disabled horizontal playBar (unified into single Eatventure Circular Pie!)
     const playBar = new PIXI.Container();
-    playBar.x = cfg.tv.x + 21; playBar.y = cfg.tv.y + cfg.tv.h + 6;
     playBar.visible = false;
-    const pbBg = new PIXI.Sprite(PIXI.Texture.WHITE);
-    pbBg.width = 68; pbBg.height = 7; pbBg.tint = 0x1e293b; pbBg.alpha = 0.9;
-    const pbFill = new PIXI.Sprite(PIXI.Texture.WHITE);
-    pbFill.x = 1; pbFill.y = 1; pbFill.width = 1; pbFill.height = 5; pbFill.tint = 0x84cc16; pbFill.alpha = 1;
-    playBar.addChild(pbBg, pbFill);
-    playBar.fill = pbFill;
-    layers.bars.addChild(playBar);
+    playBar.fill = { width: 1, tint: 0x4ade80 };
 
     const rolePie = new PIXI.Graphics();
     rolePie.visible = false; rolePie._pieKey = '';
@@ -1318,6 +1556,7 @@ function createWorldState(stageIdx = metaState.stageIdx) {
       ...cfg,
       inStage,
       unlocked: isUnlocked,
+      unlocking: false,
       lv: isUnlocked ? 1 : 0,
       state: 'empty',
       guest: null,
@@ -1329,7 +1568,7 @@ function createWorldState(stageIdx = metaState.stageIdx) {
       timer: 0, maxTimer: 0,
       eventTimer: 0, maxEventTimer: 0,
       champagneTaps: 0, billAmount: 0, drinksServed: 0,
-      glow, tv, karaokeProp, speakerProp, starTxt,
+      glow, tv, blueprintGfx, karaokeProp, speakerProp, starTxt,
       tableFg, tableDrink, upBadge, emptySeatRing, playBar, rolePie, bubble, lockOverlay
     };
   });
@@ -1338,16 +1577,20 @@ function createWorldState(stageIdx = metaState.stageIdx) {
   linkGfx._hadLink = false;
   layers.links.addChild(linkGfx);
 
-  const lucyNode = makeCharNode('lucy_idle', 0.44);
+  const lucyNode = makeCharNode('lucy_idle', 0.44, {
+    backKey: 'lucy_back', roleRing: 'gold', canCarry: true
+  });
   lucyNode.root.x = WP.HALL_TOP.x; lucyNode.root.y = WP.HALL_TOP.y; lucyNode.root.zIndex = Math.round(lucyNode.root.y);
   layers.entities.addChild(lucyNode.root);
 
-  const wNode = makeCharNode('waiter', 0.42);
-  wNode.root.x = WP.BAR.x; wNode.root.y = WP.BAR.y; wNode.root.zIndex = Math.round(wNode.root.y);
+  const wNode = makeCharNode('waiter_idle', 0.42, {
+    backKey: 'waiter_back', roleRing: 'blue', canCarry: true
+  });
+  wNode.root.x = WP.BAR.x - 24; wNode.root.y = WP.BAR.y; wNode.root.zIndex = Math.round(wNode.root.y);
   layers.entities.addChild(wNode.root);
 
   const initGirls = stage.id === 0 ? 2 : 3;
-  const girls = Array.from({ length: initGirls }, (_, i) => createHostessEntity(i));
+  const girls = Array.from({ length: initGirls }, (_, i) => createHostessEntity(i, false));
   const startCash = Math.round(stage.startCash * (1 + metaState.research.startCash * 0.50));
 
   return {
@@ -1373,18 +1616,20 @@ function createWorldState(stageIdx = metaState.stageIdx) {
     waiting: [], walkingGuests: [], girls,
     lucy: {
       node: lucyNode, x: WP.HALL_TOP.x, y: WP.HALL_TOP.y,
-      zone: 'HALL', path: [], walkPhase: 0, carryingDrink: false, idleZTimer: 0,
-      busyTimer: 0, busyMax: stage.baseServeDur, busyKind: 'serve', busyColor: 0x84cc16,
+      zone: 'HALL', path: [], walkPhase: 0, carryingDrink: false, carryingItem: null, idleZTimer: 0,
+      busyTimer: 0, busyMax: stage.baseServeDur, busyKind: 'serve', busyColor: 0x4ade80,
       pendingRoomId: undefined, task: null, priorityQueue: []
     },
     waiters: [{
-      node: wNode, x: WP.BAR.x, y: WP.BAR.y,
-      zone: 'BAR', path: [], walkPhase: 0, idleZTimer: 0.8,
-      busyTimer: 0, busyMax: stage.baseServeDur, busyKind: 'serve', busyColor: 0x84cc16,
+      node: wNode, x: WP.BAR.x - 24, y: WP.BAR.y,
+      zone: 'BAR', path: [], walkPhase: 0, carryingDrink: false, carryingItem: null, idleZTimer: 0.8,
+      busyTimer: 0, busyMax: stage.baseServeDur, busyKind: 'serve', busyColor: 0x4ade80,
       pendingRoomId: undefined, task: null
     }],
     salesTeam: [],
     madams: [],
+    crates: [],
+    pendingCrates: {},
     vfxList: [], coins: [], floats: [], stamps: []
   };
 }
@@ -1393,26 +1638,30 @@ function syncFacilityVisuals() {
   if (!game) return;
   game.valetProp.visible = game.facilities.valet > 0;
   game.lightRigProp.visible = game.facilities.lighting > 0;
-  const goalLv = getRoomMaxLv();
+  const st = game.stage;
+  const pend = game.pendingCrates || {};
   game.rooms.forEach((r) => {
     r.tableFg.visible = true;
     r.karaokeProp.visible = r.unlocked && game.facilities.karaoke > 0;
     r.speakerProp.visible = r.unlocked && game.facilities.speaker > 0;
-    if (r.unlocked) {
-      r.starTxt.visible = true;
-      const isMax = r.lv >= goalLv;
-      const stars = isMax ? ' MAX' : (r.lv >= 15 ? ' ★★' : r.lv >= 5 ? ' ★' : '');
-      const label = `${r.name} Lv.${r.lv}${stars}`;
-      if (r.starTxt.text !== label) r.starTxt.text = label;
-    } else {
-      r.starTxt.visible = false;
+    r.starTxt.visible = false;
+    if (r.blueprintGfx) {
+      r.blueprintGfx.clear();
+      if (r.unlocked && st) {
+        if (st.allowKaraoke && game.facilities.karaoke === 0 && !pend.fac_karaoke) {
+          drawDashedRect(r.blueprintGfx, r.karaokePos.x - 18, r.karaokePos.y - 26, 36, 26, 0xffffff, 0.52, 6, 5, 2.2);
+        }
+        if (st.allowSpeaker && game.facilities.speaker === 0 && !pend.fac_speaker) {
+          drawDashedRect(r.blueprintGfx, r.speakerPos.x - 16, r.speakerPos.y - 24, 32, 24, 0xffffff, 0.52, 6, 5, 2.2);
+        }
+      }
     }
     refreshTableDrink(r);
   });
 }
 
 // =========================================================================
-// 7. POOLED, ZERO-LEAK JUICY VISUAL EFFECTS
+// 7. POOLED, ZERO-LEAK JUICY VISUAL EFFECTS + EATVENTURE CRATE UNBOXING
 // =========================================================================
 function triggerShake(power = 6, dur = 0.20) {
   game.shakePower = Math.max(game.shakePower, power);
@@ -1436,6 +1685,75 @@ function spawnSparkles(x, y, tint = 0xfbbf24, count = 12) {
     layers.vfx.addChild(sp);
     game.vfxList.push({ sprite: sp, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 55, vr: (Math.random() - 0.5) * 9, life: 0.45 + Math.random() * 0.26, maxLife: 0.72, baseScale: sc });
   }
+}
+
+// Eatventure Signature White Low-Poly Puff Cloud Explosion on Crate Unbox!
+function spawnSmokePoof(x, y, count = 10) {
+  const roomLeft = MAX_VFX - game.vfxList.length;
+  if (roomLeft <= 0) return;
+  const n = Math.min(count, roomLeft, 12);
+  for (let i = 0; i < n; i++) {
+    const sp = acquireSprite(textures.cloudPuff);
+    const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.35;
+    const spd = 52 + Math.random() * 88;
+    const sc = 0.52 + Math.random() * 0.42;
+    sp.x = x + Math.cos(ang) * 10;
+    sp.y = y + Math.sin(ang) * 8;
+    sp.scale.set(sc * 0.45);
+    sp.alpha = 0.98;
+    layers.vfx.addChild(sp);
+    game.vfxList.push({
+      sprite: sp,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 26,
+      vr: (Math.random() - 0.5) * 3.5,
+      life: 0.42 + Math.random() * 0.14,
+      maxLife: 0.54,
+      baseScale: sc,
+      puff: true
+    });
+  }
+}
+
+// Eatventure Coin Fountain Pop on Every Drink Delivery & Bill!
+function spawnCoinFountain(x, y, count = 5) {
+  const roomLeft = MAX_VFX - game.vfxList.length;
+  if (roomLeft <= 0) return;
+  const n = Math.min(count, roomLeft, 8);
+  for (let i = 0; i < n; i++) {
+    const sp = acquireSprite(textures.icon_coin);
+    sp.x = x + (Math.random() - 0.5) * 18;
+    sp.y = y - 10;
+    const sc = 0.20 + Math.random() * 0.05;
+    sp.scale.set(sc);
+    layers.vfx.addChild(sp);
+    game.vfxList.push({
+      sprite: sp,
+      vx: (Math.random() - 0.5) * 125,
+      vy: -135 - Math.random() * 85,
+      vr: (Math.random() - 0.5) * 10,
+      life: 0.52 + Math.random() * 0.15,
+      maxLife: 0.65,
+      baseScale: sc,
+      coinPop: true
+    });
+  }
+}
+
+// Eatventure 3-Step Cascading "z -> Z -> Z" Idle Sleep Animation!
+function spawnSleepZzz(x, y) {
+  const tiers = [
+    { ch: 'z', sz: 13, ox: 2,  oy: -30, vy: -24, life: 0.72 },
+    { ch: 'Z', sz: 16, ox: 11, oy: -44, vy: -27, life: 0.88 },
+    { ch: 'Z', sz: 19, ox: 20, oy: -60, vy: -30, life: 1.04 }
+  ];
+  tiers.forEach((tr) => {
+    if (game.floats.length >= MAX_FLOATS) return;
+    const sp = acquireSprite(getEmoteTexture(tr.ch, '#ffffff', tr.sz));
+    sp.x = x + tr.ox; sp.y = y + tr.oy;
+    layers.vfx.addChild(sp);
+    game.floats.push({ sprite: sp, vy: tr.vy, life: tr.life, maxLife: tr.life, sway: tr.ox * 0.2, isOwnedText: false });
+  });
 }
 
 function spawnShockwave(x, y, color = 0x38bdf8, maxScale = 3.6) {
@@ -1482,7 +1800,7 @@ function spawnCoinMagnet(x, y, count = 8, isDiamond = false) {
   }
 }
 
-function spawnNumPop(x, y, text, color = '#fde047', size = 27) {
+function spawnNumPop(x, y, text, color = '#fde047', size = 24) {
   if (game.floats.length >= MAX_FLOATS) {
     const oldest = game.floats.shift();
     if (oldest) {
@@ -1492,10 +1810,10 @@ function spawnNumPop(x, y, text, color = '#fde047', size = 27) {
   }
   const t = new PIXI.Text(text, {
     fontFamily: 'monospace', fontSize: size, fontWeight: '900',
-    fill: color, stroke: '#1e293b', strokeThickness: 5.5
+    fill: color, stroke: '#1e293b', strokeThickness: 5
   });
   t.anchor.set(0.5); t.x = x; t.y = y; layers.vfx.addChild(t);
-  game.floats.push({ sprite: t, vy: -68, life: 1.0, maxLife: 1.0, isOwnedText: true });
+  game.floats.push({ sprite: t, vy: -64, life: 0.95, maxLife: 0.95, isOwnedText: true });
 }
 
 function spawnSealStamp(x, y) {
@@ -1520,70 +1838,198 @@ function spawnStepDust(x, y) {
   });
 }
 
+// Phase 2 Interactive VIP Gift Crate Drop -> Tap -> White Smoke Poof Unboxing!
+function spawnCrate(x, y, onUnbox, opts = {}) {
+  if (!game || !layers.crates) { if (onUnbox) onUnbox(); return null; }
+  const c = new PIXI.Container();
+  c.x = x; c.y = y;
+  c.zIndex = Math.round(y) + 20;
+
+  const sh = new PIXI.Sprite(textures.shadow);
+  sh.anchor.set(0.5); sh.scale.set(0.86, 0.62); sh.y = 4;
+  c.addChild(sh);
+
+  const box = new PIXI.Sprite(textures.crate_vip || textures.icon_lock);
+  box.anchor.set(0.5, 0.88);
+  const bScale = opts.big ? 0.62 : 0.48;
+  box.scale.set(bScale);
+  box.y = -95;
+  c.addChild(box);
+
+  const arrow = new PIXI.Sprite(textures.flat_crate_arrow);
+  arrow.anchor.set(0.5, 1);
+  arrow.y = opts.big ? -96 : -78;
+  arrow.scale.set(0.46);
+  c.addChild(arrow);
+
+  layers.crates.addChild(c);
+  const crate = {
+    uid: nextUid++, c, sh, box, arrow,
+    x, y, bScale, dropT: 0, age: 0,
+    onUnbox, opened: false
+  };
+  game.crates.push(crate);
+  AudioEngine.play('tap');
+  return crate;
+}
+
+function openCrate(crate) {
+  if (!crate || crate.opened) return false;
+  crate.opened = true;
+  const idx = game.crates.indexOf(crate);
+  if (idx >= 0) game.crates.splice(idx, 1);
+  destroyDisplayTree(crate.c);
+
+  spawnSmokePoof(crate.x, crate.y - 16, 11);
+  spawnSparkles(crate.x, crate.y - 20, 0xfde047, 10);
+  AudioEngine.play('pop');
+  triggerShake(4.2, 0.14);
+  if (crate.onUnbox) crate.onUnbox();
+  return true;
+}
+
+function openAllCrates() {
+  if (!game || !game.crates.length) return;
+  const list = game.crates.slice();
+  list.forEach((cr) => openCrate(cr));
+}
+
+function updateCrates(dt) {
+  if (!game || !game.crates.length) return;
+  for (let i = game.crates.length - 1; i >= 0; i--) {
+    const cr = game.crates[i];
+    cr.age += dt;
+    if (cr.dropT < 1) {
+      cr.dropT = Math.min(1, cr.dropT + dt * 3.4);
+      const t = cr.dropT;
+      // Snappy gravity drop with elastic bounce on ground impact
+      let offsetY = 0, sx = 1, sy = 1;
+      if (t < 0.58) {
+        const p = t / 0.58;
+        offsetY = -95 * (1 - p * p);
+      } else {
+        const b = (t - 0.58) / 0.42;
+        const bounce = Math.abs(Math.sin(b * Math.PI)) * (1 - b);
+        offsetY = -18 * bounce;
+        sx = 1 + (1 - b) * 0.16 * Math.cos(b * Math.PI * 2);
+        sy = 1 - (1 - b) * 0.14 * Math.cos(b * Math.PI * 2);
+      }
+      cr.box.y = offsetY;
+      cr.box.scale.set(cr.bScale * sx, cr.bScale * sy);
+      cr.sh.scale.set(0.86 - Math.min(0.4, Math.abs(offsetY) / 240), 0.62 - Math.min(0.28, Math.abs(offsetY) / 340));
+    } else {
+      const wig = Math.sin(game.animTime * 6.2 + cr.uid);
+      const pulse = Math.abs(Math.sin(game.animTime * 3.8 + cr.uid));
+      cr.box.y = -pulse * 3;
+      cr.box.rotation = wig * 0.055;
+      cr.box.scale.set(cr.bScale * (1 + (1 - pulse) * 0.04), cr.bScale * (1 + pulse * 0.045));
+    }
+    const bob = Math.abs(Math.sin(game.animTime * 6.5 + cr.uid)) * 10;
+    cr.arrow.y = (cr.bScale > 0.55 ? -96 : -78) - bob;
+  }
+}
+
 // =========================================================================
-// 8. SMOOTH TOY CHARACTER ANIMATION & NATURAL CORNER-STEERING PATHING
+// 8. EATVENTURE WADDLE ANIMATION, 4-WAY FACING & IN-HAND CARRY PROP ENGINE
 // =========================================================================
-function animateChar(node, isMoving, walkPhase, animTime, isLucy, carryingDrink, isWorking = false) {
+function animateChar(node, isMoving, walkPhase, animTime, isLucy, carryingItem, isWorking = false) {
   const base = node.baseScale;
   const dt = (game && game.lastDt) ? game.lastDt : (1 / 60);
 
-  // Zero-flicker Lucy posture texture (NO rapid walk-frame silhouette jitter!)
-  if (isLucy) {
-    const targetTex = carryingDrink ? textures.lucy_serve : textures.lucy_idle;
-    if (node.sprite.texture !== targetTex) node.sprite.texture = targetTex;
+  // 1. 4-Way Front / Back Texture Switching (Zero-flicker turnaround!)
+  const useBack = Boolean(node.backFacing && node.backTexKey && textures[node.backTexKey]);
+  const targetKey = useBack ? node.backTexKey : node.frontTexKey;
+  if (targetKey && textures[targetKey] && node.sprite.texture !== textures[targetKey]) {
+    node.sprite.texture = textures[targetKey];
   }
-  if (node.halo && node.halo.visible) node.halo.rotation += dt * 1.8;
+
+  // 2. VIP Vertical Golden Light Pillar shimmer OR Hostess Re-choice Halo
+  if (node.halo && node.halo.visible) {
+    if (node.isVipPillar) {
+      node.halo.alpha = 0.72 + Math.sin(animTime * 4.4 + (node.phaseSeed || 0)) * 0.22;
+      node.halo.scale.x = 0.84 + Math.sin(animTime * 3.1 + (node.phaseSeed || 0)) * 0.05;
+    } else {
+      node.halo.rotation += dt * 1.8;
+    }
+  }
   if (node.badge && node.badge.visible) {
     const beat = 1 + Math.sin(animTime * 8) * 0.08;
     node.badge.scale.set(beat);
   }
+  if (node.roleRing) {
+    const rPulse = isWorking ? 1 + Math.sin(animTime * 10) * 0.06 : 1;
+    const baseRing = node.roleRing.texture === textures.roleGold ? 0.68 : 0.60;
+    node.roleRing.scale.set(baseRing * rPulse);
+  }
 
-  // Smooth horizontal pivot instead of jarring 1-frame mirror flip
+  // 3. Track arrival settle bounce (juicy Eatventure elastic pop-stop!)
+  if (node.wasMoving && !isMoving) node.settleTimer = 0.20;
+  node.wasMoving = isMoving;
+  if (node.settleTimer > 0) node.settleTimer = Math.max(0, node.settleTimer - dt);
+
+  // Crate-unbox elastic spawn pop-in
+  let popMul = 1;
+  if (node.spawnPop < 1) {
+    node.spawnPop = Math.min(1, node.spawnPop + dt * 3.8);
+    const p = node.spawnPop;
+    popMul = p < 0.7 ? (0.25 + (p / 0.7) * 0.92) : (1.17 - ((p - 0.7) / 0.3) * 0.17);
+  }
+
+  // 4. Smooth horizontal pivot
   const faceTarget = node.facing >= 0 ? 1 : -1;
-  node.smoothFacing += (faceTarget - node.smoothFacing) * Math.min(1, dt * 12);
-  if (Math.abs(node.smoothFacing) < 0.22) node.smoothFacing = faceTarget * 0.22;
+  node.smoothFacing += (faceTarget - node.smoothFacing) * Math.min(1, dt * 15);
+  if (Math.abs(node.smoothFacing) < 0.24) node.smoothFacing = faceTarget * 0.24;
 
   let targetY = 0, targetRot = 0, targetSx = 1, targetSy = 1;
-  let targetShX = 0.68, targetShY = 0.52;
+  let targetShX = 0.76, targetShY = 0.56;
 
   if (isMoving) {
     const hop = Math.abs(Math.sin(walkPhase));
     const stride = Math.sin(walkPhase);
-    const spdFactor = Math.min(1.25, Math.max(0.75, (node.moveSpeed || 200) / 230));
-    targetY = -hop * (3.4 + spdFactor * 1.1);
-    const lean = Math.max(-0.042, Math.min(0.042, (node.vx || 0) / 6200));
-    targetRot = stride * 0.068 + lean;
-    targetSx = 1 + (1 - hop) * 0.026;
-    targetSy = 1 + hop * 0.040;
-    targetShX = 0.68 - hop * 0.07;
-    targetShY = 0.52 - hop * 0.05;
+    const spdFactor = Math.min(1.3, Math.max(0.8, (node.moveSpeed || 200) / 220));
+    // Exaggerated Eatventure Penguin-Waddle + Crisp Vertical Toy Hop!
+    targetY = -hop * (8.6 + spdFactor * 2.2);
+    const lean = Math.max(-0.06, Math.min(0.06, (node.vx || 0) / 4600));
+    targetRot = stride * 0.165 + lean;
+    // Plant = wide squash (1.08 / 0.92), Apex = tall stretch (0.94 / 1.07)
+    targetSx = 1 + (1 - hop * 2) * 0.065;
+    targetSy = 1 + (hop * 2 - 1) * 0.072;
+    targetShX = 0.76 - hop * 0.18;
+    targetShY = 0.56 - hop * 0.13;
 
-    if ((node.moveSpeed || 0) > 235) {
+    if ((node.moveSpeed || 0) > 210) {
       node.dustCd = (node.dustCd || 0) - dt;
       if (node.dustCd <= 0) {
-        node.dustCd = 0.23;
+        node.dustCd = 0.20;
         spawnStepDust(node.root.x, node.root.y);
       }
     }
   } else if (isWorking) {
-    const wWave = Math.sin(animTime * 11.2 + (node.phaseSeed || 0));
+    const wWave = Math.sin(animTime * 13.5 + (node.phaseSeed || 0));
     const wHop = Math.abs(wWave);
-    targetY = -wHop * 2.8;
-    targetRot = wWave * 0.052;
-    targetSx = 1 + wWave * 0.024;
-    targetSy = 1 - wWave * 0.024;
-    targetShX = 0.68 - wHop * 0.04;
-    targetShY = 0.52 - wHop * 0.03;
+    targetY = -wHop * 4.2;
+    targetRot = wWave * 0.09;
+    targetSx = 1 + wWave * 0.036;
+    targetSy = 1 - wWave * 0.036;
+    targetShX = 0.76 - wHop * 0.06;
+    targetShY = 0.56 - wHop * 0.04;
+  } else if (node.settleTimer > 0) {
+    const p = node.settleTimer / 0.20;
+    const sw = Math.sin((1 - p) * Math.PI * 2.2) * p;
+    targetY = 0;
+    targetRot = 0;
+    targetSx = 1 + sw * 0.11;
+    targetSy = 1 - sw * 0.11;
   } else {
     const seed = node.phaseSeed || (node.root.x * 0.05);
     const b = Math.sin(animTime * 3.1 + seed);
     targetY = 0;
-    targetRot = Math.sin(animTime * 1.9 + seed) * 0.012;
-    targetSx = 1 + b * 0.015;
-    targetSy = 1 - b * 0.015;
+    targetRot = Math.sin(animTime * 1.9 + seed) * 0.015;
+    targetSx = 1 + b * 0.018;
+    targetSy = 1 - b * 0.018;
   }
 
-  const damp = Math.min(1, dt * 14);
+  const damp = Math.min(1, dt * 18);
   node.animY += (targetY - node.animY) * damp;
   node.animRot += (targetRot - node.animRot) * damp;
   node.animSx += (targetSx - node.animSx) * damp;
@@ -1591,8 +2037,34 @@ function animateChar(node, isMoving, walkPhase, animTime, isLucy, carryingDrink,
 
   node.sprite.y = node.animY;
   node.sprite.rotation = node.animRot;
-  node.sprite.scale.set(node.smoothFacing * base * node.animSx, base * node.animSy);
-  node.shadow.scale.set(targetShX, targetShY);
+  node.sprite.scale.set(node.smoothFacing * base * node.animSx * popMul, base * node.animSy * popMul);
+  node.shadow.scale.set(targetShX * popMul, targetShY * popMul);
+
+  // 5. Phase 2 In-Hand Oversized Carry Prop Socket (held right in front of Lucy & Waiters!)
+  if (node.carrySprite) {
+    const hasItem = Boolean(carryingItem);
+    if (hasItem) {
+      const propTex = (carryingItem === 'champagne' && textures.prop_champagne) ? textures.prop_champagne : textures.icon_whiskey;
+      if (node.carrySprite.texture !== propTex) node.carrySprite.texture = propTex;
+      if (!node.carrySprite.visible) { node.carrySprite.visible = true; node.carryPop = 0.01; }
+      if (node.carryPop < 1) node.carryPop = Math.min(1, node.carryPop + dt * 5.2);
+      const cp = node.carryPop;
+      const cPop = cp < 0.65 ? (0.3 + (cp / 0.65) * 0.88) : (1.18 - ((cp - 0.65) / 0.35) * 0.18);
+      const cScale = (carryingItem === 'champagne' ? 0.40 : 0.37) * cPop * popMul;
+      node.carrySprite.x = (useBack ? 0 : node.smoothFacing * 10);
+      node.carrySprite.y = node.animY + (useBack ? -48 : -34);
+      node.carrySprite.rotation = node.animRot * 1.15;
+      node.carrySprite.scale.set(cScale);
+      // Place carry prop behind body when walking north (back-view), in front when walking south/side!
+      const spIdx = node.root.getChildIndex(node.sprite);
+      const cIdx = node.root.getChildIndex(node.carrySprite);
+      if (useBack && cIdx > spIdx) node.root.setChildIndex(node.carrySprite, spIdx);
+      else if (!useBack && cIdx < spIdx) node.root.setChildIndex(node.carrySprite, spIdx);
+    } else if (node.carrySprite.visible) {
+      node.carrySprite.visible = false;
+      node.carryPop = 0;
+    }
+  }
 }
 
 function followPath(ent, speed, dt) {
@@ -1631,7 +2103,7 @@ function followPath(ent, speed, dt) {
   }
 
   if (totalMoved > 0.01) {
-    ent.walkPhase += totalMoved * 0.085;
+    ent.walkPhase += totalMoved * 0.115;
     const invDt = dt > 0.001 ? 1 / dt : 60;
     const lMag = Math.hypot(lastDx, lastDy) || 1;
     const curVx = (lastDx / lMag) * speed;
@@ -1640,6 +2112,9 @@ function followPath(ent, speed, dt) {
     ent.node.vy = (ent.node.vy || 0) * 0.55 + curVy * 0.45;
     ent.node.moveSpeed = totalMoved * invDt;
     if (Math.abs(lastDx) > 8) ent.node.facing = lastDx > 0 ? 1 : -1;
+    // 4-Way Front / Back Facing Hysteresis (walking UP -> Back View, walking DOWN -> Front View!)
+    if (ent.node.vy < -28) ent.node.backFacing = true;
+    else if (ent.node.vy > 22) ent.node.backFacing = false;
   } else {
     ent.node.vx = 0; ent.node.vy = 0; ent.node.moveSpeed = 0;
   }
@@ -1669,7 +2144,7 @@ function spawnMaleGuest(forceVip = false, forcedIndex = -1) {
   else if (roll < 0.88) type = MALE_GUEST_CATALOG[2];
   else type = MALE_GUEST_CATALOG[3];
 
-  const node = makeCharNode(type.key, type.isVip ? 0.44 : 0.41, { isVip: type.isVip });
+  const node = makeCharNode(type.key, type.isVip ? 0.44 : 0.41, { isVip: type.isVip, backKey: type.backKey });
   node.root.x = WP.ENTRANCE.x; node.root.y = WP.ENTRANCE.y; node.root.zIndex = Math.round(node.root.y);
   layers.entities.addChild(node.root);
 
@@ -1827,8 +2302,10 @@ function seatGirlInRoom(girl, room, isRechoiceBonus) {
   girl.freeTimer = 0;
   girl.node.halo.visible = false;
   girl.node.badge.visible = false;
+  girl.node.backFacing = false;
   girl.node.sprite.texture = textures[girl.style.seat];
   girl.node.shadow.visible = false;
+  if (girl.node.roleRing) girl.node.roleRing.visible = false;
   girl.node.facing = st.flip;
   girl.node.root.x = st.x;
   girl.node.root.y = st.y;
@@ -1845,11 +2322,12 @@ function seatGirlInRoom(girl, room, isRechoiceBonus) {
     addFever(22);
     AudioEngine.play('rechoice');
     triggerShake(5, 0.18);
-    spawnShockwave(st.x, st.y - 28, 0xec4899, 3.6);
-    spawnSparkles(st.x, st.y - 28, 0xfbbf24, 16);
+    spawnShockwave(st.x, st.y - 28, 0xec4899, 3.4);
+    spawnSparkles(st.x, st.y - 28, 0xfbbf24, 14);
+    spawnCoinFountain(st.x, st.y - 24, 6);
     spawnEmote(st.x, st.y - 18, '♥♥', '#f472b6', 24);
-    spawnCoinMagnet(st.x, st.y - 28, 8);
-    spawnNumPop(room.tablePos.x, room.tablePos.y - 52, `+${bonus}`, '#f9a8d4', 26);
+    spawnCoinMagnet(st.x, st.y - 28, 7);
+    spawnNumPop(room.tablePos.x, room.tablePos.y - 52, `+${formatCompact(bonus)}`, '#f9a8d4', 24);
     syncHudDom(false);
   }
 }
@@ -1871,14 +2349,16 @@ function triggerRechoiceForRoom(room, specificGirl = null) {
   girl.freeTimer = 0;
   girl.node.halo.visible = true;
   girl.node.badge.visible = false;
+  girl.node.backFacing = false;
   girl.node.sprite.texture = textures[girl.style.stand];
   girl.node.shadow.visible = true;
+  if (girl.node.roleRing) girl.node.roleRing.visible = true;
   const targetSeat = room.girlSeats[room.assignedGirls.length] || room.servePos;
   girl.path = buildPath(girl.zone, room.id, room, targetSeat);
   room.choiceGirls = [girl];
 
   AudioEngine.play('heart');
-  spawnShockwave(girl.x, girl.y - 28, 0xec4899, 2.6);
+  spawnShockwave(girl.x, girl.y - 28, 0xec4899, 2.4);
   return true;
 }
 
@@ -1886,8 +2366,10 @@ function sendGirlHome(girl) {
   girl.state = 'returning';
   girl.roomId = null; girl.seatIdx = -1; girl.freeTimer = 0;
   girl.node.halo.visible = false; girl.node.badge.visible = false;
+  girl.node.backFacing = false;
   girl.node.sprite.texture = textures[girl.style.stand];
   girl.node.shadow.visible = true;
+  if (girl.node.roleRing) girl.node.roleRing.visible = true;
   girl.path = buildPath(girl.zone, 'GIRL_HUB', null, girl.homeSlot);
 }
 
@@ -1898,8 +2380,10 @@ function releaseRoomGirls(room) {
 
   released.forEach((girl, idx) => {
     girl.roomId = null; girl.seatIdx = -1;
+    girl.node.backFacing = false;
     girl.node.sprite.texture = textures[girl.style.stand];
     girl.node.shadow.visible = true;
+    if (girl.node.roleRing) girl.node.roleRing.visible = true;
 
     if (hasPartialRoom || game.upgrades.openRooms >= 2) {
       girl.state = 'exiting_free';
@@ -1922,22 +2406,25 @@ function updateGirls(dt) {
   const spd = (295 + (game.facilities.liquor - 1) * 34) * (game.feverTimer > 0 ? 1.55 : 1);
   game.girls.forEach((g) => {
     if (g.state === 'idle') {
-      animateChar(g.node, false, g.walkPhase, game.animTime, false, false);
+      g.node.backFacing = false;
+      animateChar(g.node, false, g.walkPhase, game.animTime, false, null);
     } else if (g.state === 'to_choice') {
       const done = followPath(g, spd, dt);
-      animateChar(g.node, !done, g.walkPhase, game.animTime, false, false);
+      animateChar(g.node, !done, g.walkPhase, game.animTime, false, null);
       if (done) {
         g.state = 'posing'; g.zone = g.roomId;
+        g.node.backFacing = false;
         g.node.facing = (g.roomId % 2 === 0) ? -1 : 1;
+        g.node.sprite.texture = textures[g.style.stand];
       }
     } else if (g.state === 'posing') {
-      const hop = Math.abs(Math.sin(game.animTime * 6.2 + g.uid));
-      g.node.sprite.y = -hop * 3.4;
-      g.node.sprite.rotation = Math.sin(game.animTime * 6.2 + g.uid) * 0.052;
-      g.node.sprite.scale.set(g.node.facing * g.node.baseScale * (1 + (1 - hop) * 0.018), g.node.baseScale * (1 + hop * 0.025));
+      const hop = Math.abs(Math.sin(game.animTime * 6.8 + g.uid));
+      g.node.sprite.y = -hop * 5.2;
+      g.node.sprite.rotation = Math.sin(game.animTime * 6.8 + g.uid) * 0.085;
+      g.node.sprite.scale.set(g.node.facing * g.node.baseScale * (1 + (1 - hop) * 0.03), g.node.baseScale * (1 + hop * 0.04));
     } else if (g.state === 'to_rechoice') {
       const done = followPath(g, spd * 1.32, dt);
-      animateChar(g.node, !done, g.walkPhase, game.animTime, false, false);
+      animateChar(g.node, !done, g.walkPhase, game.animTime, false, null);
       if (Math.random() < 0.22) spawnSparkles(g.x, g.y - 10, 0xf472b6, 1);
       if (done) {
         const room = game.rooms[g.roomId];
@@ -1955,21 +2442,22 @@ function updateGirls(dt) {
       g.node.sprite.y = -Math.abs(groove) * 1.4;
     } else if (g.state === 'exiting_free') {
       const arrivedHall = followPath(g, spd, dt);
-      animateChar(g.node, !arrivedHall, g.walkPhase, game.animTime, false, false);
+      animateChar(g.node, !arrivedHall, g.walkPhase, game.animTime, false, null);
       if (arrivedHall) {
+        g.node.backFacing = false;
         g.freeTimer -= dt;
         if (g.freeTimer <= 0) sendGirlHome(g);
       }
     } else if (g.state === 'returning') {
       const done = followPath(g, spd, dt);
-      animateChar(g.node, !done, g.walkPhase, game.animTime, false, false);
-      if (done) { g.state = 'idle'; g.zone = 'GIRL_HUB'; }
+      animateChar(g.node, !done, g.walkPhase, game.animTime, false, null);
+      if (done) { g.state = 'idle'; g.zone = 'GIRL_HUB'; g.node.backFacing = false; }
     }
   });
 }
 
 // =========================================================================
-// 10. STAFF AI (LUCY + WAITERS + SALES MD + MADAM + IDLE "Z" SLEEP CHARM!)
+// 10. STAFF AI (4-WAY FACING, BAR BACK-PREP, CARRY PROPS & 3-TIER zZZ!)
 // =========================================================================
 function refreshTableDrink(room) {
   if (!room.guest || room.drinksServed <= 0) { room.tableDrink.visible = false; return; }
@@ -1986,32 +2474,38 @@ function completeStaffTask(room) {
   const liquorMult = 1 + (game.facilities.liquor - 1) * 0.30;
   if (room.state === 'drink_first') {
     room.drinksServed = 1;
-    room.billAmount += Math.round(28 * getRoomProfitMult(room) * liquorMult * getGlobalRevMult());
+    const addAmt = Math.round(28 * getRoomProfitMult(room) * liquorMult * getGlobalRevMult());
+    room.billAmount += addAmt;
     refreshTableDrink(room);
     room.state = 'need_choice';
     room.autoChoiceDelay = 1.5;
     AudioEngine.play('serve');
-    spawnSparkles(cx, cy, 0xfbbf24, 12);
-    spawnShockwave(cx, cy, 0xfbbf24, 2.2);
+    spawnCoinFountain(cx, cy, 5);
+    spawnSparkles(cx, cy, 0xfbbf24, 10);
+    spawnNumPop(cx, cy - 28, `+${formatCompact(addAmt)}`, '#fde047', 20);
   } else if (room.state === 'drink') {
     room.drinksServed += 1;
-    room.billAmount += Math.round(28 * getRoomProfitMult(room) * liquorMult * getGlobalRevMult());
+    const addAmt = Math.round(28 * getRoomProfitMult(room) * liquorMult * getGlobalRevMult());
+    room.billAmount += addAmt;
     refreshTableDrink(room);
     const dur = getRoomPlayDuration(room) * 0.85;
     room.state = 'playing'; room.timer = dur; room.maxTimer = dur;
     AudioEngine.play('serve');
-    spawnSparkles(cx, cy, 0xfbbf24, 10);
+    spawnCoinFountain(cx, cy, 5);
+    spawnSparkles(cx, cy, 0xfbbf24, 8);
+    spawnNumPop(cx, cy - 28, `+${formatCompact(addAmt)}`, '#fde047', 20);
   } else if (room.state === 'trouble') {
     room.state = 'playing'; room.timer = 2.2; room.maxTimer = 2.2;
-    room.billAmount += Math.round(35 * getRoomProfitMult(room)); addFever(16);
+    const tBonus = Math.round(35 * getRoomProfitMult(room));
+    room.billAmount += tBonus; addFever(16);
     AudioEngine.play('serve');
     spawnShockwave(cx, cy, 0xc084fc, 2.8);
-    spawnNumPop(cx, cy - 20, '+35', '#c084fc', 24);
+    spawnNumPop(cx, cy - 24, `+${formatCompact(tBonus)}`, '#c084fc', 22);
   } else if (room.state === 'bill_auto' || room.state === 'bill_seal') {
     finalizeBill(room, false);
   } else if (room.state === 'dirty') {
     room.state = 'empty'; room.tableDrink.visible = false;
-    spawnSparkles(cx, cy, 0xe2e8f0, 8);
+    spawnSmokePoof(cx, cy, 5);
   }
 }
 
@@ -2048,33 +2542,40 @@ function finalizeBill(room, playerStamped) {
     game.sealCount += 1;
     AudioEngine.play('stamp'); triggerShake(6.5, 0.22);
     spawnSealStamp(cx, cy);
-    spawnCoinMagnet(cx, cy, 10);
-    spawnSparkles(cx, cy, 0xfbbf24, 18);
-    spawnNumPop(cx, cy - 64, `+${total}`, '#4ade80', 30);
+    spawnCoinFountain(cx, cy, 8);
+    spawnCoinMagnet(cx, cy, 9);
+    spawnSparkles(cx, cy, 0xfbbf24, 16);
+    spawnNumPop(cx, cy - 60, `+${formatCompact(total)}`, '#4ade80', 28);
   } else {
     AudioEngine.play('cash');
-    spawnCoinMagnet(cx, cy, boostMult > 1 ? 9 : 6);
-    spawnNumPop(cx, cy - 22, `+${total}`, '#fde047', 25);
+    spawnCoinFountain(cx, cy, 6);
+    spawnCoinMagnet(cx, cy, boostMult > 1 ? 8 : 5);
+    spawnNumPop(cx, cy - 26, `+${formatCompact(total)}`, '#fde047', 23);
   }
   syncHudDom(false);
 }
 
 function dispatchStaffToRoom(staff, isLucy, r) {
   const isDrinkTask = (r.state === 'drink_first' || r.state === 'drink');
-  const atBar = Math.hypot(staff.x - WP.BAR.x, staff.y - WP.BAR.y) < 46;
-  const needBar = isDrinkTask && (!isLucy || !staff.carryingDrink) && !atBar;
-  if (isDrinkTask && atBar) {
+  const wIdx = isLucy ? 0 : Math.max(0, game.waiters.indexOf(staff));
+  const barTarget = isLucy
+    ? { x: WP.BAR.x + 18, y: WP.BAR.y }
+    : { x: WP.BAR.x - 24 - wIdx * 18, y: WP.BAR.y };
+  const atBar = Math.hypot(staff.x - barTarget.x, staff.y - barTarget.y) < 34;
+  const needBar = isDrinkTask && !staff.carryingItem && !atBar;
+  if (isDrinkTask && atBar && !staff.carryingItem) {
     staff.zone = 'BAR';
     staff.task = { roomId: r.id, step: 'bar_prep' };
     staff.path = [];
+    staff.node.backFacing = true; // Turn back to camera to prep drink at Bar counter!
     staff.busyKind = 'bar_prep';
-    staff.busyColor = 0x84cc16;
+    staff.busyColor = 0x4ade80;
     staff.busyMax = Math.max(0.24, getStaffServeDuration(isLucy) * 0.78);
     staff.busyTimer = staff.busyMax;
     return;
   }
   staff.task = { roomId: r.id, step: needBar ? 'to_bar' : 'to_room' };
-  staff.path = needBar ? buildPath(staff.zone, 'BAR') : buildPath(staff.zone, r.id, r);
+  staff.path = needBar ? buildPath(staff.zone, 'BAR', null, barTarget) : buildPath(staff.zone, r.id, r);
 }
 
 function assignAutoTask(staff, isLucy) {
@@ -2107,19 +2608,25 @@ function updateStaff(staff, isLucy, dt) {
   const speed = baseSpd * speedBonus * (game.feverTimer > 0 ? 1.48 : 1);
   if (staff.busyTimer > 0) {
     staff.busyTimer -= dt;
+    if (staff.busyKind === 'bar_prep') staff.node.backFacing = true;
     const ratio = 1 - Math.max(0, staff.busyTimer / staff.busyMax);
-    drawActionPie(staff.node.workRing, ratio, staff.busyColor || 0x84cc16, 19);
-    animateChar(staff.node, false, staff.walkPhase, game.animTime, isLucy, staff.carryingDrink, true);
+    drawActionPie(staff.node.workRing, ratio, staff.busyColor || 0x4ade80, 17);
+    animateChar(staff.node, false, staff.walkPhase, game.animTime, isLucy, staff.carryingItem, true);
     if (staff.busyTimer <= 0) {
       drawActionPie(staff.node.workRing, 0);
       if (staff.busyKind === 'bar_prep' && staff.task) {
         const rm = game.rooms[staff.task.roomId];
-        if (isLucy) staff.carryingDrink = true;
-        spawnSparkles(WP.BAR.x, WP.BAR.y - 34, 0xfbbf24, 6);
+        // Eatventure 180-deg spin around holding oversized Whiskey / Champagne right in front!
+        staff.node.backFacing = false;
+        staff.carryingDrink = true;
+        staff.carryingItem = game.facilities.liquor >= 3 ? 'champagne' : 'whiskey';
+        spawnSparkles(staff.x, staff.y - 34, 0xfbbf24, 6);
         if (rm && (rm.state === 'drink_first' || rm.state === 'drink')) {
           staff.task.step = 'to_room';
           staff.path = buildPath('BAR', rm.id, rm);
         } else {
+          staff.carryingDrink = false;
+          staff.carryingItem = null;
           staff.task = null;
         }
       } else if (staff.pendingRoomId !== undefined) {
@@ -2135,17 +2642,22 @@ function updateStaff(staff, isLucy, dt) {
     assignAutoTask(staff, isLucy);
     if (!staff.task) {
       const home = isLucy ? 'HALL' : 'BAR';
-      if (staff.zone !== home && staff.path.length === 0) staff.path = buildPath(staff.zone, home);
+      if (staff.zone !== home && staff.path.length === 0) {
+        const wIdx = isLucy ? 0 : Math.max(0, game.waiters.indexOf(staff));
+        const homePt = isLucy ? null : { x: WP.BAR.x - 24 - wIdx * 18, y: WP.BAR.y };
+        staff.path = buildPath(staff.zone, home, null, homePt);
+      }
       const done = followPath(staff, speed * 0.85, dt);
       if (done) {
         staff.zone = home;
+        staff.node.backFacing = false;
         staff.idleZTimer = (staff.idleZTimer || 0) + dt;
-        if (staff.idleZTimer > 2.4) {
+        if (staff.idleZTimer > 2.8) {
           staff.idleZTimer = 0;
-          spawnEmote(staff.x, staff.y - 26, 'Z', '#ffffff', 17);
+          spawnSleepZzz(staff.x, staff.y);
         }
       }
-      animateChar(staff.node, !done, staff.walkPhase, game.animTime, isLucy, staff.carryingDrink);
+      animateChar(staff.node, !done, staff.walkPhase, game.animTime, isLucy, staff.carryingItem);
       return;
     }
   }
@@ -2153,25 +2665,33 @@ function updateStaff(staff, isLucy, dt) {
   staff.idleZTimer = 0;
   const room = game.rooms[staff.task.roomId];
   if (!room || !['drink_first', 'drink', 'trouble', 'bill_auto', 'bill_seal', 'dirty'].includes(room.state)) {
+    staff.carryingDrink = false;
+    staff.carryingItem = null;
     staff.task = null; staff.path = []; return;
   }
 
   const arrived = followPath(staff, speed, dt);
-  animateChar(staff.node, !arrived, staff.walkPhase, game.animTime, isLucy, staff.carryingDrink);
+  animateChar(staff.node, !arrived, staff.walkPhase, game.animTime, isLucy, staff.carryingItem);
   if (arrived) {
     if (staff.task.step === 'to_bar') {
       staff.zone = 'BAR';
+      staff.node.backFacing = true;
       staff.task.step = 'bar_prep';
       staff.busyKind = 'bar_prep';
-      staff.busyColor = 0x84cc16;
+      staff.busyColor = 0x4ade80;
       staff.busyMax = Math.max(0.24, getStaffServeDuration(isLucy) * 0.78);
       staff.busyTimer = staff.busyMax;
     } else {
       staff.zone = room.id;
-      if (isLucy && (room.state === 'drink_first' || room.state === 'drink')) staff.carryingDrink = false;
+      staff.node.facing = room.tablePos.x >= staff.x ? 1 : -1;
+      staff.node.backFacing = room.tablePos.y < staff.y - 16;
+      if (room.state === 'drink_first' || room.state === 'drink') {
+        staff.carryingDrink = false;
+        staff.carryingItem = null;
+      }
       staff.pendingRoomId = room.id;
       staff.busyKind = 'room_work';
-      staff.busyColor = room.state === 'dirty' ? 0x38bdf8 : room.state === 'trouble' ? 0xc084fc : 0x84cc16;
+      staff.busyColor = room.state === 'dirty' ? 0x38bdf8 : room.state === 'trouble' ? 0xc084fc : 0x4ade80;
       staff.busyMax = getStaffServeDuration(isLucy);
       staff.busyTimer = staff.busyMax;
       staff.task = null;
@@ -2181,11 +2701,11 @@ function updateStaff(staff, isLucy, dt) {
 
 function updateSalesTeam(dt) {
   game.salesTeam.forEach((s) => {
-    animateChar(s.node, false, 0, game.animTime, false, false);
+    animateChar(s.node, false, 0, game.animTime, false, null);
     const speedMult = game.feverTimer > 0 ? 1.4 : 1;
     s.cycleTimer -= dt * speedMult;
     const ratio = 1 - Math.max(0, s.cycleTimer / s.cycleMax);
-    drawActionPie(s.node.workRing, ratio, 0x38bdf8, 17);
+    drawActionPie(s.node.workRing, ratio, 0x38bdf8, 16);
 
     if (s.cycleTimer <= 0) {
       s.cycleTimer = s.cycleMax;
@@ -2211,8 +2731,8 @@ function updateMadams(dt) {
     if (m.busyTimer > 0) {
       m.busyTimer -= dt;
       const ratio = 1 - Math.max(0, m.busyTimer / m.busyMax);
-      drawActionPie(m.node.workRing, ratio, 0xec4899, 18);
-      animateChar(m.node, false, m.walkPhase, game.animTime, false, false, true);
+      drawActionPie(m.node.workRing, ratio, 0xec4899, 17);
+      animateChar(m.node, false, m.walkPhase, game.animTime, false, null, true);
       if (m.busyTimer <= 0) {
         drawActionPie(m.node.workRing, 0);
         const rm = game.rooms[m.task.roomId];
@@ -2224,8 +2744,9 @@ function updateMadams(dt) {
           }
           if (acted) {
             game.cash += 30; game.totalEarned += 30;
-            spawnSparkles(rm.tablePos.x, rm.tablePos.y - 20, 0xec4899, 12);
-            spawnNumPop(rm.tablePos.x, rm.tablePos.y - 48, '+30', '#f9a8d4', 22);
+            spawnCoinFountain(rm.tablePos.x, rm.tablePos.y - 20, 4);
+            spawnSparkles(rm.tablePos.x, rm.tablePos.y - 20, 0xec4899, 10);
+            spawnNumPop(rm.tablePos.x, rm.tablePos.y - 48, '+30', '#f9a8d4', 20);
             syncHudDom(false);
           }
         }
@@ -2253,8 +2774,8 @@ function updateMadams(dt) {
       if (!m.task) {
         if (m.zone !== 'HALL' && m.path.length === 0) m.path = buildPath(m.zone, 'HALL', null, m.homeSlot);
         const done = followPath(m, spd * 0.8, dt);
-        if (done) m.zone = 'HALL';
-        animateChar(m.node, !done, m.walkPhase, game.animTime, false, false);
+        if (done) { m.zone = 'HALL'; m.node.backFacing = false; }
+        animateChar(m.node, !done, m.walkPhase, game.animTime, false, null);
         return;
       }
     }
@@ -2264,15 +2785,16 @@ function updateMadams(dt) {
     if (!stillValid) { m.task = null; m.path = []; return; }
 
     const arrived = followPath(m, spd, dt);
-    animateChar(m.node, !arrived, m.walkPhase, game.animTime, false, false);
+    animateChar(m.node, !arrived, m.walkPhase, game.animTime, false, null);
     if (arrived) {
-      m.zone = rm.id; m.busyMax = 0.58; m.busyTimer = m.busyMax;
+      m.zone = rm.id; m.node.backFacing = false;
+      m.busyMax = 0.58; m.busyTimer = m.busyMax;
     }
   });
 }
 
 // =========================================================================
-// 11. VISUALS, CULLING, RED UP-ARROW BADGES, SPEECH BUBBLES & MAIN TICK
+// 11. VISUALS, CULLING, ZERO-NOISE BUBBLES, SINGLE PIE & MAIN TICK
 // =========================================================================
 function drawDashedLine(g, x1, y1, x2, y2, col, offset) {
   const dist = Math.hypot(x2 - x1, y2 - y1);
@@ -2322,23 +2844,23 @@ function updateRoomsVisuals(dt) {
       r.tv.c.visible = false;
       r.rolePie.visible = false;
       r.upBadge.visible = false;
+      const lo = r.lockOverlay;
+      if (r.unlocking || !onScreen) { lo.c.visible = false; return; }
       const canBuy = game.mode === 'playing' && game.cash >= r.lockCost;
       if (canBuy && r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
-      const lo = r.lockOverlay;
-      if (!onScreen) { lo.c.visible = false; return; }
       lo.c.visible = true;
-      lo.sunburst.visible = canBuy; lo.hand.visible = canBuy;
+      lo.sunburst.visible = false;
+      lo.hand.visible = canBuy;
       if (lo.lastCanBuy !== canBuy) {
         lo.lastCanBuy = canBuy;
-        lo.priceTxt.style.fill = canBuy ? '#16a34a' : '#0f172a';
+        lo.priceTxt.style.fill = canBuy ? '#16a34a' : '#dc2626';
         if (!canBuy) { lo.lockWrap.rotation = 0; lo.lockWrap.scale.set(1); }
       }
       if (canBuy) {
-        lo.sunburst.rotation += dt * 1.4;
-        lo.lockWrap.rotation = Math.sin(game.animTime * 10) * 0.12;
-        lo.lockWrap.scale.set(1.04 + Math.sin(game.animTime * 7) * 0.05);
-        const tap = Math.abs(Math.sin(game.animTime * 6.5));
-        lo.hand.y = r.rect.y + r.rect.h / 2 + 34 - tap * 12;
+        lo.lockWrap.rotation = Math.sin(game.animTime * 9) * 0.10;
+        lo.lockWrap.scale.set(1.03 + Math.sin(game.animTime * 6.5) * 0.04);
+        const bob = Math.abs(Math.sin(game.animTime * 6.5)) * 10;
+        lo.hand.y = r.rect.y + r.rect.h / 2 - 58 - bob;
       }
       return;
     }
@@ -2347,15 +2869,16 @@ function updateRoomsVisuals(dt) {
     const isPartialNeed = occupied && r.state !== 'drink_first' && r.state !== 'need_choice' && r.state !== 'choosing' &&
                           r.assignedGirls.length < r.neededGirls && r.choiceGirls.length === 0;
 
+    // Eatventure Zero-Noise Flat-Vector Speech Bubble States
     let bMode = null;
-    if (r.state === 'trouble') bMode = { tex: 'icon_trouble', sun: 'sunburstRed', ring: 0xef4444, badge: null, segs: false };
-    else if (r.state === 'champagne_rush') bMode = { tex: 'prop_champagne', sun: 'sunburstGold', ring: 0xf59e0b, badge: String(5 - r.champagneTaps), segs: true };
-    else if (r.state === 'bill_seal') bMode = { tex: 'icon_seal', sun: 'sunburstGold', ring: 0x22c55e, badge: null, segs: false };
-    else if (r.state === 'drink_first' && r.maleNodes.length > 0) bMode = { tex: 'icon_whiskey', sun: 'sunburstGold', ring: 0x1e293b, badge: '1', segs: false, hideHand: true, scale: 0.78 };
-    else if (r.state === 'need_choice' && r.maleNodes.length > 0 && hasFreeGirl) bMode = { tex: 'icon_choice', sun: 'sunburstPink', ring: 0xec4899, badge: `0/${r.neededGirls}`, segs: false };
-    else if (isPartialNeed && hasFreeGirl) bMode = { tex: 'icon_choice', sun: 'sunburstPink', ring: 0xec4899, badge: `${r.assignedGirls.length}/${r.neededGirls}`, segs: false, isRechoice: true };
+    if (r.state === 'trouble') bMode = { tex: 'flat_trouble', ring: 0xef4444, badge: null, segs: false, urgent: true };
+    else if (r.state === 'champagne_rush') bMode = { tex: 'flat_champagne', ring: 0xf59e0b, badge: String(5 - r.champagneTaps), segs: true, urgent: true };
+    else if (r.state === 'bill_seal') bMode = { tex: 'flat_seal', ring: 0x16a34a, badge: null, segs: false, firstNudge: game.servedTeams === 0 };
+    else if (r.state === 'drink_first' && r.maleNodes.length > 0) bMode = { tex: game.facilities.liquor >= 3 ? 'flat_champagne' : 'flat_whiskey', ring: 0x1e293b, badge: '1', segs: false, passive: true };
+    else if (r.state === 'need_choice' && r.maleNodes.length > 0 && hasFreeGirl) bMode = { tex: 'flat_choice', ring: 0x1e293b, badge: String(r.neededGirls), segs: false, firstNudge: game.servedTeams === 0 };
+    else if (isPartialNeed && hasFreeGirl) bMode = { tex: 'flat_choice', ring: 0xec4899, badge: `${r.assignedGirls.length}/${r.neededGirls}`, segs: false, isRechoice: true };
 
-    if (bMode && !bMode.hideHand) {
+    if (bMode && !bMode.passive) {
       if (r.floor === 1 && r.rect.y + r.rect.h < game.camY + 80) alertF1 = true;
       if (r.floor === 2 && r.rect.y > game.camY + VIEW_H - 80) alertF2 = true;
     }
@@ -2364,7 +2887,6 @@ function updateRoomsVisuals(dt) {
     r.tv.c.visible = onScreen;
     if (!onScreen) {
       r.emptySeatRing.visible = false;
-      r.playBar.visible = false;
       r.rolePie.visible = false;
       r.bubble.c.visible = false;
       r.upBadge.visible = false;
@@ -2387,10 +2909,10 @@ function updateRoomsVisuals(dt) {
       r.speakerProp.scale.set(0.30 * thump);
     }
 
-    const sofaBoost = (game.facilities.sofa - 1) * 0.05;
-    if (r.state === 'trouble') { r.glow.tint = 0xff2244; r.glow.alpha = 0.34 + Math.sin(game.animTime * 16) * 0.16; }
-    else if (occupied) { r.glow.tint = 0xffffff; r.glow.alpha = Math.min(0.38, (isFever ? 0.32 : 0.15 + sofaBoost) + Math.sin(game.animTime * 5 + r.id) * 0.05); }
-    else { r.glow.tint = 0xffffff; r.glow.alpha = 0.06; }
+    const sofaBoost = (game.facilities.sofa - 1) * 0.04;
+    if (r.state === 'trouble') { r.glow.tint = 0xff2244; r.glow.alpha = 0.28 + Math.sin(game.animTime * 16) * 0.14; }
+    else if (occupied) { r.glow.tint = 0xffffff; r.glow.alpha = Math.min(0.28, (isFever ? 0.24 : 0.11 + sofaBoost) + Math.sin(game.animTime * 5 + r.id) * 0.04); }
+    else { r.glow.tint = 0xffffff; r.glow.alpha = 0.04; }
 
     r.maleNodes.forEach((n, idx) => {
       const gr = Math.sin(game.animTime * (isFever ? 6.4 : 3.2) + r.id * 2 + idx);
@@ -2399,14 +2921,14 @@ function updateRoomsVisuals(dt) {
       n.sprite.y = -Math.abs(gr) * 1.4;
     });
 
-    const noteProb = (isFever ? 0.032 : 0.013) + game.facilities.speaker * 0.005;
+    const noteProb = (isFever ? 0.022 : 0.009) + game.facilities.speaker * 0.004;
     if (occupied && r.assignedGirls.length > 0 && Math.random() < noteProb) {
-      const syms = r.state === 'trouble' ? ['!', '⚡'] : (game.facilities.karaoke > 0 ? ['♪', '♫', '♥', '✦'] : ['♥', '✦']);
-      const cols = r.state === 'trouble' ? ['#ef4444', '#f59e0b'] : ['#f59e0b', '#ec4899', '#0284c7', '#8b5cf6'];
+      const syms = r.state === 'trouble' ? ['!', '⚡'] : (game.facilities.karaoke > 0 ? ['♪', '♫', '♥'] : ['♥']);
+      const cols = r.state === 'trouble' ? ['#ef4444', '#f59e0b'] : ['#f59e0b', '#ec4899', '#0284c7'];
       const k = Math.floor(Math.random() * syms.length);
-      spawnEmote(r.tablePos.x, r.tablePos.y - 24, syms[k], cols[k % cols.length]);
+      spawnEmote(r.tablePos.x, r.tablePos.y - 24, syms[k], cols[k % cols.length], 17);
     }
-    if (r.tableDrink.visible && Math.random() < 0.03) spawnIceMist(r.tablePos.x, r.tablePos.y - 8);
+    if (r.tableDrink.visible && Math.random() < 0.024) spawnIceMist(r.tablePos.x, r.tablePos.y - 8);
 
     if (isPartialNeed) {
       const es = r.girlSeats[r.assignedGirls.length];
@@ -2421,24 +2943,16 @@ function updateRoomsVisuals(dt) {
       r.emptySeatRing.visible = false;
     }
 
-    if (r.state === 'playing' && r.maxTimer > 0) {
-      r.playBar.visible = true;
-      const pct = Math.max(0, Math.min(1, 1 - r.timer / r.maxTimer));
-      r.playBar.fill.width = Math.max(1, 66 * pct);
-      r.playBar.fill.tint = isFever ? 0xfacc15 : 0x84cc16;
-    } else {
-      r.playBar.visible = false;
-    }
-
+    // Single Unified Eatventure Circular Pie per Room (Zero Duplicate Bars!)
     if (r.state === 'choosing' && r.choiceMaxTimer > 0) {
       const ratio = 1 - Math.max(0, r.choiceTimer / r.choiceMaxTimer);
-      r.rolePie.x = r.tablePos.x; r.rolePie.y = r.tv.y + 52;
-      drawActionPie(r.rolePie, Math.max(0.08, ratio), 0xec4899, 19);
+      r.rolePie.x = r.tablePos.x; r.rolePie.y = r.tv.y + 46;
+      drawActionPie(r.rolePie, Math.max(0.08, ratio), 0xec4899, 17);
     } else if (r.state === 'playing' && r.maxTimer > 0 && !bMode) {
       const ratio = 1 - Math.max(0, r.timer / r.maxTimer);
-      r.rolePie.x = r.tablePos.x + (r.id % 2 === 0 ? 40 : -40);
-      r.rolePie.y = r.tablePos.y - 30;
-      drawActionPie(r.rolePie, ratio, isFever ? 0xfacc15 : 0x84cc16, 17);
+      r.rolePie.x = r.tablePos.x;
+      r.rolePie.y = r.tablePos.y - 44;
+      drawActionPie(r.rolePie, ratio, isFever ? 0xfacc15 : 0x4ade80, 17);
     } else if (r.rolePie.visible) {
       drawActionPie(r.rolePie, 0);
     }
@@ -2448,37 +2962,35 @@ function updateRoomsVisuals(dt) {
       b.c.visible = false; b.pop = 0; b.punch = 0;
     } else {
       b.c.visible = true;
-      b.pop = Math.min(1, b.pop + dt * 7);
+      b.pop = Math.min(1, b.pop + dt * 8);
       b.punch = Math.max(0, b.punch - dt * 5);
-      const hb = 1 + Math.sin(game.animTime * 8.0 + r.id) * 0.06;
-      const bob = Math.sin(game.animTime * 5.2 + r.id) * 4.5;
-      const sx = r.state === 'trouble' ? Math.sin(game.animTime * 28) * 4.5 : 0;
+      const hb = bMode.urgent ? (1 + Math.sin(game.animTime * 8.5 + r.id) * 0.06) : 1;
+      const bob = Math.sin(game.animTime * 4.4 + r.id) * 3.0;
+      const sx = r.state === 'trouble' ? Math.sin(game.animTime * 28) * 4.0 : 0;
 
       b.c.x = r.bubblePos.x + sx; b.c.y = r.bubblePos.y + bob;
-      b.c.scale.set(b.pop * hb * (1 + b.punch * 0.30) * (bMode.scale || 1));
+      b.c.scale.set(b.pop * hb * (1 + b.punch * 0.28));
 
-      if (b.sunburst.texture !== textures[bMode.sun]) b.sunburst.texture = textures[bMode.sun];
-      b.sunburst.visible = !bMode.hideHand;
-      if (b.sunburst.visible) b.sunburst.rotation += dt * 1.8;
-
-      if (!bMode.hideHand) {
-        const rt = (game.animTime * 1.3 + r.id * 0.3) % 1;
+      // Suppress noisy sunburst & radar on routine states (Eatventure calm readability!)
+      b.sunburst.visible = false;
+      if (bMode.urgent) {
+        const rt = (game.animTime * 1.4 + r.id * 0.3) % 1;
         b.radar.visible = true;
         b.radar.tint = bMode.ring;
-        b.radar.alpha = (1 - rt) * 0.85;
-        b.radar.scale.set((34 + rt * 30) / 40);
+        b.radar.alpha = (1 - rt) * 0.65;
+        b.radar.scale.set((28 + rt * 24) / 40);
       } else {
         b.radar.visible = false;
       }
 
-      // Crisp Eatventure white speech bubble with thick slate outline!
+      // Crisp Eatventure white speech bubble (compact 29px radius + bold slate border!)
       if (b.lastRing !== bMode.ring) {
         b.lastRing = bMode.ring;
         b.body.clear();
-        b.body.beginFill(0x0f172a, 0.22); b.body.drawCircle(0, 5, 36); b.body.endFill();
-        b.body.beginFill(0xffffff, 1); b.body.lineStyle(3.5, bMode.ring, 1);
-        b.body.drawCircle(0, -2, 35);
-        b.body.moveTo(-10, 31); b.body.lineTo(0, 44); b.body.lineTo(10, 31);
+        b.body.beginFill(0x0f172a, 0.18); b.body.drawCircle(0, 4, 30); b.body.endFill();
+        b.body.beginFill(0xffffff, 1); b.body.lineStyle(3.2, bMode.ring, 1);
+        b.body.drawCircle(0, -2, 29);
+        b.body.moveTo(-8, 25); b.body.lineTo(0, 36); b.body.lineTo(8, 25);
         b.body.endFill();
       }
 
@@ -2497,41 +3009,42 @@ function updateRoomsVisuals(dt) {
         b.arc.clear();
         if (bMode.segs) {
           for (let s = 0; s < 5; s++) {
-            const a0 = -Math.PI / 2 + (s * Math.PI * 2) / 5 + 0.08;
-            const a1 = -Math.PI / 2 + ((s + 1) * Math.PI * 2) / 5 - 0.08;
+            const a0 = -Math.PI / 2 + (s * Math.PI * 2) / 5 + 0.09;
+            const a1 = -Math.PI / 2 + ((s + 1) * Math.PI * 2) / 5 - 0.09;
             const filled = s < r.champagneTaps;
-            b.arc.lineStyle(6, filled ? 0xf59e0b : 0x334155, filled ? 1 : 0.45);
-            b.arc.arc(0, -2, 40, a0, a1);
+            b.arc.lineStyle(5.5, filled ? 0xf59e0b : 0x334155, filled ? 1 : 0.45);
+            b.arc.arc(0, -2, 34, a0, a1);
           }
         } else if (arcKey) {
           const ratio = Math.max(0, Math.min(1, r.eventTimer / r.maxEventTimer));
-          b.arc.lineStyle(5, ratio < 0.3 ? 0xef4444 : bMode.ring, 1);
-          b.arc.arc(0, -2, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          b.arc.lineStyle(4.5, ratio < 0.3 ? 0xef4444 : bMode.ring, 1);
+          b.arc.arc(0, -2, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
         }
       }
 
-      // Exact Screenshot 3 small glossy Blue/Pink count badge!
+      // Eatventure compact gray/pink count badge at bottom-right of speech bubble!
       if (bMode.badge) {
         b.numBadge.visible = true;
         const badgeKey = `${bMode.badge}|${bMode.isRechoice ? 1 : 0}`;
         if (b.lastBadgeKey !== badgeKey) {
           b.lastBadgeKey = badgeKey;
           b.nbTxt.text = bMode.badge;
-          const bw = bMode.badge.length > 1 ? 36 : 26;
+          const bw = bMode.badge.length > 1 ? 32 : 22;
           b.nbBg.clear();
-          b.nbBg.beginFill(bMode.isRechoice ? 0xec4899 : 0x2563eb);
-          b.nbBg.lineStyle(2.5, 0xffffff);
-          b.nbBg.drawRoundedRect(-bw / 2, -13, bw, 26, 13);
+          b.nbBg.beginFill(bMode.isRechoice ? 0xec4899 : 0x475569);
+          b.nbBg.lineStyle(2, 0xffffff);
+          b.nbBg.drawRoundedRect(-bw / 2, -11, bw, 22, 11);
           b.nbBg.endFill();
         }
       } else {
         b.numBadge.visible = false;
       }
 
-      b.hand.visible = !bMode.hideHand;
+      // Show pointing hand ONLY on first-ever team onboarding nudge or champagne rush!
+      b.hand.visible = Boolean(bMode.firstNudge || r.state === 'champagne_rush');
       if (b.hand.visible) {
         const tapAnim = Math.abs(Math.sin(game.animTime * 7.2));
-        b.hand.y = 34 - tapAnim * 12; b.hand.scale.set(0.38 - tapAnim * 0.03);
+        b.hand.y = 28 - tapAnim * 10; b.hand.scale.set(0.34 - tapAnim * 0.03);
       }
     }
   });
@@ -2559,11 +3072,11 @@ function updateTick(deltaFrames) {
   }
 
   if (game.mode !== 'playing') {
-    animateChar(game.lucy.node, false, 0, game.animTime, true, false);
-    game.waiters.forEach((w) => animateChar(w.node, false, 0, game.animTime, false, false));
-    game.girls.forEach((g) => animateChar(g.node, false, 0, game.animTime, false, false));
-    game.salesTeam.forEach((s) => animateChar(s.node, false, 0, game.animTime, false, false));
-    game.madams.forEach((m) => animateChar(m.node, false, 0, game.animTime, false, false));
+    animateChar(game.lucy.node, false, 0, game.animTime, true, null);
+    game.waiters.forEach((w) => animateChar(w.node, false, 0, game.animTime, false, null));
+    game.girls.forEach((g) => animateChar(g.node, false, 0, game.animTime, false, null));
+    game.salesTeam.forEach((s) => animateChar(s.node, false, 0, game.animTime, false, null));
+    game.madams.forEach((m) => animateChar(m.node, false, 0, game.animTime, false, null));
     return;
   }
 
@@ -2619,10 +3132,11 @@ function updateTick(deltaFrames) {
   for (let i = game.waiting.length - 1; i >= 0; i--) {
     const g = game.waiting[i];
     const arrived = followPath(g, 235, dt);
-    animateChar(g.node, !arrived, g.walkPhase, game.animTime, false, false);
+    if (arrived) g.node.backFacing = false;
+    animateChar(g.node, !arrived, g.walkPhase, game.animTime, false, null);
     g.waitAge += dt;
     if (openEmptyRoom && i === 0 && !g.type.isVip && arrived) {
-      drawActionPie(g.node.workRing, Math.min(0.95, g.waitAge / 0.55), 0x84cc16, 16);
+      drawActionPie(g.node.workRing, Math.min(0.95, g.waitAge / 0.55), 0x4ade80, 15);
     } else if (g.node.workRing.visible) {
       drawActionPie(g.node.workRing, 0);
     }
@@ -2635,7 +3149,7 @@ function updateTick(deltaFrames) {
   for (let i = game.walkingGuests.length - 1; i >= 0; i--) {
     const wg = game.walkingGuests[i];
     const done = followPath(wg, 340, dt);
-    animateChar(wg.node, !done, wg.walkPhase, game.animTime, false, false);
+    animateChar(wg.node, !done, wg.walkPhase, game.animTime, false, null);
     if (done) {
       destroyDisplayTree(wg.node.root);
       game.walkingGuests.splice(i, 1);
@@ -2694,12 +3208,29 @@ function updateTick(deltaFrames) {
   game.waiters.forEach((w) => updateStaff(w, false, dt));
   updateSalesTeam(dt);
   updateMadams(dt);
+  updateCrates(dt);
   updateRoomsVisuals(dt);
 
   for (let i = game.vfxList.length - 1; i >= 0; i--) {
     const v = game.vfxList[i]; v.life -= dt;
     const t = Math.max(0, v.life / v.maxLife);
     if (v.ripple) { v.sprite.scale.set(v.baseScale * (1 + (1 - t) * (v.maxScale || 2.5))); v.sprite.alpha = t * 0.9; }
+    else if (v.puff) {
+      // Eatventure chunky white cloud burst: fast expand -> linger -> soft shrink
+      v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt;
+      v.vx *= 0.90; v.vy *= 0.90;
+      v.sprite.rotation += v.vr * dt;
+      const p = 1 - t;
+      const sc = p < 0.25 ? (0.45 + (p / 0.25) * 0.72) : (1.17 * Math.pow(t / 0.75, 0.7));
+      v.sprite.scale.set(v.baseScale * Math.max(0.05, sc));
+      v.sprite.alpha = Math.min(1, t * 2.1);
+    }
+    else if (v.coinPop) {
+      v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt; v.vy += 420 * dt;
+      v.sprite.rotation += v.vr * dt;
+      v.sprite.alpha = Math.min(1, t * 2.2);
+      v.sprite.scale.set(v.baseScale * (0.65 + t * 0.4));
+    }
     else if (v.dust) { v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt; v.sprite.scale.set(v.baseScale * (1.25 - t * 0.45)); v.sprite.alpha = t * 0.28; }
     else if (v.mist) { v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt; v.sprite.scale.set(v.baseScale * (1.3 - t * 0.5)); v.sprite.alpha = t * 0.36; }
     else { v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt; v.vy += 200 * dt; v.sprite.rotation += v.vr * dt; v.sprite.alpha = t; v.sprite.scale.set(v.baseScale * (0.45 + t * 0.55)); }
@@ -2739,17 +3270,41 @@ function updateTick(deltaFrames) {
 }
 
 // =========================================================================
-// 12. STAGE TAP ACTIONS + FLOATING ROOM LEVEL-UP POPOVER (Screenshot 4!)
+// 12. STAGE TAP ACTIONS + EATVENTURE 4-STAR ROOM LEVEL-UP POPOVER
 // =========================================================================
-const popoverState = { open: false, roomId: -1, holdTimer: null, holdInterval: null, holdStreak: 0 };
+const popoverState = { open: false, roomId: -1, holdTimer: null, holdInterval: null, holdStreak: 0, bonusTimer: null };
+
+function getRoomStarThresholds(maxLv) {
+  if (maxLv <= 10) return [3, 5, 8, 10];
+  if (maxLv <= 15) return [4, 8, 12, 15];
+  if (maxLv <= 20) return [5, 10, 15, 20];
+  return [5, 10, 15, 25];
+}
+
+function triggerPopoverBonusToast(valText = '수익 2배') {
+  const toast = document.getElementById('rp-bonus-toast');
+  const valEl = document.getElementById('rp-bonus-val');
+  if (!toast || !valEl) return;
+  if (popoverState.bonusTimer) { clearTimeout(popoverState.bonusTimer); popoverState.bonusTimer = null; }
+  valEl.textContent = valText;
+  toast.classList.add('hidden');
+  void toast.offsetWidth;
+  toast.classList.remove('hidden');
+  popoverState.bonusTimer = setTimeout(() => {
+    toast.classList.add('hidden');
+    popoverState.bonusTimer = null;
+  }, 2400);
+}
 
 function openRoomPopover(roomId) {
   if (!game || game.mode !== 'playing') return;
   const r = game.rooms[roomId];
-  if (!r) return;
+  if (!r || r.unlocking) return;
   closeUpgradeModal();
   popoverState.open = true;
   popoverState.roomId = roomId;
+  const toast = document.getElementById('rp-bonus-toast');
+  if (toast) toast.classList.add('hidden');
   AudioEngine.play('tap');
   document.getElementById('room-popover-backdrop').classList.remove('hidden');
   document.getElementById('room-popover').classList.remove('hidden');
@@ -2759,6 +3314,9 @@ function openRoomPopover(roomId) {
 
 function closeRoomPopover() {
   stopPopoverHold();
+  if (popoverState.bonusTimer) { clearTimeout(popoverState.bonusTimer); popoverState.bonusTimer = null; }
+  const toast = document.getElementById('rp-bonus-toast');
+  if (toast) toast.classList.add('hidden');
   if (!popoverState.open) return;
   popoverState.open = false;
   popoverState.roomId = -1;
@@ -2775,8 +3333,8 @@ function positionRoomPopover() {
   const arrow = document.getElementById('rp-arrow');
   const vpW = vp.clientWidth || 390;
   const vpH = vp.clientHeight || 660;
-  const popW = 212;
-  const popH = pop.offsetHeight || 166;
+  const popW = 214;
+  const popH = pop.offsetHeight || 176;
 
   const targetX = (r.tablePos.x / VIEW_W) * vpW;
   const targetY = ((r.tablePos.y - game.camY) / VIEW_H) * vpH;
@@ -2784,7 +3342,7 @@ function positionRoomPopover() {
   const left = Math.max(10, Math.min(vpW - popW - 10, targetX - popW / 2));
   let top = targetY - popH - 26;
   let below = false;
-  if (top < 8) {
+  if (top < 54) {
     top = Math.min(vpH - popH - 44, targetY + 26);
     below = true;
   }
@@ -2798,7 +3356,7 @@ function positionRoomPopover() {
 function renderRoomPopover() {
   if (!popoverState.open || !game) return;
   const r = game.rooms[popoverState.roomId];
-  if (!r || !r.inStage) { closeRoomPopover(); return; }
+  if (!r || !r.inStage || r.unlocking) { closeRoomPopover(); return; }
   const cost = getRoomNextLvCost(r);
   const maxLv = getRoomMaxLv();
   const isLocked = !r.unlocked;
@@ -2808,21 +3366,43 @@ function renderRoomPopover() {
   document.getElementById('rp-title').textContent = isLocked ? `${r.name} 오픈` : r.name;
   document.getElementById('rp-lv-tag').textContent = isLocked ? `${r.floor}F VIP` : (isMax ? `MAX (${maxLv})` : `레벨 ${r.lv}`);
 
+  // 4-Star Eatventure Milestone Progress
+  const starsWrap = document.getElementById('rp-stars');
+  if (starsWrap) {
+    const thresholds = getRoomStarThresholds(maxLv);
+    const starEls = starsWrap.children;
+    for (let i = 0; i < starEls.length; i++) {
+      const lit = !isLocked && r.lv >= (thresholds[i] || maxLv);
+      starEls[i].classList.toggle('is-lit', lit && !isMax);
+      starEls[i].classList.toggle('is-gold', isMax);
+    }
+  }
+
   const { prev, next } = getNextMilestone(Math.max(1, r.lv));
   const prog = isLocked ? 0 : (isMax ? 1 : Math.max(0.06, (r.lv - prev) / Math.max(1, next - prev)));
   document.getElementById('rp-prog-fill').style.transform = `scaleX(${prog.toFixed(3)})`;
-  document.getElementById('rp-mile-txt').textContent = isMax ? 'MAX' : `Lv.${next} x2`;
+  const mileGem = document.getElementById('rp-mile-gem');
+  if (mileGem) mileGem.classList.toggle('is-max', isMax || isLocked);
 
   const displayRev = isLocked ? Math.round(52 * r.mult * getGlobalRevMult() * getActiveBoostMult()) : getRoomDisplayRevenue(r);
   const displayDur = getRoomPlayDuration(r);
-  document.getElementById('rp-rev').textContent = displayRev.toLocaleString();
+  document.getElementById('rp-rev').textContent = formatCompact(displayRev);
   document.getElementById('rp-time').textContent = `${displayDur.toFixed(1)}초`;
 
   const btn = document.getElementById('btn-rp-upgrade');
   btn.disabled = !canBuy;
   btn.classList.toggle('is-unlock', isLocked);
-  document.getElementById('rp-cost').textContent = isMax ? 'MAX' : (isLocked ? `오픈 ${cost}` : String(cost));
-  document.getElementById('rp-hold-hint').textContent = isLocked ? '터치해서 새 VIP 룸 오픈' : (isMax ? '목표 레벨 달성 완료!' : '꾹 눌러서 연속 레벨업');
+  btn.classList.toggle('is-max', isMax);
+  document.getElementById('rp-cost').textContent = isMax ? 'MAX' : (isLocked ? `오픈 ${formatCompact(cost)}` : formatCompact(cost));
+
+  const hint = document.getElementById('rp-hold-hint');
+  if (hint) {
+    const hideHint = !isLocked && !isMax && popoverState.holdStreak >= 2;
+    hint.classList.toggle('hidden', hideHint);
+    if (!hideHint) {
+      hint.textContent = isLocked ? '터치해서 새 VIP 룸 오픈' : (isMax ? '목표 레벨 달성 완료!' : '꾹 눌러 연속 레벨업');
+    }
+  }
 }
 
 function performPopoverUpgrade() {
@@ -2862,6 +3442,17 @@ function handleWorldTap(wx, wy) {
   AudioEngine.startBgm();
   spawnShockwave(wx, wy, 0x38bdf8, 1.5);
 
+  // 0. HIGHEST PRIORITY: Interactive VIP Gift Crate Unboxing Tap!
+  if (game.crates && game.crates.length > 0) {
+    for (let i = game.crates.length - 1; i >= 0; i--) {
+      const cr = game.crates[i];
+      if (!cr.opened && Math.hypot(wx - cr.x, wy - (cr.y - 26)) <= 68) {
+        openCrate(cr);
+        return;
+      }
+    }
+  }
+
   // 1. Direct tap on Room's bouncing Red ↑ Level-Up Badge -> ALWAYS opens floating Level-Up Popover!
   for (const r of game.rooms) {
     if (r.inStage && r.unlocked && r.upBadge.visible && Math.hypot(wx - r.upBadge.x, wy - r.upBadge.y) <= 38) {
@@ -2895,7 +3486,7 @@ function handleWorldTap(wx, wy) {
     }
   }
 
-  // 5. Room Body tap -> open Room Level-Up / Unlock Floating Popover (or Stage Map if out-of-stage!)
+  // 5. Room Body tap -> open Room Level-Up / Unlock Floating Popover (or unbox pending room crate!)
   for (const r of game.rooms) {
     const b = r.rect;
     if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
@@ -2904,6 +3495,11 @@ function handleWorldTap(wx, wy) {
         return;
       }
       if (!r.unlocked) {
+        if (r.unlocking) {
+          const rCrate = game.crates.find((cr) => !cr.opened && cr.roomId === r.id);
+          if (rCrate) openCrate(rCrate);
+          return;
+        }
         openRoomPopover(r.id);
         return;
       }
@@ -2931,8 +3527,8 @@ function handleRoomTapAction(r) {
     const popCash = Math.round(18 * getActiveBoostMult() * Math.max(1, getRoomProfitMult(r) * 0.5));
     game.cash += popCash; game.totalEarned += popCash; metaState.careerEarned += popCash; addFever(6);
     AudioEngine.play('pop'); triggerShake(3.5, 0.09);
-    spawnSparkles(cx, cy - 28, 0xfde047, 10); spawnCoinMagnet(cx, cy - 18, 3);
-    spawnNumPop(cx + (Math.random() - 0.5) * 40, cy - 42, `+${popCash}`, '#fde047', 24);
+    spawnSparkles(cx, cy - 28, 0xfde047, 10); spawnCoinFountain(cx, cy - 14, 4); spawnCoinMagnet(cx, cy - 18, 3);
+    spawnNumPop(cx + (Math.random() - 0.5) * 40, cy - 42, `+${formatCompact(popCash)}`, '#fde047', 23);
     if (r.champagneTaps >= 5) {
       const finale = Math.round(75 * getActiveBoostMult() * Math.max(1, getRoomProfitMult(r) * 0.5));
       game.cash += finale; game.totalEarned += finale; metaState.careerEarned += finale;
@@ -2940,7 +3536,8 @@ function handleRoomTapAction(r) {
       r.state = 'playing'; r.timer = 2.0; r.maxTimer = 2.0;
       AudioEngine.play('upgrade'); triggerShake(7.0, 0.22);
       spawnShockwave(cx, cy - 18, 0xfbbf24, 4.2); spawnSparkles(cx, cy - 18, 0xfbbf24, 18);
-      spawnCoinMagnet(cx, cy - 18, 10); spawnNumPop(cx, cy - 58, `+${finale}`, '#4ade80', 30);
+      spawnCoinFountain(cx, cy - 16, 8); spawnCoinMagnet(cx, cy - 18, 10);
+      spawnNumPop(cx, cy - 58, `+${formatCompact(finale)}`, '#4ade80', 29);
     }
     syncHudDom(false);
     return;
@@ -2960,29 +3557,38 @@ function handleRoomTapAction(r) {
 }
 
 function tryUnlockRoom(room) {
-  if (!room.inStage || room.unlocked) return false;
+  if (!room.inStage || room.unlocked || room.unlocking) return false;
   if (game.cash < room.lockCost) { AudioEngine.play('alert'); triggerShake(4, 0.14); return false; }
   game.cash -= room.lockCost;
-  room.unlocked = true;
-  room.lv = 1;
+  room.unlocking = true;
   room.lockOverlay.c.visible = false;
-  game.upgrades.openRooms = game.rooms.filter((r) => r.inStage && r.unlocked).length;
-  metaState.maxRoomsReached = Math.max(metaState.maxRoomsReached, game.upgrades.openRooms);
-  saveMetaState();
-  syncFacilityVisuals();
-  addFever(20);
-  AudioEngine.play('upgrade'); triggerShake(8, 0.28);
+  closeRoomPopover();
+  closeUpgradeModal();
+  if (MAX_CAM_Y > 0) setFloor(room.floor === 2 ? 2 : 1);
+
   const cx = room.rect.x + room.rect.w / 2, cy = room.rect.y + room.rect.h / 2;
-  spawnShockwave(cx, cy, 0x22c55e, 4.6);
-  spawnSparkles(cx, cy, 0xfbbf24, 18);
-  spawnNumPop(cx, cy - 20, `${room.name} OPEN!`, '#4ade80', 26);
-  if (room.floor === 2 && MAX_CAM_Y > 0) setFloor(2);
+  const crate = spawnCrate(cx, cy + 18, () => {
+    room.unlocked = true;
+    room.unlocking = false;
+    room.lv = 1;
+    game.upgrades.openRooms = game.rooms.filter((r) => r.inStage && r.unlocked).length;
+    metaState.maxRoomsReached = Math.max(metaState.maxRoomsReached, game.upgrades.openRooms);
+    saveMetaState();
+    syncFacilityVisuals();
+    addFever(20);
+    AudioEngine.play('upgrade'); triggerShake(7.5, 0.24);
+    spawnShockwave(cx, cy, 0x22c55e, 4.6);
+    spawnSparkles(cx, cy, 0xfbbf24, 18);
+    spawnNumPop(cx, cy - 22, `${room.name} OPEN!`, '#4ade80', 26);
+    syncHudDom(true);
+  }, { big: true });
+  if (crate) crate.roomId = room.id;
   syncHudDom(true);
   return true;
 }
 
 function tryUpgradeRoom(room, holdStreak = 0) {
-  if (!room.inStage) return false;
+  if (!room.inStage || room.unlocking) return false;
   if (!room.unlocked) return tryUnlockRoom(room);
   const maxLv = getRoomMaxLv();
   if (room.lv >= maxLv) return false;
@@ -3006,6 +3612,9 @@ function tryUpgradeRoom(room, holdStreak = 0) {
     spawnSparkles(cx, cy, 0x38bdf8, 18);
     spawnCoinMagnet(cx, cy, 4, true);
     spawnNumPop(cx, cy - 36, `Lv.${room.lv} x2! +4◆`, '#38bdf8', 25);
+    if (popoverState.open && popoverState.roomId === room.id) {
+      triggerPopoverBonusToast(room.lv === 20 ? '수익 1.5배' : '수익 2배');
+    }
   } else {
     const pitch = Math.min(1.5, 1 + holdStreak * 0.045);
     AudioEngine.play('levelup', pitch);
@@ -3028,7 +3637,7 @@ function setFloor(floorNum) {
 }
 
 // =========================================================================
-// 13. SKY-BLUE UPGRADE MODAL + FREE PIGGY BANK (Exact Screenshot 4!)
+// 13. SKY-BLUE UPGRADE MODAL + 2-LAYER COMPOSITE SVG ICONS + CRATE DROPS
 // =========================================================================
 const upgradeModalState = { open: false, tab: 'upgrades', lastSig: '' };
 
@@ -3046,11 +3655,132 @@ const STAFF_COSTS = { sales: [55, 175], madams: [120, 290] };
 const ROOM_BOOST_COSTS = [65, 160, 280, 420, 620, 860, 1150, 1500];
 const ROOM_BOOST2_COSTS = [240, 460, 720, 1050, 1450, 1950, 2500, 3200];
 
+// Eatventure 2-Layer Semantic SVG Icons (Target Icon + Instant Modifier Badge!)
+function getUpgradeSvgIcon(kind) {
+  const S = 'stroke="#1e293b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+  const plusBadge = `<circle cx="37" cy="37" r="9.5" fill="#22c55e" ${S}/><path d="M37 33v8M33 37h8" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>`;
+  const priceBadge = `<circle cx="37" cy="37" r="9.5" fill="#1e293b" stroke="#ffffff" stroke-width="1.8"/><text x="37" y="41" text-anchor="middle" fill="#fde047" font-size="12" font-weight="900" font-family="sans-serif">$</text>`;
+  const clockBadge = `<circle cx="37" cy="37" r="9.5" fill="#fde047" ${S}/><path d="M37 32.5v4.8l3.2 2" fill="none" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round"/>`;
+  const x2Badge = `<rect x="25" y="29" width="21" height="16" rx="6" fill="#0f172a" stroke="#fde047" stroke-width="1.8"/><text x="35.5" y="40.5" text-anchor="middle" fill="#fde047" font-size="10.5" font-weight="900" font-family="monospace">x2</text>`;
+  const x3Badge = `<rect x="25" y="29" width="21" height="16" rx="6" fill="#e11d48" stroke="#fef08a" stroke-width="1.8"/><text x="35.5" y="40.5" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="900" font-family="monospace">x3</text>`;
+
+  switch (kind) {
+    case 'speed':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <path d="M5 17h9M3 24h7M6 31h8" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+        <path d="M16 14l6 8c2.5 2 6 3 11 3.5 4.2.5 7 2.8 7 6.5v3H14v-15c0-3 1-5 2-6z" fill="#38bdf8" ${S}/>
+        <rect x="13" y="34" width="28" height="5" rx="2.5" fill="#ffffff" ${S}/>
+        <path d="M22 22l4 2M25 26l4 1.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>`;
+    case 'guest_plus':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <circle cx="21" cy="15" r="8.5" fill="#fde68a" ${S}/>
+        <rect x="14.5" y="12.5" width="5.5" height="4" rx="1.5" fill="#0f172a"/>
+        <rect x="22" y="12.5" width="5.5" height="4" rx="1.5" fill="#0f172a"/>
+        <path d="M20 14.5h2" stroke="#0f172a" stroke-width="2"/>
+        <path d="M8 39c0-7.5 5.8-12 13-12s13 4.5 13 12z" fill="#334155" ${S}/>
+        <path d="M18 27l3 7 3-7" fill="#facc15" stroke="#1e293b" stroke-width="1.6"/>
+        ${plusBadge}
+      </svg>`;
+    case 'girl_plus':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <path d="M12 18c0-6.5 4-11 9-11s9 4.5 9 11v6H12z" fill="#ec4899" ${S}/>
+        <circle cx="21" cy="16" r="6.8" fill="#fed7aa" ${S}/>
+        <path d="M10 39c1-7 5-11 11-11s10 4 11 11z" fill="#f43f5e" ${S}/>
+        ${plusBadge}
+      </svg>`;
+    case 'waiter_plus':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <circle cx="21" cy="15" r="8" fill="#fed7aa" ${S}/>
+        <path d="M14 12c2-4 12-4 14 0" fill="#1e293b"/>
+        <path d="M8 39c0-7.5 5.8-12 13-12s13 4.5 13 12z" fill="#0284c7" ${S}/>
+        <path d="M17 27l4 6 4-6" fill="#ffffff"/>
+        <path d="M17.5 29.5l3.5 2 3.5-2v4l-3.5-2-3.5 2z" fill="#ef4444" stroke="#1e293b" stroke-width="1.3"/>
+        ${plusBadge}
+      </svg>`;
+    case 'sales_plus':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <circle cx="21" cy="15" r="8" fill="#fed7aa" ${S}/>
+        <path d="M8 39c0-7.5 5.8-12 13-12s13 4.5 13 12z" fill="#06b6d4" ${S}/>
+        <rect x="25" y="19" width="7" height="11" rx="2" fill="#e0f2fe" ${S}/>
+        ${plusBadge}
+      </svg>`;
+    case 'madam_plus':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <circle cx="21" cy="8" r="4.5" fill="#581c87" ${S}/>
+        <circle cx="21" cy="16" r="7.5" fill="#fed7aa" ${S}/>
+        <path d="M9 39c1-7.5 5.5-11.5 12-11.5s11 4 12 11.5z" fill="#9333ea" ${S}/>
+        <circle cx="21" cy="29" r="2.6" fill="#fde047"/>
+        ${plusBadge}
+      </svg>`;
+    case 'speed_karaoke':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <rect x="7" y="9" width="28" height="20" rx="4.5" fill="#0ea5e9" ${S}/>
+        <rect x="11" y="13" width="20" height="12" rx="2" fill="#bae6fd"/>
+        <path d="M16 33h10M21 29v4" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+        <path d="M15 21l3-4 3 3 4-5" fill="none" stroke="#f43f5e" stroke-width="2.4" stroke-linecap="round"/>
+        ${clockBadge}
+      </svg>`;
+    case 'profit_liquor':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <rect x="15" y="7" width="8" height="10" rx="2" fill="#92400e" ${S}/>
+        <rect x="10" y="17" width="18" height="23" rx="5" fill="#d97706" ${S}/>
+        <rect x="13" y="23" width="12" height="9" rx="1.5" fill="#fef3c7" stroke="#1e293b" stroke-width="1.8"/>
+        ${priceBadge}
+      </svg>`;
+    case 'profit_sofa':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <rect x="9" y="14" width="26" height="14" rx="5" fill="#e11d48" ${S}/>
+        <rect x="6" y="22" width="32" height="13" rx="4" fill="#f43f5e" ${S}/>
+        <path d="M11 35v4M33 35v4" stroke="#78350f" stroke-width="3.2" stroke-linecap="round"/>
+        ${priceBadge}
+      </svg>`;
+    case 'speed_light':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <path d="M21 15L9 36h24z" fill="#fde047" opacity="0.65"/>
+        <rect x="13" y="8" width="16" height="10" rx="3.5" fill="#ec4899" ${S}/>
+        <circle cx="21" cy="18" r="4" fill="#fef08a" ${S}/>
+        ${clockBadge}
+      </svg>`;
+    case 'profit_speaker':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <rect x="11" y="7" width="20" height="33" rx="4.5" fill="#334155" ${S}/>
+        <circle cx="21" cy="16" r="4" fill="#facc15" ${S}/>
+        <circle cx="21" cy="29" r="6.2" fill="#f59e0b" ${S}/>
+        <circle cx="21" cy="29" r="2.2" fill="#1e293b"/>
+        ${priceBadge}
+      </svg>`;
+    case 'vip_valet':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <path d="M8 29l3-9c1-2.5 3-4 6-4h10c3 0 5 1.5 6 4l3 9v7H8z" fill="#f59e0b" ${S}/>
+        <rect x="13" y="19" width="18" height="6" rx="2" fill="#e0f2fe" stroke="#1e293b" stroke-width="1.8"/>
+        <circle cx="14" cy="36" r="3.5" fill="#1e293b"/>
+        <circle cx="30" cy="36" r="3.5" fill="#1e293b"/>
+        ${plusBadge}
+      </svg>`;
+    case 'profit_room2':
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <rect x="16" y="7" width="7" height="11" rx="2" fill="#facc15" ${S}/>
+        <rect x="11" y="17" width="17" height="22" rx="6" fill="#16a34a" ${S}/>
+        <rect x="14" y="23" width="11" height="8" rx="1.5" fill="#fef08a" stroke="#1e293b" stroke-width="1.6"/>
+        ${x3Badge}
+      </svg>`;
+    case 'profit_room':
+    default:
+      return `<svg class="up-svg-ico" viewBox="0 0 48 48">
+        <rect x="11" y="15" width="20" height="23" rx="4.5" fill="#e0f2fe" ${S}/>
+        <rect x="13.5" y="24" width="15" height="11.5" rx="2" fill="#f59e0b"/>
+        <rect x="16" y="20" width="5" height="5" rx="1" fill="#ffffff" opacity="0.9"/>
+        ${x2Badge}
+      </svg>`;
+  }
+}
+
 // Zero-allocation counter for bottom-right yellow ⬆ red badge!
 function countAffordableUpgrades() {
   if (!game || game.mode !== 'playing') return 0;
   const st = game.stage, cash = game.cash;
-  const f = game.facilities, u = game.upgrades;
+  const f = game.facilities, u = game.upgrades, pend = game.pendingCrates || {};
   let cnt = 0;
   if (u.speedLv < st.maxSpeedLv && cash >= SPEED_COSTS[u.speedLv]) cnt++;
   if (u.inviteLv < st.maxInviteLv && cash >= INVITE_COSTS[u.inviteLv]) cnt++;
@@ -3058,12 +3788,12 @@ function countAffordableUpgrades() {
   if (u.waiters < st.maxWaiters && cash >= 70 + (u.waiters - 1) * 95) cnt++;
   if (st.allowSales && u.sales < 2 && cash >= STAFF_COSTS.sales[u.sales]) cnt++;
   if (st.allowMadam && u.madams < 2 && cash >= STAFF_COSTS.madams[u.madams]) cnt++;
-  if (st.allowKaraoke && f.karaoke < 3 && cash >= FAC_COSTS.karaoke[f.karaoke]) cnt++;
+  if (st.allowKaraoke && f.karaoke < 3 && !pend.fac_karaoke && cash >= FAC_COSTS.karaoke[f.karaoke]) cnt++;
   if (f.liquor < 4 && cash >= FAC_COSTS.liquor[f.liquor]) cnt++;
   if (f.sofa < 3 && cash >= FAC_COSTS.sofa[f.sofa]) cnt++;
-  if (st.allowLighting && f.lighting < 3 && cash >= FAC_COSTS.lighting[f.lighting]) cnt++;
-  if (st.allowSpeaker && f.speaker < 3 && cash >= FAC_COSTS.speaker[f.speaker]) cnt++;
-  if (st.allowValet && f.valet < 3 && cash >= FAC_COSTS.valet[f.valet]) cnt++;
+  if (st.allowLighting && f.lighting < 3 && !pend.fac_lighting && cash >= FAC_COSTS.lighting[f.lighting]) cnt++;
+  if (st.allowSpeaker && f.speaker < 3 && !pend.fac_speaker && cash >= FAC_COSTS.speaker[f.speaker]) cnt++;
+  if (st.allowValet && f.valet < 3 && !pend.fac_valet && cash >= FAC_COSTS.valet[f.valet]) cnt++;
   for (let i = 0; i < st.maxRooms; i++) {
     const r = game.rooms[i];
     if (r.unlocked && !game.roomBoosts[i] && cash >= ROOM_BOOST_COSTS[i]) cnt++;
@@ -3074,15 +3804,15 @@ function countAffordableUpgrades() {
 }
 
 function buildUpgradeCards() {
-  const st = game.stage, f = game.facilities, u = game.upgrades;
+  const st = game.stage, f = game.facilities, u = game.upgrades, pend = game.pendingCrates || {};
   const cards = [];
 
-  // 0. Exact Screenshot 4 Core Pacing Accelerators ("신속!" + "친구 초대!")
+  // 0. Eatventure Core Accelerators ("신속!" + "친구 초대!")
   if (u.speedLv < st.maxSpeedLv) {
     cards.push({
       id: 'up_speed', title: u.speedLv === 0 ? '신속!' : `신속! Lv.${u.speedLv + 1}`,
       sub: '직원 이동·서빙 속도 +28% 증가',
-      icon: './assets/icon_speed.webp', badge: '⚡', badgeCls: 'spd',
+      svgKind: 'speed',
       cost: SPEED_COSTS[u.speedLv],
       buy: () => {
         u.speedLv += 1;
@@ -3095,7 +3825,7 @@ function buildUpgradeCards() {
     cards.push({
       id: 'up_invite', title: u.inviteLv === 0 ? '친구 초대!' : `VIP 입소문 Lv.${u.inviteLv + 1}`,
       sub: '손님 +1 · 입장 속도 대폭 증가',
-      icon: './assets/guest_vip.webp', badge: '+', badgeCls: 'plus',
+      svgKind: 'guest_plus',
       cost: INVITE_COSTS[u.inviteLv],
       buy: () => {
         u.inviteLv += 1;
@@ -3105,76 +3835,120 @@ function buildUpgradeCards() {
     });
   }
 
-  // 1. Staff Hiring Cards ("추가 일손")
+  // 1. Staff Hiring Cards -> Drop Interactive VIP Gift Crate!
   if (u.girls < st.maxGirls) {
     cards.push({
       id: 'st_girls', title: '아가씨 영입!', sub: `초이스 아가씨 +1 (현재 ${u.girls}/${st.maxGirls}명)`,
-      icon: './assets/icon_recruit.webp', badge: '+', badgeCls: 'plus',
+      svgKind: 'girl_plus', isCrate: true,
       cost: 45 + Math.max(0, u.girls - 2) * 42,
       buy: () => {
-        const g = createHostessEntity(game.girls.length);
-        game.girls.push(g); u.girls = game.girls.length;
-        spawnShockwave(g.x, g.y - 24, 0xec4899, 3.0);
-        spawnSparkles(g.x, g.y - 24, 0xf472b6, 14);
+        const slotIdx = u.girls;
+        u.girls += 1;
+        const slot = GIRL_LOUNGE_SLOTS[slotIdx % GIRL_LOUNGE_SLOTS.length];
+        if (MAX_CAM_Y > 0) setFloor(1);
+        spawnCrate(slot.x, slot.y, () => {
+          const g = createHostessEntity(slotIdx, true);
+          game.girls.push(g);
+          spawnShockwave(g.x, g.y - 24, 0xec4899, 3.0);
+          spawnSparkles(g.x, g.y - 24, 0xf472b6, 14);
+          syncHudDom(true);
+        });
       }
     });
   }
   if (u.waiters < st.maxWaiters) {
     cards.push({
       id: 'st_waiter', title: '추가 일손 · 웨이터', sub: `양주·정산 직원 +1 (현재 ${u.waiters}/${st.maxWaiters}명)`,
-      icon: './assets/waiter.webp', badge: '+', badgeCls: 'plus',
+      svgKind: 'waiter_plus', isCrate: true,
       cost: 70 + (u.waiters - 1) * 95,
       buy: () => {
+        const wIdx = u.waiters;
         u.waiters += 1;
-        const wNode = makeCharNode('waiter', 0.42);
-        wNode.root.x = WP.BAR.x - (u.waiters - 1) * 16; wNode.root.y = WP.BAR.y; wNode.root.zIndex = Math.round(wNode.root.y);
-        layers.entities.addChild(wNode.root);
-        game.waiters.push({
-          node: wNode, x: wNode.root.x, y: wNode.root.y, zone: 'BAR',
-          path: [], walkPhase: 0, idleZTimer: 0, busyTimer: 0, busyMax: st.baseServeDur,
-          busyKind: 'serve', busyColor: 0x84cc16, pendingRoomId: undefined, task: null
+        const wx = WP.BAR.x - wIdx * 18, wy = WP.BAR.y;
+        if (MAX_CAM_Y > 0) setFloor(1);
+        spawnCrate(wx, wy, () => {
+          const wNode = makeCharNode('waiter_idle', 0.42, {
+            backKey: 'waiter_back', roleRing: 'blue', canCarry: true, spawnPop: true
+          });
+          wNode.root.x = wx; wNode.root.y = wy; wNode.root.zIndex = Math.round(wy);
+          layers.entities.addChild(wNode.root);
+          game.waiters.push({
+            node: wNode, x: wx, y: wy, zone: 'BAR',
+            path: [], walkPhase: 0, carryingDrink: false, carryingItem: null, idleZTimer: 0.4,
+            busyTimer: 0, busyMax: st.baseServeDur,
+            busyKind: 'serve', busyColor: 0x4ade80, pendingRoomId: undefined, task: null
+          });
+          spawnShockwave(wx, wy - 20, 0x38bdf8, 3.0);
+          syncHudDom(true);
         });
-        spawnShockwave(WP.BAR.x, WP.BAR.y - 20, 0x38bdf8, 3.0);
       }
     });
   }
   if (st.allowSales && u.sales < 2) {
     cards.push({
       id: 'st_sales', title: '영업진(MD) 배치!', sub: `VIP 손님 자동 호출 +1 (${u.sales}/2명)`,
-      icon: './assets/staff_sales.webp', badge: '+', badgeCls: 'plus',
+      svgKind: 'sales_plus', isCrate: true,
       cost: STAFF_COSTS.sales[u.sales],
       buy: () => {
-        const md = createSalesEntity(game.salesTeam.length);
-        game.salesTeam.push(md); u.sales = game.salesTeam.length;
-        spawnShockwave(md.x, md.y - 24, 0x38bdf8, 3.2);
-        spawnSparkles(md.x, md.y - 24, 0x38bdf8, 14);
+        const sIdx = u.sales;
+        u.sales += 1;
+        const slot = SALES_DESK_SLOTS[sIdx % SALES_DESK_SLOTS.length];
+        if (MAX_CAM_Y > 0) setFloor(1);
+        spawnCrate(slot.x, slot.y, () => {
+          const md = createSalesEntity(sIdx, true);
+          game.salesTeam.push(md);
+          spawnShockwave(md.x, md.y - 24, 0x38bdf8, 3.2);
+          spawnSparkles(md.x, md.y - 24, 0x38bdf8, 14);
+          syncHudDom(true);
+        });
       }
     });
   }
   if (st.allowMadam && u.madams < 2) {
     cards.push({
       id: 'st_madam', title: '마담(총괄) 채용!', sub: `자동 초이스·재초이스 +30 (${u.madams}/2명)`,
-      icon: './assets/staff_madam.webp', badge: '+', badgeCls: 'plus',
+      svgKind: 'madam_plus', isCrate: true,
       cost: STAFF_COSTS.madams[u.madams],
       buy: () => {
-        const mdm = createMadamEntity(game.madams.length);
-        game.madams.push(mdm); u.madams = game.madams.length;
-        spawnShockwave(mdm.x, mdm.y - 24, 0xec4899, 3.4);
-        spawnSparkles(mdm.x, mdm.y - 24, 0xec4899, 16);
+        const mIdx = u.madams;
+        u.madams += 1;
+        const slot = MADAM_PATROL_SLOTS[mIdx % MADAM_PATROL_SLOTS.length];
+        if (MAX_CAM_Y > 0) setFloor(1);
+        spawnCrate(slot.x, slot.y, () => {
+          const mdm = createMadamEntity(mIdx, true);
+          game.madams.push(mdm);
+          spawnShockwave(mdm.x, mdm.y - 24, 0xec4899, 3.4);
+          spawnSparkles(mdm.x, mdm.y - 24, 0xec4899, 16);
+          syncHudDom(true);
+        });
       }
     });
   }
 
-  // 2. Stage-Unlocked Facilities
-  if (st.allowKaraoke && f.karaoke < 3) {
+  // 2. Stage-Unlocked Facilities (First Install = Interactive Crate Unboxing!)
+  if (st.allowKaraoke && f.karaoke < 3 && !pend.fac_karaoke) {
+    const firstInstall = f.karaoke === 0;
     cards.push({
-      id: 'fac_karaoke', title: f.karaoke === 0 ? '노래방 기기 설치!' : `노래방 업그레이드 Lv.${f.karaoke + 1}`,
+      id: 'fac_karaoke', title: firstInstall ? '노래방 기기 설치!' : `노래방 업그레이드 Lv.${f.karaoke + 1}`,
       sub: '전 룸 TV 점등 · 수익 +25% · 회전 UP',
-      icon: './assets/prop_karaoke.webp', badge: '%', badgeCls: 'pct',
+      svgKind: 'speed_karaoke', isCrate: firstInstall,
       cost: FAC_COSTS.karaoke[f.karaoke],
       buy: () => {
-        f.karaoke += 1; syncFacilityVisuals();
-        game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.karaokePos.x, r.karaokePos.y - 16, 0x38bdf8, 12));
+        if (firstInstall) {
+          game.pendingCrates.fac_karaoke = true;
+          syncFacilityVisuals();
+          const r0 = game.rooms[0];
+          if (MAX_CAM_Y > 0) setFloor(1);
+          spawnCrate(r0.karaokePos.x, r0.karaokePos.y, () => {
+            delete game.pendingCrates.fac_karaoke;
+            f.karaoke += 1; syncFacilityVisuals();
+            game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.karaokePos.x, r.karaokePos.y - 16, 0x38bdf8, 12));
+            syncHudDom(true);
+          });
+        } else {
+          f.karaoke += 1; syncFacilityVisuals();
+          game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.karaokePos.x, r.karaokePos.y - 16, 0x38bdf8, 12));
+        }
       }
     });
   }
@@ -3182,7 +3956,7 @@ function buildUpgradeCards() {
     cards.push({
       id: 'fac_liquor', title: f.liquor === 1 ? '수익성 양주바!' : `프리미엄 양주바 Lv.${f.liquor + 1}`,
       sub: '주대 수익 +30% · 속도 UP',
-      icon: './assets/prop_champagne.webp', badge: '%', badgeCls: 'pct',
+      svgKind: 'profit_liquor',
       cost: FAC_COSTS.liquor[f.liquor],
       buy: () => {
         f.liquor += 1; syncFacilityVisuals();
@@ -3194,7 +3968,7 @@ function buildUpgradeCards() {
     cards.push({
       id: 'fac_sofa', title: `VIP 소파 강화 Lv.${f.sofa + 1}`,
       sub: '전 룸 기본 객단가 +25%',
-      icon: './assets/prop_sofa.webp', badge: '%', badgeCls: 'pct',
+      svgKind: 'profit_sofa',
       cost: FAC_COSTS.sofa[f.sofa],
       buy: () => {
         f.sofa += 1; syncFacilityVisuals();
@@ -3202,50 +3976,88 @@ function buildUpgradeCards() {
       }
     });
   }
-  if (st.allowLighting && f.lighting < 3) {
+  if (st.allowLighting && f.lighting < 3 && !pend.fac_lighting) {
+    const firstInstall = f.lighting === 0;
     cards.push({
-      id: 'fac_lighting', title: f.lighting === 0 ? '클럽 스포트라이트!' : `클럽 조명 Lv.${f.lighting + 1}`,
+      id: 'fac_lighting', title: firstInstall ? '클럽 스포트라이트!' : `클럽 조명 Lv.${f.lighting + 1}`,
       sub: '피버 충전 +35% · 전 룸 팁 +15%',
-      icon: './assets/prop_lighting.webp', badge: '⚡', badgeCls: 'spd',
+      svgKind: 'speed_light', isCrate: firstInstall,
       cost: FAC_COSTS.lighting[f.lighting],
       buy: () => {
-        f.lighting += 1; syncFacilityVisuals();
-        spawnShockwave(game.lightRigProp.x, game.lightRigProp.y, 0xf472b6, 3.8);
+        if (firstInstall) {
+          game.pendingCrates.fac_lighting = true;
+          if (MAX_CAM_Y > 0) setFloor(1);
+          spawnCrate(game.lightRigProp.x, game.lightRigProp.y + 42, () => {
+            delete game.pendingCrates.fac_lighting;
+            f.lighting += 1; syncFacilityVisuals();
+            spawnShockwave(game.lightRigProp.x, game.lightRigProp.y, 0xf472b6, 3.8);
+            syncHudDom(true);
+          });
+        } else {
+          f.lighting += 1; syncFacilityVisuals();
+          spawnShockwave(game.lightRigProp.x, game.lightRigProp.y, 0xf472b6, 3.8);
+        }
       }
     });
   }
-  if (st.allowSpeaker && f.speaker < 3) {
+  if (st.allowSpeaker && f.speaker < 3 && !pend.fac_speaker) {
+    const firstInstall = f.speaker === 0;
     cards.push({
-      id: 'fac_speaker', title: f.speaker === 0 ? '골드 하이엔드 음향!' : `하이엔드 음향 Lv.${f.speaker + 1}`,
+      id: 'fac_speaker', title: firstInstall ? '골드 하이엔드 음향!' : `하이엔드 음향 Lv.${f.speaker + 1}`,
       sub: '전 룸 스피커 · 재초이스 보너스 +30%',
-      icon: './assets/prop_speaker.webp', badge: '%', badgeCls: 'pct',
+      svgKind: 'profit_speaker', isCrate: firstInstall,
       cost: FAC_COSTS.speaker[f.speaker],
       buy: () => {
-        f.speaker += 1; syncFacilityVisuals();
-        game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.speakerPos.x, r.speakerPos.y - 14, 0xfbbf24, 10));
+        if (firstInstall) {
+          game.pendingCrates.fac_speaker = true;
+          syncFacilityVisuals();
+          const r0 = game.rooms[0];
+          if (MAX_CAM_Y > 0) setFloor(1);
+          spawnCrate(r0.speakerPos.x, r0.speakerPos.y, () => {
+            delete game.pendingCrates.fac_speaker;
+            f.speaker += 1; syncFacilityVisuals();
+            game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.speakerPos.x, r.speakerPos.y - 14, 0xfbbf24, 10));
+            syncHudDom(true);
+          });
+        } else {
+          f.speaker += 1; syncFacilityVisuals();
+          game.rooms.filter((r) => r.unlocked).forEach((r) => spawnSparkles(r.speakerPos.x, r.speakerPos.y - 14, 0xfbbf24, 10));
+        }
       }
     });
   }
-  if (st.allowValet && f.valet < 3) {
+  if (st.allowValet && f.valet < 3 && !pend.fac_valet) {
+    const firstInstall = f.valet === 0;
     cards.push({
-      id: 'fac_valet', title: f.valet === 0 ? 'VIP 발렛존 오픈!' : `VIP 발렛존 Lv.${f.valet + 1}`,
+      id: 'fac_valet', title: firstInstall ? 'VIP 발렛존 오픈!' : `VIP 발렛존 Lv.${f.valet + 1}`,
       sub: '손님 입장 속도 UP · VIP 확률 UP',
-      icon: './assets/prop_valet.webp', badge: '+', badgeCls: 'plus',
+      svgKind: 'vip_valet', isCrate: firstInstall,
       cost: FAC_COSTS.valet[f.valet],
       buy: () => {
-        f.valet += 1; syncFacilityVisuals();
-        spawnShockwave(game.valetProp.x, game.valetProp.y, 0xfbbf24, 3.4);
+        if (firstInstall) {
+          game.pendingCrates.fac_valet = true;
+          if (MAX_CAM_Y > 0) setFloor(1);
+          spawnCrate(game.valetProp.x, game.valetProp.y, () => {
+            delete game.pendingCrates.fac_valet;
+            f.valet += 1; syncFacilityVisuals();
+            spawnShockwave(game.valetProp.x, game.valetProp.y, 0xfbbf24, 3.4);
+            syncHudDom(true);
+          });
+        } else {
+          f.valet += 1; syncFacilityVisuals();
+          spawnShockwave(game.valetProp.x, game.valetProp.y, 0xfbbf24, 3.4);
+        }
       }
     });
   }
 
-  // 3. Per-Room x2 & x3 Profit Multipliers (Exact Screenshot 4 "수익성 주스 · 가격 x2"!)
+  // 3. Per-Room x2 & x3 Profit Multipliers
   for (let i = 0; i < st.maxRooms; i++) {
     const r = game.rooms[i];
     if (r.unlocked && !game.roomBoosts[i]) {
       cards.push({
         id: `rb_${i}`, title: `${r.name} 인기 폭발!`, sub: `${r.name} 모든 수익 x2`,
-        icon: './assets/icon_whiskey.webp', badge: 'x2', badgeCls: 'pct',
+        svgKind: 'profit_room',
         cost: ROOM_BOOST_COSTS[i],
         buy: () => {
           game.roomBoosts[i] = true;
@@ -3256,7 +4068,7 @@ function buildUpgradeCards() {
     } else if (r.unlocked && game.roomBoosts[i] && r.lv >= 8 && !game.roomBoosts[`t2_${i}`]) {
       cards.push({
         id: `rb2_${i}`, title: `${r.name} VIP 전성기!`, sub: `${r.name} 수익 추가 x3`,
-        icon: './assets/prop_champagne.webp', badge: 'x3', badgeCls: 'pct',
+        svgKind: 'profit_room2',
         cost: ROOM_BOOST2_COSTS[i],
         buy: () => {
           game.roomBoosts[`t2_${i}`] = true;
@@ -3322,7 +4134,9 @@ function renderUpgradeModal(force = false) {
   if (!upgradeModalState.open || !game) return;
   const st = game.stage;
   const maxLv = getRoomMaxLv();
-  const sig = `${st.id}|${upgradeModalState.tab}|${game.cash}|${metaState.piggyGems}|${game.upgrades.speedLv}|${game.upgrades.inviteLv}|${game.upgrades.girls}|${game.upgrades.waiters}|${game.upgrades.sales}|${game.upgrades.madams}|${game.upgrades.openRooms}|${Object.values(game.facilities).join(',')}|${Object.keys(game.roomBoosts).length}|${game.rooms.slice(0, st.maxRooms).map((r) => r.lv).join(',')}`;
+  const pendKeys = Object.keys(game.pendingCrates || {}).join(',');
+  const unlockingCnt = game.rooms.filter((r) => r.unlocking).length;
+  const sig = `${st.id}|${upgradeModalState.tab}|${game.cash}|${metaState.piggyGems}|${game.upgrades.speedLv}|${game.upgrades.inviteLv}|${game.upgrades.girls}|${game.upgrades.waiters}|${game.upgrades.sales}|${game.upgrades.madams}|${game.upgrades.openRooms}|${pendKeys}|${unlockingCnt}|${Object.values(game.facilities).join(',')}|${Object.keys(game.roomBoosts).length}|${game.rooms.slice(0, st.maxRooms).map((r) => r.lv).join(',')}`;
   if (!force && sig === upgradeModalState.lastSig) return;
   upgradeModalState.lastSig = sig;
 
@@ -3347,9 +4161,8 @@ function renderUpgradeModal(force = false) {
       const row = document.createElement('div');
       row.className = 'up-card';
       row.innerHTML = `
-        <div class="up-card-icon-wrap">
-          <img src="${c.icon}" alt="" class="up-card-icon" />
-          <span class="up-mini-badge ${c.badgeCls}">${c.badge}</span>
+        <div class="up-card-icon-wrap is-svg">
+          ${getUpgradeSvgIcon(c.svgKind)}
         </div>
         <div class="up-card-copy">
           <div class="up-card-title">${c.title}</div>
@@ -3357,7 +4170,7 @@ function renderUpgradeModal(force = false) {
         </div>
         <button type="button" class="up-card-buy" ${canBuy ? '' : 'disabled'}>
           <img src="./assets/icon_coin.webp" alt="" />
-          <span>${c.cost.toLocaleString()}</span>
+          <span>${formatCompact(c.cost)}</span>
         </button>
       `;
       row.querySelector('.up-card-buy').addEventListener('click', () => {
@@ -3366,6 +4179,7 @@ function renderUpgradeModal(force = false) {
         c.buy();
         AudioEngine.play('upgrade');
         triggerShake(5, 0.18);
+        if (c.isCrate) closeUpgradeModal();
         syncHudDom(true);
       });
       listEl.appendChild(row);
@@ -3374,23 +4188,24 @@ function renderUpgradeModal(force = false) {
     for (let i = 0; i < st.maxRooms; i++) {
       const r = game.rooms[i];
       const isLocked = !r.unlocked;
+      const isUnlocking = Boolean(r.unlocking);
       const isMax = r.lv >= maxLv;
       const cost = getRoomNextLvCost(r);
-      const canBuy = !isMax && game.mode === 'playing' && game.cash >= cost;
+      const canBuy = !isMax && !isUnlocking && game.mode === 'playing' && game.cash >= cost;
       const rev = isLocked ? Math.round(52 * r.mult * getGlobalRevMult() * getActiveBoostMult()) : getRoomDisplayRevenue(r);
       const row = document.createElement('div');
       row.className = 'up-card';
       row.innerHTML = `
         <div class="up-card-icon-wrap">
-          <img src="${isLocked ? './assets/icon_lock.webp' : './assets/prop_vipdoor.webp'}" alt="" class="up-card-icon" />
+          <img src="${isUnlocking ? './assets/crate_vip.webp' : (isLocked ? './assets/icon_lock.webp' : './assets/prop_vipdoor.webp')}" alt="" class="up-card-icon" />
           <span class="up-mini-badge room">${r.floor}F</span>
         </div>
         <div class="up-card-copy">
-          <div class="up-card-title">${r.name} ${isLocked ? '(잠김)' : `· Lv.${r.lv}/${maxLv}`}</div>
-          <div class="up-card-sub">${isLocked ? `새 VIP 룸 오픈 · 기본 수익 ${rev}` : `현재 수익 ${rev.toLocaleString()} · 목표 Lv.${maxLv}`}</div>
+          <div class="up-card-title">${r.name} ${isUnlocking ? '(상자 오픈 대기)' : (isLocked ? '(잠김)' : `· Lv.${r.lv}/${maxLv}`)}</div>
+          <div class="up-card-sub">${isUnlocking ? '매장의 VIP 상자를 터치해 열어주세요!' : (isLocked ? `새 VIP 룸 오픈 · 기본 수익 ${formatCompact(rev)}` : `현재 수익 ${formatCompact(rev)} · 목표 Lv.${maxLv}`)}</div>
         </div>
         <button type="button" class="up-card-buy${isMax ? ' is-done' : ''}" ${canBuy ? '' : 'disabled'}>
-          ${isMax ? '<span>MAX</span>' : `<img src="./assets/icon_coin.webp" alt="" /><span>${cost.toLocaleString()}</span>`}
+          ${isMax ? '<span>MAX</span>' : (isUnlocking ? '<span>터치!</span>' : `<img src="./assets/icon_coin.webp" alt="" /><span>${formatCompact(cost)}</span>`)}
         </button>
       `;
       row.querySelector('.up-card-buy').addEventListener('click', () => {
@@ -3398,7 +4213,7 @@ function renderUpgradeModal(force = false) {
         const ok = tryUpgradeRoom(r, 0);
         if (ok) {
           if (r.floor === 2 && MAX_CAM_Y > 0) setFloor(2);
-          renderUpgradeModal(true);
+          if (upgradeModalState.open) renderUpgradeModal(true);
         }
       });
       listEl.appendChild(row);
@@ -3433,7 +4248,7 @@ function getHudRefs() {
     multBadge: document.getElementById('hud-mult-badge'),
     gems: document.getElementById('hud-gems'),
     girlsFree: document.getElementById('hud-girls-free'),
-    goalTitle: document.getElementById('goal-title-txt'),
+    mapBtn: document.getElementById('btn-stage-map'),
     goalFill: document.getElementById('goal-fill'),
     stageCode: document.getElementById('hud-stage-code'),
     badgeMapClear: document.getElementById('badge-map-clear'),
@@ -3464,8 +4279,10 @@ function syncHudDom(forceModal = false) {
   const h = getHudRefs();
   game.gems = metaState.gems;
 
-  if (hudCache.cash !== game.cash) { hudCache.cash = game.cash; h.cash.textContent = game.cash.toLocaleString(); }
-  if (hudCache.gems !== metaState.gems) { hudCache.gems = metaState.gems; h.gems.textContent = metaState.gems.toLocaleString(); }
+  const cashTxt = formatCompact(game.cash);
+  if (hudCache.cashTxt !== cashTxt) { hudCache.cashTxt = cashTxt; h.cash.textContent = cashTxt; }
+  const gemsTxt = formatCompact(metaState.gems);
+  if (hudCache.gemsTxt !== gemsTxt) { hudCache.gemsTxt = gemsTxt; h.gems.textContent = gemsTxt; }
 
   const activeMult = getActiveBoostMult();
   if (hudCache.activeMult !== activeMult) {
@@ -3482,28 +4299,26 @@ function syncHudDom(forceModal = false) {
   const girlsStr = `${freeGirls}/${game.girls.length}`;
   if (hudCache.girlsStr !== girlsStr) { hudCache.girlsStr = girlsStr; h.girlsFree.textContent = girlsStr; }
 
-  // Top Stage Goal Banner + Right Map Shortcut
+  // Eatventure Bottom-Left Stage Map / Remodel Progress Strip
   const gs = getStageGoalStats();
-  const goalTitle = gs.complete
-    ? `목표 완료! 다음 장소로 이동!`
-    : `모든 룸 ${game.stage.goalLv}레벨 달성 (${gs.sum}/${gs.total})`;
-  if (hudCache.goalTitle !== goalTitle) { hudCache.goalTitle = goalTitle; h.goalTitle.textContent = goalTitle; }
-
-  const goalScale = Math.max(0.04, gs.pct).toFixed(3);
+  const goalScale = Math.max(0.06, gs.pct).toFixed(3);
   if (hudCache.goalScale !== goalScale) {
     hudCache.goalScale = goalScale;
-    h.goalFill.style.transform = `scaleX(${goalScale})`;
-    h.goalFill.classList.toggle('is-done', gs.complete);
+    if (h.goalFill) {
+      h.goalFill.style.transform = `scaleX(${goalScale})`;
+      h.goalFill.classList.toggle('is-done', gs.complete);
+    }
   }
 
   const sCode = getStageDisplayCode(game.stage.id);
-  if (hudCache.sCode !== sCode) { hudCache.sCode = sCode; h.stageCode.textContent = sCode; }
+  if (hudCache.sCode !== sCode) { hudCache.sCode = sCode; if (h.stageCode) h.stageCode.textContent = sCode; }
   if (hudCache.goalDone !== gs.complete) {
     hudCache.goalDone = gs.complete;
-    h.badgeMapClear.classList.toggle('hidden', !gs.complete);
+    if (h.badgeMapClear) h.badgeMapClear.classList.toggle('hidden', !gs.complete);
+    if (h.mapBtn) h.mapBtn.classList.toggle('is-clear-ready', gs.complete);
   }
 
-  // Left Free Diamond Event Button
+  // Minimal Corner Free Diamond Event Button
   const evVis = game.mode === 'playing' && game.eventActive;
   const evKey = evVis ? `${game.eventGems}` : 'off';
   if (hudCache.evKey !== evKey) {
@@ -3519,7 +4334,7 @@ function syncHudDom(forceModal = false) {
     h.floor2.classList.toggle('floor-active', isF2);
   }
 
-  // Center Wide Booster / Fever Slot (Exact Screenshot 5!)
+  // Center Wide Booster / Fever Slot
   const has5x = metaState.boost5xTimer > 0;
   const has2x = metaState.boost2xTimer > 0;
   let fState, fDisabled, fText, fSub, fHot, fScale;
@@ -3559,7 +4374,7 @@ function syncHudDom(forceModal = false) {
   const boostDot = metaState.freeBoostCd <= 0 || metaState.gems >= 12;
   if (hudCache.boostDot !== boostDot) {
     hudCache.boostDot = boostDot;
-    h.dotBoost.classList.toggle('hidden', !boostDot);
+    if (h.dotBoost) h.dotBoost.classList.toggle('hidden', !boostDot);
   }
 
   const upCnt = countAffordableUpgrades();
@@ -3576,8 +4391,7 @@ function syncHudDom(forceModal = false) {
 }
 
 // =========================================================================
-// 14B. DISTRICT STAGE MAP (Screenshot 1), STAGE CLEAR (Screenshot 2),
-//      FREE DIAMOND EVENT & "총 수익" BOOSTER SHOP (Screenshot 3!)
+// 14B. DISTRICT STAGE MAP, STAGE CLEAR, FREE DIAMOND EVENT & "총 수익" SHOP
 // =========================================================================
 const mapModalState = { open: false, selectedIdx: 0, prevMode: null };
 const boostModalState = { open: false, tab: 'boosts', lastSig: '' };
@@ -3602,6 +4416,7 @@ function checkStageClear() {
   const gs = getStageGoalStats();
   if (gs.complete) {
     game.stageCleared = true;
+    openAllCrates();
     closeRoomPopover();
     closeUpgradeModal();
     closeBoostModal();
@@ -3816,7 +4631,7 @@ function renderBoostModal(force = false) {
         }
       },
       {
-        title: '시간 건너뛰기 정산', sub: `즉시 코인 +${skipAmt.toLocaleString()} 획득`,
+        title: '시간 건너뛰기 정산', sub: `즉시 코인 +${formatCompact(skipAmt)} 획득`,
         icon: './assets/prop_champagne.webp', badge: '⚡', badgeCls: 'plus',
         timer: 0, cost: 8, isFree: false,
         buy: () => {
@@ -3826,7 +4641,7 @@ function renderBoostModal(force = false) {
           metaState.careerEarned += skipAmt;
           saveMetaState();
           spawnCoinMagnet(360, game.camY + VIEW_H * 0.38, 12, false);
-          spawnNumPop(360, game.camY + VIEW_H * 0.35, `+${skipAmt.toLocaleString()}`, '#fde047', 30);
+          spawnNumPop(360, game.camY + VIEW_H * 0.35, `+${formatCompact(skipAmt)}`, '#fde047', 30);
         }
       },
       {
@@ -4452,7 +5267,7 @@ async function boot() {
 
   const world = new PIXI.Container();
   const mapLayer = new PIXI.Container();
-  const bgSprite = new PIXI.Sprite(textures[initLayout.bgKey] || textures.bg_0);
+  const bgSprite = new PIXI.Sprite(getTonedBgTexture(initLayout.bgKey));
   bgSprite.width = VIEW_W; bgSprite.height = WORLD_H;
   mapLayer.addChild(bgSprite);
 
@@ -4462,13 +5277,15 @@ async function boot() {
   const entities = new PIXI.Container();
   entities.sortableChildren = true;
   const locks = new PIXI.Container();
+  const crates = new PIXI.Container();
+  crates.sortableChildren = true;
   const links = new PIXI.Container();
   const bubbles = new PIXI.Container();
   const vfx = new PIXI.Container();
 
-  world.addChild(mapLayer, tvs, lights, bars, entities, locks, links, bubbles, vfx);
+  world.addChild(mapLayer, tvs, lights, bars, entities, locks, crates, links, bubbles, vfx);
   app.stage.addChild(world);
-  layers = { world, mapLayer, bgSprite, tvs, lights, bars, entities, locks, links, bubbles, vfx };
+  layers = { world, mapLayer, bgSprite, tvs, lights, bars, entities, locks, crates, links, bubbles, vfx };
 
   // Crisp Mobile Touch-Drag Scroll vs Tap Detection (18px jitter tolerance + pointerId tracking)
   let dragActive = false, dragMoved = false, activePointerId = null;
@@ -4549,7 +5366,6 @@ document.getElementById('btn-restart-mid').addEventListener('click', () => {
 
 // Stage Map, Stage Clear, Free Event & Diamond Shop Bindings
 document.getElementById('btn-stage-map').addEventListener('click', openMapModal);
-document.getElementById('stage-goal-bar').addEventListener('click', openMapModal);
 document.getElementById('btn-map-pause').addEventListener('click', openMapModal);
 document.getElementById('btn-map-close').addEventListener('click', closeMapModal);
 document.getElementById('btn-mmc-claim').addEventListener('click', () => {
@@ -4561,7 +5377,6 @@ document.getElementById('btn-free-event').addEventListener('click', claimFreeEve
 
 // "총 수익" Diamond Booster Shop Bindings
 document.getElementById('btn-hud-gems').addEventListener('click', () => openBoostModal('boosts'));
-document.getElementById('dock-btn-boost').addEventListener('click', () => openBoostModal('boosts'));
 document.getElementById('btn-boost-close').addEventListener('click', closeBoostModal);
 document.getElementById('boost-backdrop').addEventListener('click', closeBoostModal);
 document.querySelectorAll('.bs-tab-pill').forEach((btn) => {
@@ -4655,10 +5470,6 @@ document.getElementById('end-rank-form').addEventListener('submit', async (evt) 
 });
 
 // Guide & Floor Controls
-document.getElementById('btn-guide').addEventListener('click', () => {
-  if (!game || game.mode === 'intro') return;
-  openTutorial('resume');
-});
 document.getElementById('btn-guide-pause').addEventListener('click', () => openTutorial('resume'));
 document.getElementById('tut-card').addEventListener('click', advanceTutorial);
 document.getElementById('btn-tut-skip').addEventListener('click', finishTutorial);
@@ -4701,7 +5512,7 @@ document.getElementById('btn-save-card').addEventListener('click', () => {
   const msg = document.getElementById('save-msg');
   try {
     const url = document.getElementById('share-canvas').toDataURL('image/png');
-    const a = document.createElement('a'); a.href = url; a.download = `luna-lounge-v4-${getCareerRevenue()}.png`;
+    const a = document.createElement('a'); a.href = url; a.download = `luna-lounge-v5-${getCareerRevenue()}.png`;
     document.body.appendChild(a); a.click(); a.remove();
     msg.textContent = 'PNG 저장 완료!';
   } catch (e) { msg.textContent = '미리보기 창에서는 저장이 제한될 수 있습니다.'; }

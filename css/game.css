@@ -2618,3 +2618,264 @@ body {
   color: #b91c1c !important;
   border-color: #f87171 !important;
 }
+
+/* =========================================================================
+   8. v5.0 EATVENTURE-BENCHMARKED UI REFINEMENTS (PHASE 1 + PHASE 2)
+   ========================================================================= */
+
+/* Top HUD subtle boost-available pulse dot */
+.hud-boost-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #ef4444;
+  border: 1.5px solid #ffffff;
+  animation: pingDot 0.9s ease-in-out infinite;
+}
+
+/* Minimal top-right corner placement for optional Free Event Diamond */
+.stage-hud-row {
+  justify-content: flex-end !important;
+  padding: 0 2px;
+}
+
+/* Eatventure-Style 4-Star Room Level-Up Popover */
+.room-popover {
+  width: 214px;
+  padding: 10px 12px 9px;
+  gap: 6px;
+}
+
+.rp-bonus-toast {
+  position: absolute;
+  left: 50%;
+  top: -54px;
+  transform: translateX(-50%);
+  min-width: 136px;
+  padding: 5px 12px 6px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2.5px solid #1e293b;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.25), 0 8px 18px rgba(0, 0, 0, 0.26);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.18;
+  pointer-events: none;
+  z-index: 4;
+  animation: bonusToastPop 0.22s ease-out;
+}
+.rp-bonus-toast::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  border-right: 2.5px solid #1e293b;
+  border-bottom: 2.5px solid #1e293b;
+  transform: translateX(-50%) rotate(45deg);
+}
+.rp-bt-k {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #38bdf8;
+}
+.rp-bt-v {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #0f172a;
+}
+@keyframes bonusToastPop {
+  0% { transform: translateX(-50%) translateY(8px) scale(0.84); opacity: 0; }
+  100% { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+}
+
+.rp-head-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+.rp-lv-main {
+  font-size: 16.5px;
+  font-weight: 900;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+.rp-sub-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.rp-stars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: -1px;
+}
+.rp-star {
+  font-size: 17px;
+  line-height: 1;
+  color: #cbd5e1;
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+.rp-star.is-lit {
+  color: #38bdf8;
+  text-shadow: 0 1px 0 #0284c7;
+  transform: scale(1.08);
+}
+.rp-star.is-gold {
+  color: #f59e0b;
+  text-shadow: 0 1px 0 #b45309;
+  transform: scale(1.12);
+}
+
+.rp-mile-row {
+  gap: 7px;
+  padding: 0 2px;
+}
+.rp-prog-track {
+  height: 10px;
+  background: #e2e8f0;
+  border: 1.5px solid #cbd5e1;
+}
+.rp-prog-fill {
+  background: linear-gradient(90deg, #38bdf8 0%, #0284c7 100%);
+}
+.rp-mile-gem {
+  width: 21px;
+  height: 21px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.rp-mile-gem.is-max {
+  opacity: 0.38;
+  filter: grayscale(0.8);
+}
+
+/* Eatventure Crisp Affordability Contrast: Sky-Blue (Buyable) vs Gray+RED Text (Insufficient) */
+.rp-buy-btn {
+  border-color: #0284c7;
+  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+  box-shadow: 0 4px 0 #0369a1;
+}
+.rp-buy-btn:not(:disabled):active {
+  box-shadow: 0 1px 0 #0369a1;
+}
+.rp-buy-btn:disabled {
+  background: linear-gradient(180deg, #e5e7eb 0%, #d1d5db 100%);
+  border-color: #9ca3af;
+  box-shadow: 0 3px 0 #9ca3af;
+  color: #dc2626;
+  text-shadow: none;
+}
+.rp-buy-btn.is-max:disabled {
+  color: #16a34a;
+}
+
+.up-card-buy {
+  border-color: #0284c7;
+  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+  box-shadow: 0 3px 0 #0369a1;
+}
+.up-card-buy:disabled {
+  background: linear-gradient(180deg, #e5e7eb 0%, #d1d5db 100%);
+  border-color: #9ca3af;
+  box-shadow: 0 3px 0 #9ca3af;
+  color: #dc2626;
+  text-shadow: none;
+}
+.boost-gem-btn:disabled {
+  background: linear-gradient(180deg, #e5e7eb 0%, #d1d5db 100%);
+  border-color: #9ca3af;
+  box-shadow: 0 2px 0 #9ca3af;
+  color: #dc2626;
+}
+
+/* Eatventure Clean 4-Button Iconic Bottom Dock */
+.bottom-dock {
+  gap: 8px;
+  padding: 7px 10px 9px;
+}
+
+.dock-ev-btn {
+  position: relative;
+  width: 56px;
+  height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  border: 2.5px solid #0f172a;
+  box-shadow: inset 0 -3px 0 #0369a1;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.1s ease;
+}
+.dock-ev-btn:active { transform: scale(0.93); }
+.dock-ev-btn.is-clear-ready {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  box-shadow: inset 0 -3px 0 #15803d;
+  animation: feverPulse 0.85s ease-in-out infinite;
+}
+.dock-ev-rank {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #fef08a;
+}
+
+.dock-stage-code {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-family: ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 900;
+  color: #e0f2fe;
+  text-shadow: 0 1px 0 rgba(15, 23, 42, 0.65);
+  line-height: 1;
+}
+
+.dock-map-track {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.42);
+  overflow: hidden;
+}
+.dock-map-fill {
+  width: 100%;
+  height: 100%;
+  background: #fde047;
+  transform-origin: left center;
+  transform: scaleX(0.08);
+  transition: transform 0.2s ease-out;
+}
+.dock-map-fill.is-done {
+  background: #ffffff;
+}
+
+/* Upgrade Modal 2-Layer Composite SVG Icons */
+.up-card-icon-wrap.is-svg {
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+}
+.up-svg-ico {
+  width: 38px;
+  height: 38px;
+  display: block;
+}
+
