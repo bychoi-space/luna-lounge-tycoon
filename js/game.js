@@ -39,6 +39,9 @@ const ASSET_URIS = {
   girl_mint_back: './assets/girl_mint_back.webp',
   seat_mint: './assets/seat_mint.webp',
   crate_vip: './assets/crate_vip.webp',
+  car_vip_black: './assets/car_vip_black.webp',
+  car_red: './assets/car_red.webp',
+  car_white: './assets/car_white.webp',
   icon_whiskey: './assets/icon_whiskey.webp',
   icon_seal: './assets/icon_seal.webp',
   icon_trouble: './assets/icon_trouble.webp',
@@ -85,7 +88,7 @@ const AudioEngine = (() => {
 
   function ensureBgm() {
     if (!bgmEl) {
-      bgmEl = new Audio('./assets/bgm_lounge_trap.mp3?v=20261230a');
+      bgmEl = new Audio('./assets/bgm_lounge_trap.mp3?v=20261230b');
       bgmEl.loop = true;
       bgmEl.preload = 'auto';
       bgmEl.volume = 0.44;
@@ -330,6 +333,16 @@ function buildAllStageLayouts() {
     bgKey: 'bg_0', worldH: 1280, bgColor: 0x9b958b,
     barGlowPos: { x: 472, y: 356 }, doorFlarePos: { x: 260, y: 245 },
     valetPos: { x: 178, y: 312 }, lightRigPos: { x: 360, y: 208 },
+    street: {
+      carLanes: [
+        { y: 76, dir: 1, dropX: 260, allowVip: true },
+        { y: 1234, dir: -1, allowVip: false }
+      ],
+      pedLanes: [
+        { y: 158, minX: -48, maxX: 768 },
+        { y: 1028, minX: -48, maxX: 768 }
+      ]
+    },
     wp: {
       ENTRANCE:   { x: 260, y: 248 },
       LOBBY_BOT:  { x: 344, y: 492 },
@@ -366,6 +379,15 @@ function buildAllStageLayouts() {
     bgKey: 'bg_1', worldH: 1280, bgColor: 0xd5cbc0,
     barGlowPos: { x: 530, y: 318 }, doorFlarePos: { x: 212, y: 198 },
     valetPos: { x: 128, y: 268 }, lightRigPos: { x: 360, y: 152 },
+    street: {
+      carLanes: [
+        { y: 52, dir: 1, dropX: 212, allowVip: true },
+        { y: 1246, dir: -1, allowVip: false }
+      ],
+      pedLanes: [
+        { y: 1202, minX: -48, maxX: 768 }
+      ]
+    },
     wp: {
       ENTRANCE:   { x: 212, y: 198 },
       LOBBY_BOT:  { x: 294, y: 446 },
@@ -428,6 +450,7 @@ function buildAllStageLayouts() {
     bgKey: 'bg_2', worldH: 1244, bgColor: 0xebe3d5,
     barGlowPos: { x: 550, y: 175 }, doorFlarePos: { x: 198, y: 80 },
     valetPos: { x: 122, y: 152 }, lightRigPos: { x: 358, y: 72 },
+    street: null,
     wp: {
       ENTRANCE:   { x: 198, y: 88 },
       LOBBY_BOT:  { x: 198, y: 392 },
@@ -492,6 +515,12 @@ function buildAllStageLayouts() {
     bgKey: 'bg_3', worldH: 1518, bgColor: 0xdad3c7,
     barGlowPos: { x: 525, y: 260 }, doorFlarePos: { x: 195, y: 175 },
     valetPos: { x: 118, y: 216 }, lightRigPos: { x: 360, y: 140 },
+    street: {
+      carLanes: [
+        { y: 46, dir: 1, dropX: 195, allowVip: true }
+      ],
+      pedLanes: []
+    },
     wp: {
       ENTRANCE:   { x: 195, y: 178 },
       LOBBY_BOT:  { x: 204, y: 522 },
@@ -557,6 +586,7 @@ function buildAllStageLayouts() {
     bgKey: 'bg_4', worldH: 1840, bgColor: 0x67728c,
     barGlowPos: { x: 525, y: 315 }, doorFlarePos: { x: 206, y: 215 },
     valetPos: { x: 118, y: 260 }, lightRigPos: { x: 360, y: 175 },
+    street: null,
     wp: {
       ENTRANCE:   { x: 206, y: 222 },
       LOBBY_BOT:  { x: 252, y: 486 },
@@ -836,7 +866,7 @@ function clearLayer(layer) {
 
 const spritePool = [];
 const emoteTexCache = new Map();
-const MAX_VFX = 60;
+const MAX_VFX = 96;
 const MAX_COINS = 24;
 const MAX_FLOATS = 22;
 
@@ -852,7 +882,7 @@ function releaseSprite(sp) {
   if (!sp || sp.destroyed) return;
   if (sp.parent) sp.parent.removeChild(sp);
   sp.visible = false;
-  if (spritePool.length < 140) spritePool.push(sp);
+  if (spritePool.length < 180) spritePool.push(sp);
   else sp.destroy({ children: false, texture: false, baseTexture: false });
 }
 
@@ -876,7 +906,7 @@ function getEmoteTexture(sym, col, size) {
   return tex;
 }
 
-// Eatventure-Style Chunky White Low-Poly Cloud Puff Texture (Crate Unboxing!)
+// Eatventure-Style Chunky White Low-Poly Cloud Puff Texture (Crate Unboxing & Car Exhaust!)
 function makeCloudPuffTex() {
   const c = document.createElement('canvas'); c.width = 84; c.height = 84;
   const g = c.getContext('2d');
@@ -887,6 +917,15 @@ function makeCloudPuffTex() {
   g.beginPath(); g.arc(26, 44, 18, 0, Math.PI * 2); g.fill();
   g.beginPath(); g.arc(58, 44, 18, 0, Math.PI * 2); g.fill();
   g.beginPath(); g.arc(42, 26, 17, 0, Math.PI * 2); g.fill();
+  return PIXI.Texture.from(c);
+}
+
+// Crisp Tumbling Paper Confetti Strip for Grand Opening Celebration!
+function makeConfettiTex() {
+  const c = document.createElement('canvas'); c.width = 20; c.height = 12;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.roundRect(1, 1, 18, 10, 3); g.fill();
   return PIXI.Texture.from(c);
 }
 
@@ -1045,6 +1084,7 @@ function preloadAll(onProgress) {
     textures.sparkle = makeSparkleTex();
     textures.mist = makeMistTex();
     textures.cloudPuff = makeCloudPuffTex();
+    textures.confetti = makeConfettiTex();
     textures.lightPillar = makeLightPillarTex();
     textures.ring = makeRingTex();
     textures.seatRing = makeSeatRingTex();
@@ -1423,10 +1463,11 @@ function createMadamEntity(idx, spawnPop = false) {
   };
 }
 
-function createWorldState(stageIdx = metaState.stageIdx) {
+function createWorldState(stageIdx = metaState.stageIdx, opts = {}) {
   const safeIdx = Math.max(0, Math.min(STAGES.length - 1, stageIdx));
   const stage = STAGES[safeIdx];
   const layout = applyStageLayout(safeIdx);
+  const wrapFirstRoom = Boolean(opts && opts.wrapFirstRoom);
 
   clearLayer(layers.entities);
   clearLayer(layers.tvs);
@@ -1437,6 +1478,7 @@ function createWorldState(stageIdx = metaState.stageIdx) {
   clearLayer(layers.lights);
   clearLayer(layers.links);
   if (layers.crates) clearLayer(layers.crates);
+  if (layers.street) clearLayer(layers.street);
 
   const barGlow = new PIXI.Sprite(textures.glowAmber);
   barGlow.anchor.set(0.5); barGlow.x = layout.barGlowPos.x; barGlow.y = layout.barGlowPos.y;
@@ -1476,7 +1518,8 @@ function createWorldState(stageIdx = metaState.stageIdx) {
   // Stage-Specific Rooms (1, 2, 4, 6, or 8 rooms mapped to this stage's unique venue!)
   const rooms = ROOM_CONFIGS.map((cfg) => {
     const inStage = true;
-    const isUnlocked = cfg.id === 0;
+    const isFirstWrapped = wrapFirstRoom && cfg.id === 0;
+    const isUnlocked = cfg.id === 0 && !isFirstWrapped;
 
     const gTex = cfg.id % 4 === 0 ? textures.glowRose : cfg.id % 4 === 1 ? textures.glowCyan : cfg.id % 4 === 2 ? textures.glowAmber : textures.glowViolet;
     const glow = new PIXI.Sprite(gTex);
@@ -1549,14 +1592,14 @@ function createWorldState(stageIdx = metaState.stageIdx) {
     layers.bubbles.addChild(bubble.c);
 
     const lockOverlay = makeLockOverlay(cfg);
-    lockOverlay.c.visible = !isUnlocked;
+    lockOverlay.c.visible = !isUnlocked && !isFirstWrapped;
     layers.locks.addChild(lockOverlay.c);
 
     return {
       ...cfg,
       inStage,
       unlocked: isUnlocked,
-      unlocking: false,
+      unlocking: isFirstWrapped,
       lv: isUnlocked ? 1 : 0,
       state: 'empty',
       guest: null,
@@ -1611,7 +1654,9 @@ function createWorldState(stageIdx = metaState.stageIdx) {
     spawnTimer: 1.4, autoSeatTimer: 0.3,
     facilities: { karaoke: 0, lighting: 0, speaker: 0, valet: 0, liquor: 1, sofa: 1 },
     roomBoosts: {},
-    upgrades: { girls: initGirls, waiters: 1, sales: 0, madams: 0, openRooms: 1, speedLv: 0, inviteLv: 0 },
+    upgrades: { girls: initGirls, waiters: 1, sales: 0, madams: 0, openRooms: wrapFirstRoom ? 0 : 1, speedLv: 0, inviteLv: 0 },
+    skills: { vipActive: 0, vipCd: 0, calmActive: 0, calmCd: 0 },
+    streetCars: [], pedestrians: [], streetCarTimer: 0.9, pedTimer: 1.1,
     rooms, linkGfx, barGlow, doorFlare, beamL, beamR, valetProp, lightRigProp,
     waiting: [], walkingGuests: [], girls,
     lucy: {
@@ -1930,6 +1975,270 @@ function updateCrates(dt) {
 }
 
 // =========================================================================
+// 7B. PHASE 3 — GRAND OPENING CONFETTI, GANGNAM STREET TRAFFIC & PEDESTRIANS
+// =========================================================================
+const CONFETTI_PALETTE = [0xfde047, 0xf43f5e, 0x38bdf8, 0x4ade80, 0xc084fc, 0xfb923c];
+const STREET_CAR_POOL = ['car_red', 'car_white', 'car_vip_black'];
+const STREET_PED_POOL = ['guest_biz', 'guest_rookie', 'girl_ivory', 'girl_blue', 'girl_mint'];
+
+function spawnConfettiBurst(count = 34) {
+  if (!game || !layers.vfx || !textures.confetti) return;
+  const roomLeft = MAX_VFX - game.vfxList.length;
+  if (roomLeft <= 0) return;
+  const n = Math.min(count, roomLeft, 36);
+  const topY = game.camY + 12;
+  for (let i = 0; i < n; i++) {
+    const sp = acquireSprite(textures.confetti);
+    const fromLeft = i % 2 === 0;
+    sp.x = fromLeft ? (80 + Math.random() * 240) : (400 + Math.random() * 240);
+    sp.y = topY + Math.random() * 90;
+    sp.tint = CONFETTI_PALETTE[i % CONFETTI_PALETTE.length];
+    const sc = 0.65 + Math.random() * 0.55;
+    sp.scale.set(sc);
+    sp.rotation = Math.random() * Math.PI * 2;
+    layers.vfx.addChild(sp);
+    game.vfxList.push({
+      sprite: sp,
+      vx: (fromLeft ? 1 : -1) * (35 + Math.random() * 95) + (Math.random() - 0.5) * 60,
+      vy: 75 + Math.random() * 115,
+      vr: (Math.random() - 0.5) * 9.5,
+      swayPhase: Math.random() * 6.28,
+      flipSpeed: 7 + Math.random() * 7,
+      life: 1.55 + Math.random() * 0.75,
+      maxLife: 2.25,
+      baseScale: sc,
+      confetti: true
+    });
+  }
+}
+
+function spawnExhaustPuff(x, y, dir = 1) {
+  if (!game || !layers.street || !textures.cloudPuff) return;
+  if (game.vfxList.length >= MAX_VFX - 10) return;
+  const sp = acquireSprite(textures.cloudPuff);
+  sp.x = x;
+  sp.y = y + (Math.random() - 0.5) * 4;
+  const sc = 0.22 + Math.random() * 0.14;
+  sp.scale.set(sc * 0.6);
+  sp.alpha = 0.90;
+  layers.street.addChild(sp);
+  game.vfxList.push({
+    sprite: sp,
+    vx: -dir * (28 + Math.random() * 24),
+    vy: -6 - Math.random() * 10,
+    vr: (Math.random() - 0.5) * 2.4,
+    life: 0.44 + Math.random() * 0.14,
+    maxLife: 0.56,
+    baseScale: sc,
+    puff: true
+  });
+}
+
+function spawnFirstRoomOpeningCrate() {
+  if (!game || !game.rooms || !game.rooms[0]) return;
+  const r0 = game.rooms[0];
+  if (r0.unlocked) return;
+  r0.unlocking = true;
+  r0.lockOverlay.c.visible = false;
+  const cx = r0.rect.x + r0.rect.w / 2;
+  const cy = r0.rect.y + r0.rect.h / 2;
+  const crate = spawnCrate(cx, cy + 18, () => {
+    r0.unlocked = true;
+    r0.unlocking = false;
+    r0.lv = 1;
+    game.upgrades.openRooms = game.rooms.filter((r) => r.inStage && r.unlocked).length;
+    metaState.maxRoomsReached = Math.max(metaState.maxRoomsReached, game.upgrades.openRooms);
+    saveMetaState();
+    syncFacilityVisuals();
+    AudioEngine.play('milestone');
+    triggerShake(6.5, 0.22);
+    spawnShockwave(cx, cy, 0x22c55e, 4.6);
+    spawnConfettiBurst(24);
+    spawnNumPop(cx, cy - 26, `${r0.name} GRAND OPEN!`, '#4ade80', 25);
+    spawnMaleGuest(true, 1);
+    spawnStreetCar(true);
+    syncHudDom(true);
+  }, { big: true });
+  if (crate) crate.roomId = 0;
+}
+
+function spawnStreetCar(forceVip = false) {
+  if (!game || !layers.street || !game.layout || !game.layout.street) return false;
+  const lanes = game.layout.street.carLanes || [];
+  if (!lanes.length || game.streetCars.length >= 3) return false;
+
+  const lane = forceVip
+    ? (lanes.find((l) => l.allowVip) || lanes[0])
+    : lanes[Math.floor(Math.random() * lanes.length)];
+  if (!lane) return false;
+
+  // Avoid spawning directly on top of another car in the same lane
+  const dir = lane.dir || 1;
+  const startX = dir > 0 ? -115 : VIEW_W + 115;
+  const tooClose = game.streetCars.some((c) => Math.abs(c.y - lane.y) < 20 && Math.abs(c.x - startX) < 210);
+  if (tooClose) return false;
+
+  const isVipCar = forceVip || (lane.allowVip && Math.random() < (game.skills && game.skills.vipActive > 0 ? 0.72 : 0.34));
+  const texKey = isVipCar ? 'car_vip_black' : STREET_CAR_POOL[Math.floor(Math.random() * 2)];
+  const tex = textures[texKey];
+  if (!tex) return false;
+
+  const c = new PIXI.Container();
+  c.x = startX; c.y = lane.y; c.zIndex = Math.round(lane.y);
+
+  const sh = new PIXI.Sprite(textures.shadow);
+  sh.anchor.set(0.5); sh.scale.set(1.55, 0.74); sh.y = 14; sh.alpha = 0.55;
+  c.addChild(sh);
+
+  const sp = new PIXI.Sprite(tex);
+  sp.anchor.set(0.5, 0.72);
+  const baseScale = isVipCar ? 0.58 : 0.54;
+  sp.scale.set(dir * baseScale, baseScale);
+  c.addChild(sp);
+
+  layers.street.addChild(c);
+  const willDrop = Boolean(lane.allowVip && isVipCar && lane.dropX && !game.streetCars.some((o) => o.willDrop && !o.dropped));
+  game.streetCars.push({
+    c, sp, dir, baseScale,
+    x: startX, y: lane.y,
+    speed: isVipCar ? 155 : (165 + Math.random() * 55),
+    curSpeed: isVipCar ? 155 : 175,
+    exhaustCd: 0.08,
+    willDrop, dropX: lane.dropX || 240, pauseTimer: 0, dropped: false,
+    phase: Math.random() * 6.28
+  });
+  return true;
+}
+
+function spawnPedestrian() {
+  if (!game || !layers.street || !game.layout || !game.layout.street) return false;
+  const lanes = game.layout.street.pedLanes || [];
+  if (!lanes.length || game.pedestrians.length >= 3) return false;
+
+  const lane = lanes[Math.floor(Math.random() * lanes.length)];
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  const startX = dir > 0 ? lane.minX : lane.maxX;
+  const texKey = STREET_PED_POOL[Math.floor(Math.random() * STREET_PED_POOL.length)];
+  const tex = textures[texKey];
+  if (!tex) return false;
+
+  const c = new PIXI.Container();
+  c.x = startX; c.y = lane.y + (Math.random() - 0.5) * 10; c.zIndex = Math.round(c.y);
+
+  const sh = new PIXI.Sprite(textures.shadow);
+  sh.anchor.set(0.5); sh.scale.set(0.62, 0.44); sh.y = 2; sh.alpha = 0.55;
+  c.addChild(sh);
+
+  const sp = new PIXI.Sprite(tex);
+  sp.anchor.set(0.5, 0.94);
+  const baseScale = 0.33;
+  sp.scale.set(dir * baseScale, baseScale);
+  c.addChild(sp);
+
+  layers.street.addChild(c);
+  game.pedestrians.push({
+    c, sp, sh, dir, baseScale,
+    x: startX, y: c.y,
+    minX: lane.minX, maxX: lane.maxX,
+    speed: 58 + Math.random() * 28,
+    walkPhase: Math.random() * 6.28
+  });
+  return true;
+}
+
+function updateStreetTraffic(dt) {
+  if (!game || !game.layout || !game.layout.street) return;
+
+  // 1. Spawn ambient Gangnam street cars
+  game.streetCarTimer -= dt;
+  if (game.streetCarTimer <= 0) {
+    spawnStreetCar(false);
+    const vipFast = game.skills && game.skills.vipActive > 0 ? 0.65 : 1.0;
+    game.streetCarTimer = (3.4 + Math.random() * 3.2) * vipFast;
+  }
+
+  // 2. Update moving street cars + Eatventure tailpipe white puff clouds + VIP valet drop-off
+  for (let i = game.streetCars.length - 1; i >= 0; i--) {
+    const car = game.streetCars[i];
+    if (car.pauseTimer > 0) {
+      car.pauseTimer -= dt;
+      car.curSpeed *= 0.78;
+      car.sp.y = Math.sin(game.animTime * 22 + car.phase) * 0.7;
+      if (car.pauseTimer <= 0) {
+        // Peel-out exhaust puff burst!
+        for (let k = 0; k < 3; k++) {
+          spawnExhaustPuff(car.x - car.dir * (48 + k * 8), car.y + 4, car.dir);
+        }
+      }
+    } else {
+      let targetSpd = car.speed;
+      if (car.willDrop && !car.dropped) {
+        const distToDrop = (car.dropX - car.x) * car.dir;
+        if (distToDrop <= 12 && distToDrop >= -30) {
+          car.dropped = true;
+          car.pauseTimer = 0.78;
+          spawnSparkles(car.x, car.y + 16, 0xfde047, 8);
+          targetSpd = 0;
+        } else if (distToDrop > 12 && distToDrop < 110) {
+          targetSpd = Math.max(48, car.speed * (distToDrop / 110));
+        }
+      }
+      // Keep safe following gap behind slower/valet-paused cars in the same lane
+      for (let j = 0; j < game.streetCars.length; j++) {
+        if (j === i) continue;
+        const other = game.streetCars[j];
+        if (other.dir !== car.dir || Math.abs(other.y - car.y) > 20) continue;
+        const gap = (other.x - car.x) * car.dir;
+        if (gap > 0 && gap < 165) {
+          targetSpd = gap < 122 ? 0 : Math.min(targetSpd, Math.max(24, other.curSpeed * 0.85));
+        }
+      }
+      car.curSpeed += (targetSpd - car.curSpeed) * Math.min(1, dt * 6);
+      car.x += car.dir * car.curSpeed * dt;
+      car.c.x = car.x;
+      car.sp.y = Math.sin(game.animTime * 16 + car.phase) * 1.4;
+
+      // Emit Eatventure signature trailing white low-poly puffs!
+      car.exhaustCd -= dt;
+      if (car.exhaustCd <= 0 && car.curSpeed > 40) {
+        car.exhaustCd = 0.16;
+        spawnExhaustPuff(car.x - car.dir * 52, car.y + 5, car.dir);
+      }
+    }
+
+    if ((car.dir > 0 && car.x > VIEW_W + 145) || (car.dir < 0 && car.x < -145)) {
+      destroyDisplayTree(car.c);
+      game.streetCars.splice(i, 1);
+    }
+  }
+
+  // 3. Spawn & waddle ambient exterior sidewalk pedestrians
+  game.pedTimer -= dt;
+  if (game.pedTimer <= 0) {
+    spawnPedestrian();
+    game.pedTimer = 3.2 + Math.random() * 3.8;
+  }
+
+  for (let i = game.pedestrians.length - 1; i >= 0; i--) {
+    const p = game.pedestrians[i];
+    const step = p.speed * dt;
+    p.x += p.dir * step;
+    p.walkPhase += step * 0.13;
+    const hop = Math.abs(Math.sin(p.walkPhase));
+    const stride = Math.sin(p.walkPhase);
+    p.c.x = p.x;
+    p.sp.y = -hop * 6.5;
+    p.sp.rotation = stride * 0.14;
+    p.sp.scale.set(p.dir * p.baseScale * (1 + (1 - hop * 2) * 0.05), p.baseScale * (1 + (hop * 2 - 1) * 0.06));
+    p.sh.scale.set(0.62 - hop * 0.12, 0.44 - hop * 0.08);
+    if ((p.dir > 0 && p.x > p.maxX + 24) || (p.dir < 0 && p.x < p.minX - 24)) {
+      destroyDisplayTree(p.c);
+      game.pedestrians.splice(i, 1);
+    }
+  }
+}
+
+// =========================================================================
 // 8. EATVENTURE WADDLE ANIMATION, 4-WAY FACING & IN-HAND CARRY PROP ENGINE
 // =========================================================================
 function animateChar(node, isMoving, walkPhase, animTime, isLucy, carryingItem, isWorking = false) {
@@ -2135,13 +2444,17 @@ function spawnMaleGuest(forceVip = false, forcedIndex = -1) {
   const freeSlot = WAIT_SLOTS.findIndex((_, idx) => idx < maxQueue && !game.waiting.some((g) => g.slotIdx === idx));
   if (freeSlot === -1) return false;
 
-  const vipChance = 0.28 + game.facilities.valet * 0.12 + (game.facilities.sofa - 1) * 0.06;
+  const vipSkillOn = Boolean(game.skills && game.skills.vipActive > 0);
+  const calmSkillOn = Boolean(game.skills && game.skills.calmActive > 0);
+  const vipChance = vipSkillOn
+    ? 0.88
+    : (0.28 + game.facilities.valet * 0.12 + (game.facilities.sofa - 1) * 0.06);
   const roll = Math.random();
   let type = MALE_GUEST_CATALOG[0];
   if (forcedIndex >= 0 && MALE_GUEST_CATALOG[forcedIndex]) type = MALE_GUEST_CATALOG[forcedIndex];
-  else if (forceVip || (game.elapsed > 7 && roll < vipChance)) type = MALE_GUEST_CATALOG[1];
+  else if (forceVip || ((vipSkillOn || game.elapsed > 7) && roll < vipChance)) type = MALE_GUEST_CATALOG[1];
   else if (roll < 0.72) type = MALE_GUEST_CATALOG[0];
-  else if (roll < 0.88) type = MALE_GUEST_CATALOG[2];
+  else if (roll < 0.88 && !calmSkillOn) type = MALE_GUEST_CATALOG[2];
   else type = MALE_GUEST_CATALOG[3];
 
   const node = makeCharNode(type.key, type.isVip ? 0.44 : 0.41, { isVip: type.isVip, backKey: type.backKey });
@@ -2150,8 +2463,13 @@ function spawnMaleGuest(forceVip = false, forcedIndex = -1) {
 
   game.doorFlareAlpha = type.isVip ? 0.9 : 0.45;
   game.doorFlare.visible = true;
-  if (type.isVip) { AudioEngine.play('vip'); spawnSparkles(WP.ENTRANCE.x, WP.ENTRANCE.y + 10, 0xfbbf24, 12); }
-  else AudioEngine.play('door');
+  if (type.isVip) {
+    AudioEngine.play('vip');
+    spawnSparkles(WP.ENTRANCE.x, WP.ENTRANCE.y + 10, 0xfbbf24, 12);
+    spawnStreetCar(true);
+  } else {
+    AudioEngine.play('door');
+  }
 
   const slot = WAIT_SLOTS[freeSlot];
   game.waiting.push({
@@ -2511,7 +2829,8 @@ function completeStaffTask(room) {
 
 function getStaffServeDuration(isLucy) {
   const base = (game && game.stage) ? game.stage.baseServeDur : 0.9;
-  const speedBoost = 1 + (game ? game.upgrades.speedLv : 0) * 0.24 + metaState.research.speed * 0.12 + (game && game.feverTimer > 0 ? 0.45 : 0);
+  const calmBonus = (game && game.skills && game.skills.calmActive > 0) ? 0.22 : 0;
+  const speedBoost = 1 + (game ? game.upgrades.speedLv : 0) * 0.24 + metaState.research.speed * 0.12 + (game && game.feverTimer > 0 ? 0.45 : 0) + calmBonus;
   return Math.max(0.24, (isLucy ? base * 0.85 : base) / speedBoost);
 }
 
@@ -3087,6 +3406,22 @@ function updateTick(deltaFrames) {
   if (metaState.boost5xTimer > 0) metaState.boost5xTimer = Math.max(0, metaState.boost5xTimer - dt);
   if (metaState.freeBoostCd > 0) metaState.freeBoostCd = Math.max(0, metaState.freeBoostCd - dt);
 
+  // Phase 3 Active Skills Timers (VIP Call + Anti-Rowdy Shield)
+  if (game.skills) {
+    if (game.skills.vipActive > 0) {
+      game.skills.vipActive = Math.max(0, game.skills.vipActive - dt);
+      if (game.skills.vipActive === 0) game.skills.vipCd = SKILL_DEFS.vip.cd;
+    } else if (game.skills.vipCd > 0) {
+      game.skills.vipCd = Math.max(0, game.skills.vipCd - dt);
+    }
+    if (game.skills.calmActive > 0) {
+      game.skills.calmActive = Math.max(0, game.skills.calmActive - dt);
+      if (game.skills.calmActive === 0) game.skills.calmCd = SKILL_DEFS.calm.cd;
+    } else if (game.skills.calmCd > 0) {
+      game.skills.calmCd = Math.max(0, game.skills.calmCd - dt);
+    }
+  }
+
   // Free In-Game Diamond Bonus Event (Zero Ads, Zero Cash Paywall!)
   if (game.eventActive) {
     game.eventLife -= dt;
@@ -3118,13 +3453,17 @@ function updateTick(deltaFrames) {
     layers.world.x = 0;
   }
 
-  game.spawnTimer -= dt;
-  if (game.spawnTimer <= 0) {
-    spawnMaleGuest(false);
-    const openCnt = game.upgrades.openRooms;
-    const inviteSpeed = Math.max(0.32, 1 - game.upgrades.inviteLv * 0.16 - game.facilities.valet * 0.14);
-    const baseSpawn = Math.max(1.2, game.stage.baseSpawnSec - (openCnt - 1) * 0.28);
-    game.spawnTimer = Math.max(0.75, baseSpawn * inviteSpeed) + Math.random() * 0.55;
+  // Only spawn waiting guests once at least 1 room is open (waits cleanly for grand-opening Room 101 crate!)
+  if (game.upgrades.openRooms > 0) {
+    game.spawnTimer -= dt;
+    if (game.spawnTimer <= 0) {
+      spawnMaleGuest(false);
+      const openCnt = Math.max(1, game.upgrades.openRooms);
+      const inviteSpeed = Math.max(0.32, 1 - game.upgrades.inviteLv * 0.16 - game.facilities.valet * 0.14);
+      const vipSurgeMult = (game.skills && game.skills.vipActive > 0) ? 0.58 : 1.0;
+      const baseSpawn = Math.max(1.2, game.stage.baseSpawnSec - (openCnt - 1) * 0.28);
+      game.spawnTimer = Math.max(0.55, baseSpawn * inviteSpeed * vipSurgeMult) + Math.random() * 0.45;
+    }
   }
 
   game.autoSeatTimer -= dt;
@@ -3176,6 +3515,7 @@ function updateTick(deltaFrames) {
     } else if (r.state === 'playing') {
       r.timer -= dt;
       if (r.timer <= 0) {
+        const calmOn = Boolean(game.skills && game.skills.calmActive > 0);
         if (game.servedTeams < 2) {
           r.state = 'bill_seal'; r.eventTimer = 4.5; r.maxEventTimer = 4.5;
           AudioEngine.play('door');
@@ -3185,7 +3525,7 @@ function updateTick(deltaFrames) {
           if (isFull && roll < 0.40) {
             r.state = 'champagne_rush'; r.champagneTaps = 0; r.eventTimer = 6.0; r.maxEventTimer = 6.0;
             AudioEngine.play('vip');
-          } else if (roll < 0.40 + (r.guest ? r.guest.trouble + 0.08 : 0.14)) {
+          } else if (!calmOn && roll < 0.40 + (r.guest ? r.guest.trouble + 0.08 : 0.14)) {
             r.state = 'trouble'; r.eventTimer = 6.5; r.maxEventTimer = 6.5;
             AudioEngine.play('alert'); triggerShake(4, 0.14);
           } else {
@@ -3209,6 +3549,7 @@ function updateTick(deltaFrames) {
   updateSalesTeam(dt);
   updateMadams(dt);
   updateCrates(dt);
+  updateStreetTraffic(dt);
   updateRoomsVisuals(dt);
 
   for (let i = game.vfxList.length - 1; i >= 0; i--) {
@@ -3224,6 +3565,18 @@ function updateTick(deltaFrames) {
       const sc = p < 0.25 ? (0.45 + (p / 0.25) * 0.72) : (1.17 * Math.pow(t / 0.75, 0.7));
       v.sprite.scale.set(v.baseScale * Math.max(0.05, sc));
       v.sprite.alpha = Math.min(1, t * 2.1);
+    }
+    else if (v.confetti) {
+      // Tumbling festive paper confetti rain on stage opening!
+      v.swayPhase += dt * 4.8;
+      v.sprite.x += (v.vx + Math.sin(v.swayPhase) * 42) * dt;
+      v.sprite.y += v.vy * dt;
+      v.vx *= 0.97;
+      v.vy = Math.min(260, v.vy + 145 * dt);
+      v.sprite.rotation += v.vr * dt;
+      const flip = Math.cos(game.animTime * v.flipSpeed + v.swayPhase);
+      v.sprite.scale.set(v.baseScale, v.baseScale * (0.25 + Math.abs(flip) * 0.85));
+      v.sprite.alpha = Math.min(1, t * 2.4);
     }
     else if (v.coinPop) {
       v.sprite.x += v.vx * dt; v.sprite.y += v.vy * dt; v.vy += 420 * dt;
@@ -4252,6 +4605,12 @@ function getHudRefs() {
     goalFill: document.getElementById('goal-fill'),
     stageCode: document.getElementById('hud-stage-code'),
     badgeMapClear: document.getElementById('badge-map-clear'),
+    skillVipBtn: document.getElementById('btn-skill-vip'),
+    skillVipRing: document.getElementById('skill-vip-ring'),
+    skillVipTime: document.getElementById('skill-vip-time'),
+    skillCalmBtn: document.getElementById('btn-skill-calm'),
+    skillCalmRing: document.getElementById('skill-calm-ring'),
+    skillCalmTime: document.getElementById('skill-calm-time'),
     freeEventBtn: document.getElementById('btn-free-event'),
     freeEventLbl: document.getElementById('free-event-lbl'),
     floor1: document.getElementById('btn-floor-1'),
@@ -4273,6 +4632,29 @@ function syncFloorAlerts(alertF1, alertF2) {
   const h = getHudRefs();
   if (hudCache.alertF1 !== alertF1) { hudCache.alertF1 = alertF1; h.alertF1.classList.toggle('hidden', !alertF1); }
   if (hudCache.alertF2 !== alertF2) { hudCache.alertF2 = alertF2; h.alertF2.classList.toggle('hidden', !alertF2); }
+}
+
+function syncSkillDial(btn, ring, timeEl, activeSec, cdSec, def, cacheKey) {
+  if (!btn || !ring || !timeEl) return;
+  let state = 'ready', deg = 360, lbl = '';
+  if (activeSec > 0) {
+    state = 'active';
+    deg = Math.round((activeSec / def.dur) * 360);
+    lbl = `${Math.ceil(activeSec)}s`;
+  } else if (cdSec > 0) {
+    state = 'cool';
+    deg = Math.round(((def.cd - cdSec) / def.cd) * 360);
+    lbl = `${Math.ceil(cdSec)}s`;
+  }
+  const sig = `${state}|${Math.round(deg / 6)}|${lbl}`;
+  if (hudCache[cacheKey] === sig) return;
+  hudCache[cacheKey] = sig;
+  btn.classList.toggle('is-ready', state === 'ready');
+  btn.classList.toggle('is-active', state === 'active');
+  btn.classList.toggle('is-cool', state === 'cool');
+  ring.style.setProperty('--deg', `${deg}deg`);
+  timeEl.classList.toggle('hidden', state === 'ready');
+  if (lbl) timeEl.textContent = lbl;
 }
 
 function syncHudDom(forceModal = false) {
@@ -4299,7 +4681,7 @@ function syncHudDom(forceModal = false) {
   const girlsStr = `${freeGirls}/${game.girls.length}`;
   if (hudCache.girlsStr !== girlsStr) { hudCache.girlsStr = girlsStr; h.girlsFree.textContent = girlsStr; }
 
-  // Eatventure Bottom-Left Stage Map / Remodel Progress Strip
+  // Eatventure Bottom-Left Remodel Progress Strip
   const gs = getStageGoalStats();
   const goalScale = Math.max(0.06, gs.pct).toFixed(3);
   if (hudCache.goalScale !== goalScale) {
@@ -4316,6 +4698,12 @@ function syncHudDom(forceModal = false) {
     hudCache.goalDone = gs.complete;
     if (h.badgeMapClear) h.badgeMapClear.classList.toggle('hidden', !gs.complete);
     if (h.mapBtn) h.mapBtn.classList.toggle('is-clear-ready', gs.complete);
+  }
+
+  // Top-Center Twin Circular Active Skills Dials
+  if (game.skills) {
+    syncSkillDial(h.skillVipBtn, h.skillVipRing, h.skillVipTime, game.skills.vipActive, game.skills.vipCd, SKILL_DEFS.vip, 'skVip');
+    syncSkillDial(h.skillCalmBtn, h.skillCalmRing, h.skillCalmTime, game.skills.calmActive, game.skills.calmCd, SKILL_DEFS.calm, 'skCalm');
   }
 
   // Minimal Corner Free Diamond Event Button
@@ -4388,13 +4776,286 @@ function syncHudDom(forceModal = false) {
   if (popoverState.open) renderRoomPopover();
   if (upgradeModalState.open) renderUpgradeModal(forceModal);
   if (boostModalState.open) renderBoostModal(forceModal);
+  if (skillsModalState.open) renderSkillsModal(forceModal);
+  if (remodelModalState.open) renderRemodelModal();
 }
 
 // =========================================================================
-// 14B. DISTRICT STAGE MAP, STAGE CLEAR, FREE DIAMOND EVENT & "총 수익" SHOP
+// 14B. PHASE 3 ACTIVE SKILLS, REMODEL [BEFORE ▸ AFTER], CURTAIN & MAP
 // =========================================================================
+const SKILL_DEFS = {
+  vip: {
+    key: 'vip',
+    title: 'VIP 집중 콜',
+    dur: 60,
+    cd: 90,
+    desc: 'VIP 손님 입장 확률이 88%로 급상승하고 입장 속도가 대폭 빨라집니다',
+    svg: `<svg viewBox="0 0 40 40">
+      <rect x="15" y="6" width="5" height="8" rx="1.5" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+      <rect x="11" y="14" width="13" height="18" rx="4.5" fill="#16a34a" stroke="#1e293b" stroke-width="2"/>
+      <rect x="13.5" y="19" width="8" height="6" rx="1" fill="#fef08a"/>
+      <path d="M29 33c-5.5-3.6-6.2-8.2-3.2-10 1.6-.9 2.7.2 3.2 1.2.5-1 1.6-2.1 3.2-1.2 3 1.8 2.3 6.4-3.2 10z" fill="#f43f5e" stroke="#1e293b" stroke-width="1.9" stroke-linejoin="round"/>
+    </svg>`
+  },
+  calm: {
+    key: 'calm',
+    title: '진상 출입 제한',
+    dur: 60,
+    cd: 90,
+    desc: '진상 손님과 룸 트러블을 100% 차단하고 서빙 속도가 22% 빨라집니다',
+    svg: `<svg viewBox="0 0 40 40">
+      <circle cx="17" cy="14" r="6" fill="#fed7aa" stroke="#1e293b" stroke-width="2"/>
+      <path d="M13.5 12l2.5 1.5M20.5 12l-2.5 1.5" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M8 31c.5-5.5 4-8.5 9-8.5s8.5 3 9 8.5z" fill="#6366f1" stroke="#1e293b" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="29" cy="27" r="7.5" fill="#ef4444" stroke="#ffffff" stroke-width="1.8"/>
+      <path d="M26 27v-3.2M28 26.8v-4M30 26.8v-3.6M32 27.5v-2.4M26 27c0 2.6 1.4 3.8 3.1 3.8 1.8 0 2.9-1.2 2.9-3.3" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`
+  }
+};
+
+const skillsModalState = { open: false, lastSig: '', toastTimer: null };
+const remodelModalState = { open: false };
 const mapModalState = { open: false, selectedIdx: 0, prevMode: null };
 const boostModalState = { open: false, tab: 'boosts', lastSig: '' };
+let remodelBusy = false;
+
+function showSkillToast(msg) {
+  const el = document.getElementById('skill-toast');
+  if (!el) return;
+  if (skillsModalState.toastTimer) { clearTimeout(skillsModalState.toastTimer); skillsModalState.toastTimer = null; }
+  el.textContent = msg;
+  el.classList.add('hidden');
+  void el.offsetWidth;
+  el.classList.remove('hidden');
+  skillsModalState.toastTimer = setTimeout(() => {
+    el.classList.add('hidden');
+    skillsModalState.toastTimer = null;
+  }, 2200);
+}
+
+function openSkillsModal() {
+  if (!game || (game.mode !== 'playing' && game.mode !== 'tutorial')) return;
+  closeRoomPopover();
+  closeUpgradeModal();
+  closeBoostModal();
+  closeRemodelModal();
+  AudioEngine.play('tap');
+  skillsModalState.open = true;
+  document.getElementById('skills-modal').classList.remove('hidden');
+  renderSkillsModal(true);
+}
+
+function closeSkillsModal() {
+  if (!skillsModalState.open) return;
+  skillsModalState.open = false;
+  document.getElementById('skills-modal').classList.add('hidden');
+}
+
+function activateSkill(key) {
+  if (!game || game.mode !== 'playing' || !game.skills) return false;
+  const def = SKILL_DEFS[key];
+  if (!def) return false;
+  const activeKey = `${key}Active`, cdKey = `${key}Cd`;
+  if (game.skills[activeKey] > 0 || game.skills[cdKey] > 0) return false;
+
+  game.skills[activeKey] = def.dur;
+  closeSkillsModal();
+
+  if (key === 'vip') {
+    AudioEngine.play('vip');
+    triggerShake(5.5, 0.18);
+    spawnShockwave(WP.ENTRANCE.x, WP.ENTRANCE.y + 24, 0xfbbf24, 4.2);
+    spawnSparkles(WP.ENTRANCE.x, WP.ENTRANCE.y + 24, 0xfde047, 16);
+    spawnNumPop(WP.ENTRANCE.x, WP.ENTRANCE.y + 6, 'VIP 집중 콜!', '#fde047', 26);
+    spawnMaleGuest(true, 1);
+    spawnStreetCar(true);
+    showSkillToast('VIP 집중 콜 ON! (60초)');
+  } else if (key === 'calm') {
+    AudioEngine.play('milestone');
+    triggerShake(4.8, 0.16);
+    // Instantly pacify any active room trouble!
+    game.rooms.forEach((r) => {
+      if (r.unlocked && r.state === 'trouble') {
+        r.state = 'bill_seal';
+        r.eventTimer = 5.5; r.maxEventTimer = 5.5;
+        spawnShockwave(r.tablePos.x, r.tablePos.y - 16, 0x38bdf8, 3.6);
+        spawnNumPop(r.tablePos.x, r.tablePos.y - 42, '진상 차단!', '#38bdf8', 24);
+      }
+    });
+    spawnShockwave(game.lucy.x, game.lucy.y - 20, 0x38bdf8, 3.6);
+    showSkillToast('진상 출입 제한 ON! (60초)');
+  }
+  syncHudDom(true);
+  return true;
+}
+
+function renderSkillsModal(force = false) {
+  if (!skillsModalState.open || !game || !game.skills) return;
+  const sk = game.skills;
+  const sig = `${Math.ceil(sk.vipActive)}|${Math.ceil(sk.vipCd)}|${Math.ceil(sk.calmActive)}|${Math.ceil(sk.calmCd)}|${game.mode}`;
+  if (!force && sig === skillsModalState.lastSig) return;
+  skillsModalState.lastSig = sig;
+
+  const listEl = document.getElementById('skills-card-list');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+
+  [SKILL_DEFS.vip, SKILL_DEFS.calm].forEach((def) => {
+    const act = sk[`${def.key}Active`] || 0;
+    const cd = sk[`${def.key}Cd`] || 0;
+    const isAct = act > 0;
+    const isCool = !isAct && cd > 0;
+    const canUse = !isAct && !isCool && game.mode === 'playing';
+
+    const card = document.createElement('div');
+    card.className = `skill-modal-card${isAct ? ' is-active' : (isCool ? ' is-cool' : '')}`;
+    const btnLbl = isAct ? `활성 ${Math.ceil(act)}초` : (isCool ? `대기 ${Math.ceil(cd)}초` : '선택하기');
+    card.innerHTML = `
+      <div class="skill-card-dial">${def.svg}</div>
+      <div class="skill-card-body">
+        <div class="skill-card-top">
+          <span class="skill-card-title">${def.title}</span>
+          <span class="skill-card-dur">${def.dur}초</span>
+        </div>
+        <div class="skill-card-desc">${def.desc}</div>
+        <div class="skill-card-foot">
+          <button type="button" class="skill-act-btn${isAct ? ' is-active-btn' : ''}" ${canUse ? '' : 'disabled'}>${btnLbl}</button>
+        </div>
+      </div>
+    `;
+    card.querySelector('.skill-act-btn').addEventListener('click', () => {
+      if (canUse) activateSkill(def.key);
+    });
+    listEl.appendChild(card);
+  });
+}
+
+function getNextStagePreview() {
+  const curIdx = game ? game.stage.id : metaState.stageIdx;
+  const isFinal = curIdx >= STAGES.length - 1;
+  const nextIdx = isFinal ? 0 : curIdx + 1;
+  const nextSeason = isFinal ? metaState.season + 1 : metaState.season;
+  const curSt = STAGES[curIdx];
+  const nextSt = STAGES[nextIdx];
+  return {
+    curIdx, nextIdx, nextSeason, isFinal, curSt, nextSt,
+    curCode: getStageDisplayCode(curIdx),
+    nextCode: `${nextSeason}-${nextIdx + 1}`
+  };
+}
+
+function openRemodelModal() {
+  if (!game || game.mode === 'intro') return;
+  closeRoomPopover();
+  closeUpgradeModal();
+  closeBoostModal();
+  closeSkillsModal();
+  AudioEngine.play('tap');
+  remodelModalState.open = true;
+  document.getElementById('remodel-modal').classList.remove('hidden');
+  renderRemodelModal();
+}
+
+function closeRemodelModal() {
+  if (!remodelModalState.open) return;
+  remodelModalState.open = false;
+  document.getElementById('remodel-modal').classList.add('hidden');
+}
+
+function renderRemodelModal() {
+  if (!remodelModalState.open || !game) return;
+  const info = getNextStagePreview();
+  const gs = getStageGoalStats();
+
+  document.getElementById('rm-before-img').src = info.curSt.icon;
+  document.getElementById('rm-before-name').textContent = `${info.curCode} ${info.curSt.name}`;
+  document.getElementById('rm-after-img').src = info.nextSt.icon;
+  document.getElementById('rm-after-name').textContent = info.isFinal
+    ? `시즌 ${info.nextSeason} (수입 +50%)`
+    : `${info.nextCode} ${info.nextSt.name}`;
+
+  const perksEl = document.getElementById('rm-perks-row');
+  if (perksEl) {
+    const chips = [];
+    chips.push(`<span class="remodel-perk-chip is-gem">+${info.curSt.rewardGems}◆ 보상</span>`);
+    if (info.isFinal) {
+      chips.push('<span class="remodel-perk-chip">전 스테이지 수입 +50%</span>');
+    } else {
+      chips.push(`<span class="remodel-perk-chip">${info.nextSt.maxRooms}룸 확장</span>`);
+      if (info.nextSt.allowSales && !info.curSt.allowSales) chips.push('<span class="remodel-perk-chip">영업진 MD</span>');
+      if (info.nextSt.allowKaraoke && !info.curSt.allowKaraoke) chips.push('<span class="remodel-perk-chip">노래방 기기</span>');
+      if (info.nextSt.allowMadam && !info.curSt.allowMadam) chips.push('<span class="remodel-perk-chip">마담 총괄</span>');
+      if (info.nextSt.allowValet && !info.curSt.allowValet) chips.push('<span class="remodel-perk-chip">VIP 발렛존</span>');
+      if (info.nextSt.maxRooms >= 6 && info.curSt.maxRooms < 6) chips.push('<span class="remodel-perk-chip">2F 엘리베이터</span>');
+    }
+    perksEl.innerHTML = chips.join('');
+  }
+
+  const goBtn = document.getElementById('btn-remodel-go');
+  const noteEl = document.getElementById('rm-prog-note');
+  goBtn.disabled = !gs.complete;
+  goBtn.textContent = gs.complete
+    ? (info.isFinal ? `시즌 ${info.nextSeason} 리모델링!` : '리모델링하기!')
+    : '리모델링하기';
+  noteEl.classList.toggle('is-ready', gs.complete);
+  noteEl.textContent = gs.complete
+    ? `준비 완료! 지금 바로 ${info.nextSt.name}(으)로 리모델링하세요!`
+    : `먼저 모든 룸을 레벨 ${info.curSt.goalLv}(으)로 업그레이드하세요! (${gs.sum}/${gs.total})`;
+}
+
+function runRemodelTransition(nextStageIdx, nextSeason) {
+  if (remodelBusy) return;
+  remodelBusy = true;
+
+  closeRemodelModal();
+  closeMapModal();
+  closeRoomPopover();
+  closeUpgradeModal();
+  closeBoostModal();
+  closeSkillsModal();
+  document.getElementById('stage-clear-modal').classList.add('hidden');
+
+  // Ensure clear reward gems are granted once if launched directly from Remodel modal!
+  if (game && !game._stageRewardGiven && getStageGoalStats().complete) {
+    game._stageRewardGiven = true;
+    metaState.gems += game.stage.rewardGems;
+    game.gems = metaState.gems;
+  }
+
+  const nextSt = STAGES[Math.max(0, Math.min(STAGES.length - 1, nextStageIdx))];
+  const nextCode = `${nextSeason}-${nextStageIdx + 1}`;
+  const curtain = document.getElementById('remodel-curtain');
+  const rcTitle = document.getElementById('rc-title');
+  const rcSub = document.getElementById('rc-sub');
+  if (rcTitle) rcTitle.textContent = '리모델링 중...';
+  if (rcSub) rcSub.textContent = `${nextCode} ${nextSt.name} 오픈 준비!`;
+
+  AudioEngine.play('upgrade');
+  if (curtain) {
+    curtain.classList.remove('hidden');
+    requestAnimationFrame(() => curtain.classList.add('is-visible'));
+  }
+
+  setTimeout(() => {
+    metaState.stageIdx = nextStageIdx;
+    metaState.season = nextSeason;
+    saveMetaState();
+    startStageRun(nextStageIdx, false, { wrapFirstRoom: true, fromRemodel: true });
+  }, 300);
+
+  setTimeout(() => {
+    if (curtain) curtain.classList.remove('is-visible');
+    if (game && game.mode === 'playing') {
+      AudioEngine.play('milestone');
+      spawnConfettiBurst(36);
+      spawnStreetCar(true);
+    }
+    setTimeout(() => {
+      if (curtain) curtain.classList.add('hidden');
+      remodelBusy = false;
+    }, 240);
+  }, 660);
+}
 
 function claimFreeEvent() {
   if (!game || !game.eventActive) return;
@@ -4420,6 +5081,8 @@ function checkStageClear() {
     closeRoomPopover();
     closeUpgradeModal();
     closeBoostModal();
+    closeSkillsModal();
+    closeRemodelModal();
     setTimeout(() => {
       if (game && game.stageCleared) triggerStageClear();
     }, 320);
@@ -4441,33 +5104,32 @@ function triggerStageClear() {
 
   const ratio = game.stageElapsed / Math.max(20, st.parSec);
   const fasterPct = Math.max(16, Math.min(97, Math.round(92 - Math.max(0, ratio - 0.55) * 48)));
-  const isFinal = st.id >= STAGES.length - 1;
+  const info = getNextStagePreview();
 
   document.getElementById('sc-venue-img').src = st.icon;
-  document.getElementById('sc-stage-badge').textContent = `${getStageDisplayCode(st.id)} ${st.name}`;
+  document.getElementById('sc-stage-badge').textContent = `${info.curCode} ${st.name}`;
+  const nextImg = document.getElementById('sc-next-venue-img');
+  const nextBadge = document.getElementById('sc-next-stage-badge');
+  if (nextImg) nextImg.src = info.nextSt.icon;
+  if (nextBadge) nextBadge.textContent = info.isFinal ? `시즌 ${info.nextSeason} (+50%)` : `${info.nextCode} ${info.nextSt.name}`;
+
   document.getElementById('sc-gem-reward').textContent = `+${st.rewardGems} 보석 획득!`;
   document.getElementById('sc-faster-pct').textContent = `${fasterPct}%`;
   document.getElementById('sc-sub-stats').textContent = `클리어 시간 ${formatMinSec(game.stageElapsed)} · 누적 매출 ${getCareerRevenue().toLocaleString()}만`;
 
   const nextBtn = document.getElementById('btn-next-stage');
-  nextBtn.textContent = isFinal ? `시즌 ${metaState.season + 1} (수입 +50%) 시작!` : '다음 장소로 이동!';
+  nextBtn.textContent = info.isFinal ? `시즌 ${info.nextSeason} (수입 +50%) 리모델링!` : '다음 장소로 리모델링!';
 
   AudioEngine.play('milestone');
   closeMapModal();
+  closeRemodelModal();
   document.getElementById('stage-clear-modal').classList.remove('hidden');
   syncHudDom(true);
 }
 
 function advanceToNextStage() {
-  document.getElementById('stage-clear-modal').classList.add('hidden');
-  if (metaState.stageIdx < STAGES.length - 1) {
-    metaState.stageIdx += 1;
-  } else {
-    metaState.season += 1;
-    metaState.stageIdx = 0;
-  }
-  saveMetaState();
-  startStageRun(metaState.stageIdx, false);
+  const info = getNextStagePreview();
+  runRemodelTransition(info.nextIdx, info.nextSeason);
 }
 
 function openMapModal() {
@@ -4475,6 +5137,8 @@ function openMapModal() {
   closeRoomPopover();
   closeUpgradeModal();
   closeBoostModal();
+  closeSkillsModal();
+  closeRemodelModal();
   AudioEngine.play('tap');
   mapModalState.open = true;
   mapModalState.selectedIdx = game.stage.id;
@@ -5111,6 +5775,8 @@ async function finishGame() {
   closeRoomPopover();
   closeUpgradeModal();
   closeBoostModal();
+  closeSkillsModal();
+  closeRemodelModal();
   closeMapModal();
   document.getElementById('stage-clear-modal').classList.add('hidden');
   game._returnFromEnd = game.stageCleared ? 'cleared' : 'playing';
@@ -5160,7 +5826,7 @@ async function finishGame() {
   paintBanner();
 }
 
-function beginLiveShift() {
+function beginLiveShift(opts = {}) {
   game.mode = 'playing';
   AudioEngine.init();
   AudioEngine.startBgm();
@@ -5169,21 +5835,30 @@ function beginLiveShift() {
   // Show 1F/2F Elevator pill ONLY on 2-floor stages with vertical scroll (Stage 1-4 & 1-5)!
   document.getElementById('floor-nav').classList.toggle('hidden', game.stage.maxRooms <= 4 || MAX_CAM_Y <= 10);
   setFloor(1);
-  spawnMaleGuest(false, 0);
-  const secondDelay = game.stage.id === 0 ? 3400 : 1900;
-  setTimeout(() => { if (game && game.mode === 'playing') spawnMaleGuest(game.stage.id > 0); }, secondDelay);
+  // Bring the exterior Gangnam street alive immediately on stages with roads!
+  spawnStreetCar(false);
+  spawnPedestrian();
+  if (opts && opts.wrapFirstRoom) {
+    spawnFirstRoomOpeningCrate();
+  } else {
+    spawnMaleGuest(false, 0);
+    const secondDelay = game.stage.id === 0 ? 3400 : 1900;
+    setTimeout(() => { if (game && game.mode === 'playing' && game.upgrades.openRooms > 0) spawnMaleGuest(game.stage.id > 0); }, secondDelay);
+  }
   syncHudDom(true);
 }
 
-function startStageRun(stageIdx = metaState.stageIdx, showGuideIfFirst = true) {
+function startStageRun(stageIdx = metaState.stageIdx, showGuideIfFirst = true, opts = {}) {
   AudioEngine.init();
   closeRoomPopover();
   closeUpgradeModal();
   closeBoostModal();
+  closeSkillsModal();
+  closeRemodelModal();
   closeMapModal();
   closeRankModal();
   Object.keys(hudCache).forEach((k) => { delete hudCache[k]; });
-  game = createWorldState(stageIdx);
+  game = createWorldState(stageIdx, opts);
   syncFacilityVisuals();
   syncHudDom(true);
   document.getElementById('overlay-pause').classList.add('hidden');
@@ -5202,7 +5877,7 @@ function startStageRun(stageIdx = metaState.stageIdx, showGuideIfFirst = true) {
   if (showGuideIfFirst && !seen && stageIdx === 0 && metaState.season === 1) {
     openTutorial('start_fresh');
   } else {
-    beginLiveShift();
+    beginLiveShift(opts);
   }
 }
 
@@ -5271,6 +5946,8 @@ async function boot() {
   bgSprite.width = VIEW_W; bgSprite.height = WORLD_H;
   mapLayer.addChild(bgSprite);
 
+  const street = new PIXI.Container();
+  street.sortableChildren = true;
   const tvs = new PIXI.Container();
   const lights = new PIXI.Container();
   const bars = new PIXI.Container();
@@ -5283,9 +5960,9 @@ async function boot() {
   const bubbles = new PIXI.Container();
   const vfx = new PIXI.Container();
 
-  world.addChild(mapLayer, tvs, lights, bars, entities, locks, crates, links, bubbles, vfx);
+  world.addChild(mapLayer, street, tvs, lights, bars, entities, locks, crates, links, bubbles, vfx);
   app.stage.addChild(world);
-  layers = { world, mapLayer, bgSprite, tvs, lights, bars, entities, locks, crates, links, bubbles, vfx };
+  layers = { world, mapLayer, bgSprite, street, tvs, lights, bars, entities, locks, crates, links, bubbles, vfx };
 
   // Crisp Mobile Touch-Drag Scroll vs Tap Detection (18px jitter tolerance + pointerId tracking)
   let dragActive = false, dragMoved = false, activePointerId = null;
@@ -5295,6 +5972,8 @@ async function boot() {
     if (popoverState.open) { closeRoomPopover(); return; }
     if (upgradeModalState.open) { closeUpgradeModal(); return; }
     if (boostModalState.open) { closeBoostModal(); return; }
+    if (skillsModalState.open) { closeSkillsModal(); return; }
+    if (remodelModalState.open) { closeRemodelModal(); return; }
     dragActive = true; dragMoved = false; activePointerId = evt.pointerId;
     startClientX = evt.clientX; startClientY = evt.clientY;
     startCamY = game.targetCamY;
@@ -5364,8 +6043,18 @@ document.getElementById('btn-restart-mid').addEventListener('click', () => {
   startStageRun(0, false);
 });
 
-// Stage Map, Stage Clear, Free Event & Diamond Shop Bindings
-document.getElementById('btn-stage-map').addEventListener('click', openMapModal);
+// Phase 3 Eatventure Remodel [Before ▸ After], District Map, Active Skills & Free Event Bindings
+document.getElementById('btn-stage-map').addEventListener('click', openRemodelModal);
+document.getElementById('btn-remodel-map').addEventListener('click', openMapModal);
+document.getElementById('btn-remodel-close').addEventListener('click', closeRemodelModal);
+document.getElementById('remodel-backdrop').addEventListener('click', closeRemodelModal);
+document.getElementById('btn-remodel-go').addEventListener('click', () => {
+  if (getStageGoalStats().complete) advanceToNextStage();
+});
+document.getElementById('btn-skill-vip').addEventListener('click', openSkillsModal);
+document.getElementById('btn-skill-calm').addEventListener('click', openSkillsModal);
+document.getElementById('btn-skills-close').addEventListener('click', closeSkillsModal);
+document.getElementById('skills-backdrop').addEventListener('click', closeSkillsModal);
 document.getElementById('btn-map-pause').addEventListener('click', openMapModal);
 document.getElementById('btn-map-close').addEventListener('click', closeMapModal);
 document.getElementById('btn-mmc-claim').addEventListener('click', () => {
@@ -5494,7 +6183,7 @@ document.getElementById('btn-audio').addEventListener('click', () => AudioEngine
 document.getElementById('btn-intro-sound').addEventListener('click', () => AudioEngine.toggle());
 document.getElementById('btn-pause').addEventListener('click', () => {
   if (game && game.mode === 'playing') {
-    closeRoomPopover(); closeUpgradeModal(); closeBoostModal();
+    closeRoomPopover(); closeUpgradeModal(); closeBoostModal(); closeSkillsModal(); closeRemodelModal();
     game.mode = 'paused'; AudioEngine.stopBgm();
     const lbl = document.getElementById('pause-stage-lbl');
     if (lbl) lbl.textContent = `${getStageDisplayCode(game.stage.id)} ${game.stage.name}`;
@@ -5512,7 +6201,7 @@ document.getElementById('btn-save-card').addEventListener('click', () => {
   const msg = document.getElementById('save-msg');
   try {
     const url = document.getElementById('share-canvas').toDataURL('image/png');
-    const a = document.createElement('a'); a.href = url; a.download = `luna-lounge-v5-${getCareerRevenue()}.png`;
+    const a = document.createElement('a'); a.href = url; a.download = `luna-lounge-v6-${getCareerRevenue()}.png`;
     document.body.appendChild(a); a.click(); a.remove();
     msg.textContent = 'PNG 저장 완료!';
   } catch (e) { msg.textContent = '미리보기 창에서는 저장이 제한될 수 있습니다.'; }

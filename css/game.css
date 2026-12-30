@@ -2879,3 +2879,585 @@ body {
   display: block;
 }
 
+/* =========================================================================
+   9. v6.0 PHASE 3 — ACTIVE SKILLS HUD, REMODEL [BEFORE ▸ AFTER] & CURTAIN
+   ========================================================================= */
+
+.stage-hud-row {
+  justify-content: center !important;
+  align-items: flex-start;
+  min-height: 48px;
+}
+.stage-hud-row .free-event-btn {
+  position: absolute;
+  right: 2px;
+  top: 0;
+}
+
+/* Top-Center Twin Circular Active Skill Dials (Eatventure Style!) */
+.skills-hud {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.skill-dial-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 2.5px solid #ffffff;
+  background: #1e293b;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.52), 0 6px 14px rgba(0, 0, 0, 0.28);
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, filter 0.18s ease;
+}
+.skill-dial-btn:active {
+  transform: scale(0.91);
+}
+.skill-dial-btn.is-ready {
+  border-color: #ffffff;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.52), 0 0 0 2px rgba(56, 189, 248, 0.55);
+}
+.skill-dial-btn.is-active {
+  border-color: #fde047;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.52), 0 0 14px rgba(250, 204, 21, 0.72);
+  animation: skillPulse 1.1s ease-in-out infinite;
+}
+.skill-dial-btn.is-cool {
+  border-color: #cbd5e1;
+}
+
+@keyframes skillPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+.skill-dial-ring {
+  position: absolute;
+  inset: -1px;
+  border-radius: 999px;
+  pointer-events: none;
+  background: conic-gradient(#38bdf8 360deg, rgba(15, 23, 42, 0.65) 0deg);
+  transition: background 0.18s linear;
+}
+.skill-dial-btn.is-active .skill-dial-ring {
+  background: conic-gradient(#22c55e var(--deg, 360deg), #1e293b 0deg);
+}
+.skill-dial-btn.is-cool .skill-dial-ring {
+  background: conic-gradient(#64748b var(--deg, 0deg), rgba(15, 23, 42, 0.82) 0deg);
+}
+
+.skill-dial-core {
+  position: relative;
+  z-index: 1;
+  width: 33px;
+  height: 33px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.skill-dial-btn.is-cool .skill-dial-core {
+  background: #e2e8f0;
+  filter: grayscale(0.75) brightness(0.84);
+}
+.skill-dial-svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+.skill-dial-time {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #0f172a;
+  border: 1.5px solid #ffffff;
+  color: #fde047;
+  font-family: ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.skill-dial-btn.is-cool .skill-dial-time {
+  color: #cbd5e1;
+}
+
+.skill-toast {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid #fde047;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+  animation: skillToastIn 0.2s ease-out;
+}
+@keyframes skillToastIn {
+  0% { transform: translateX(-50%) translateY(-6px) scale(0.9); opacity: 0; }
+  100% { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+}
+
+/* Shared Eatventure Crisp White Dialog (Remodel + Active Skills!) */
+.ev-white-dialog {
+  position: relative;
+  z-index: 2;
+  width: min(340px, calc(100% - 26px));
+  background: #f1f5f9;
+  border: 3px solid #1e293b;
+  border-radius: 24px;
+  box-shadow: 0 6px 0 rgba(15, 23, 42, 0.30), 0 18px 36px rgba(0, 0, 0, 0.40);
+  padding: 13px 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  animation: popBounce 0.18s ease-out;
+}
+
+.ev-white-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ev-white-title {
+  flex: 1;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+.ev-header-spacer {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.ev-pin-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  border: 2.5px solid #1e293b;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  box-shadow: 0 3px 0 #0369a1;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ev-pin-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0369a1;
+}
+
+/* Remodel [전 ▸ 후] Modal */
+.remodel-sub {
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #64748b;
+  margin-top: -3px;
+}
+
+.remodel-ba-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.remodel-tile {
+  flex: 1;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 10px 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  box-shadow: 0 2px 0 rgba(148, 163, 184, 0.25);
+}
+.remodel-tile.is-next {
+  border-color: #38bdf8;
+  box-shadow: 0 3px 0 rgba(2, 132, 199, 0.22);
+}
+
+.remodel-tile-tag {
+  font-size: 12px;
+  font-weight: 900;
+  color: #475569;
+}
+.remodel-tile-tag.is-next {
+  color: #0284c7;
+}
+
+.remodel-circle {
+  width: 74px;
+  height: 74px;
+  border-radius: 999px;
+  background: radial-gradient(circle, #e0f2fe 0%, #bae6fd 100%);
+  border: 2px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.remodel-circle.is-next {
+  background: radial-gradient(circle, #fef9c3 0%, #bae6fd 100%);
+  border-color: #38bdf8;
+}
+.remodel-circle img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+}
+
+.remodel-tile-name {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #0f172a;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.remodel-tri {
+  font-size: 18px;
+  font-weight: 900;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.remodel-perks-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+.remodel-perk-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  border: 1.5px solid #7dd3fc;
+  color: #0369a1;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.remodel-perk-chip.is-gem {
+  background: #fef9c3;
+  border-color: #facc15;
+  color: #a16207;
+}
+
+.remodel-go-btn {
+  width: 100%;
+  height: 46px;
+  border-radius: 14px;
+  border: 2.5px solid #15803d;
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  box-shadow: 0 4px 0 #15803d;
+  color: #ffffff;
+  font-size: 15.5px;
+  font-weight: 900;
+  cursor: pointer;
+  text-shadow: 0 1px 0 rgba(15, 23, 42, 0.35);
+  transition: transform 0.1s ease;
+}
+.remodel-go-btn:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #15803d;
+}
+.remodel-go-btn:disabled {
+  background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%);
+  border-color: #64748b;
+  box-shadow: 0 3px 0 #64748b;
+  color: #f8fafc;
+  cursor: default;
+  text-shadow: none;
+}
+
+.remodel-prog-note {
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #64748b;
+  line-height: 1.35;
+}
+.remodel-prog-note.is-ready {
+  color: #15803d;
+}
+
+/* Active Skills Modal Cards */
+.skills-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skill-modal-card {
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 11px 12px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  box-shadow: 0 2px 0 rgba(148, 163, 184, 0.25);
+}
+.skill-modal-card.is-active {
+  border-color: #22c55e;
+  background: #f0fdf4;
+}
+
+.skill-card-dial {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  border: 3px solid #38bdf8;
+  background: #e0f2fe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.skill-modal-card.is-active .skill-card-dial {
+  border-color: #22c55e;
+  background: #dcfce7;
+}
+.skill-modal-card.is-cool .skill-card-dial {
+  border-color: #94a3b8;
+  background: #e2e8f0;
+  filter: grayscale(0.75);
+}
+.skill-card-dial svg {
+  width: 38px;
+  height: 38px;
+}
+
+.skill-card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.skill-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.skill-card-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #0f172a;
+}
+.skill-card-dur {
+  font-size: 11px;
+  font-weight: 900;
+  color: #0284c7;
+  background: #e0f2fe;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.skill-card-desc {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  line-height: 1.3;
+}
+.skill-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.skill-act-btn {
+  min-width: 88px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 2px solid #0284c7;
+  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+  box-shadow: 0 3px 0 #0369a1;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.skill-act-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0369a1;
+}
+.skill-act-btn.is-active-btn:disabled {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  border-color: #15803d;
+  box-shadow: 0 2px 0 #15803d;
+  color: #ffffff;
+}
+.skill-act-btn:disabled {
+  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+  border-color: #94a3b8;
+  box-shadow: 0 2px 0 #94a3b8;
+  color: #475569;
+  cursor: default;
+}
+
+/* Stage Clear Before ▸ After Showcase */
+.sc-ba-showcase {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin: 4px 0 8px;
+}
+.sc-ba-card {
+  flex: 1;
+  max-width: 132px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 2.5px solid #1e293b;
+  border-radius: 18px;
+  padding: 8px 6px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.25);
+}
+.sc-ba-card.is-after {
+  border-color: #fde047;
+  box-shadow: 0 4px 0 rgba(180, 83, 9, 0.35), 0 0 18px rgba(253, 224, 71, 0.52);
+  transform: scale(1.04);
+}
+.sc-ba-lbl {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+.sc-ba-lbl.is-new {
+  color: #0369a1;
+  background: #bae6fd;
+}
+.sc-ba-circle {
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sc-ba-circle.is-glow {
+  background: radial-gradient(circle, #fef08a 0%, #bae6fd 100%);
+}
+.sc-ba-circle img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+.sc-ba-name {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #1e293b;
+  text-align: center;
+  line-height: 1.2;
+}
+.sc-ba-name.is-after-name {
+  color: #0284c7;
+}
+.sc-ba-arrow {
+  font-size: 20px;
+  font-weight: 900;
+  color: #fde047;
+  text-shadow: 0 2px 0 rgba(15, 23, 42, 0.5);
+  animation: arrowNudge 0.8s ease-in-out infinite;
+}
+@keyframes arrowNudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(4px); }
+}
+
+/* 0.65s Eatventure Crisp White Wrench-Spin Remodel Transition Curtain */
+.remodel-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 95;
+  background: radial-gradient(circle at 50% 44%, #ffffff 0%, #e0f2fe 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity 0.22s ease;
+}
+.remodel-curtain.is-visible {
+  opacity: 1;
+}
+.rc-emblem {
+  width: 92px;
+  height: 92px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  border: 3.5px solid #1e293b;
+  box-shadow: 0 6px 0 #0369a1, 0 14px 28px rgba(2, 132, 199, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: rcBounce 0.55s ease-in-out infinite;
+}
+.rc-wrench {
+  animation: rcWrenchRock 0.45s ease-in-out infinite;
+}
+@keyframes rcBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-8px) scale(1.06); }
+}
+@keyframes rcWrenchRock {
+  0%, 100% { transform: rotate(-16deg); }
+  50% { transform: rotate(22deg); }
+}
+.rc-title {
+  font-size: 20px;
+  font-weight: 900;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+.rc-sub {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0284c7;
+}
+
+

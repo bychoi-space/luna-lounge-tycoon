@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e293b" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>루나 라운지 타이쿤 v5.0 — 강남 5스테이지 성장 &amp; 실시간 매출 랭킹</title>
-  <meta name="description" content="작은 1룸 부스부터 8룸 강남 메가 클럽까지! 3D 토이 감성 4방향 캐릭터·언박싱·직관 아이콘·실시간 매출 랭킹." />
+  <title>루나 라운지 타이쿤 v6.0 — 강남 5스테이지 성장 &amp; 실시간 매출 랭킹</title>
+  <meta name="description" content="작은 1룸 부스부터 8룸 강남 메가 클럽까지! 3D 토이 감성 4방향 캐릭터·언박싱·강남 거리·영업 스킬·실시간 매출 랭킹." />
 
   <!-- Open Graph / KakaoTalk / Telegram Share Preview -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="루나 라운지 타이쿤 v5.0" />
+  <meta property="og:title" content="루나 라운지 타이쿤 v6.0" />
   <meta property="og:description" content="설치 없이 1초 플레이! 작은 부스부터 8룸 강남 메가 클럽까지 5개 전용 매장 성장 타이쿤" />
   <meta property="og:url" content="https://bychoi-space.github.io/luna-lounge-tycoon/" />
   <meta property="og:image" content="https://bychoi-space.github.io/luna-lounge-tycoon/og-cover.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="루나 라운지 타이쿤 v5.0" />
+  <meta name="twitter:title" content="루나 라운지 타이쿤 v6.0" />
   <meta name="twitter:image" content="https://bychoi-space.github.io/luna-lounge-tycoon/og-cover.jpg" />
 
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="apple-touch-icon" href="./favicon.png" />
-  <link rel="stylesheet" href="./css/game.css?v=20261230a" />
+  <link rel="stylesheet" href="./css/game.css?v=20261230b" />
 </head>
 <body>
   <div class="phone-frame">
@@ -33,7 +33,7 @@
       <div class="intro-vignette"></div>
 
       <div class="intro-top-bar">
-        <span class="intro-ver-pill">v5.0</span>
+        <span class="intro-ver-pill">v6.0</span>
         <div class="intro-top-right">
           <button id="btn-intro-rank" type="button" class="intro-pill-btn hidden">순위표</button>
           <button id="btn-intro-sound" type="button" class="intro-sound-btn" aria-label="배경음악">
@@ -103,8 +103,39 @@
     <div id="stage-viewport" class="stage-viewport">
       <div id="pixi-mount"></div>
 
-      <!-- Minimal Floating Free Diamond Event Corner Button (Zero Top Banner Clutter!) -->
+      <!-- Eatventure Top-Center Twin Circular Active Skills + Corner Free Diamond Event -->
       <div id="stage-hud-row" class="stage-hud-row hidden">
+        <div id="skills-hud" class="skills-hud" aria-label="활성화된 영업 스킬">
+          <button id="btn-skill-vip" type="button" class="skill-dial-btn is-ready" title="VIP 집중 콜">
+            <span id="skill-vip-ring" class="skill-dial-ring"></span>
+            <span class="skill-dial-core">
+              <svg class="skill-dial-svg" viewBox="0 0 40 40">
+                <rect x="15" y="6" width="5" height="8" rx="1.5" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+                <rect x="11" y="14" width="13" height="18" rx="4.5" fill="#16a34a" stroke="#1e293b" stroke-width="2"/>
+                <rect x="13.5" y="19" width="8" height="6" rx="1" fill="#fef08a"/>
+                <path d="M29 33c-5.5-3.6-6.2-8.2-3.2-10 1.6-.9 2.7.2 3.2 1.2.5-1 1.6-2.1 3.2-1.2 3 1.8 2.3 6.4-3.2 10z" fill="#f43f5e" stroke="#1e293b" stroke-width="1.9" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span id="skill-vip-time" class="skill-dial-time hidden">60s</span>
+          </button>
+
+          <button id="btn-skill-calm" type="button" class="skill-dial-btn is-ready" title="진상 출입 제한">
+            <span id="skill-calm-ring" class="skill-dial-ring"></span>
+            <span class="skill-dial-core">
+              <svg class="skill-dial-svg" viewBox="0 0 40 40">
+                <circle cx="17" cy="14" r="6" fill="#fed7aa" stroke="#1e293b" stroke-width="2"/>
+                <path d="M13.5 12l2.5 1.5M20.5 12l-2.5 1.5" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M8 31c.5-5.5 4-8.5 9-8.5s8.5 3 9 8.5z" fill="#6366f1" stroke="#1e293b" stroke-width="2" stroke-linejoin="round"/>
+                <circle cx="29" cy="27" r="7.5" fill="#ef4444" stroke="#ffffff" stroke-width="1.8"/>
+                <path d="M26 27v-3.2M28 26.8v-4M30 26.8v-3.6M32 27.5v-2.4M26 27c0 2.6 1.4 3.8 3.1 3.8 1.8 0 2.9-1.2 2.9-3.3" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span id="skill-calm-time" class="skill-dial-time hidden">60s</span>
+          </button>
+        </div>
+
+        <div id="skill-toast" class="skill-toast hidden">VIP 집중 콜 ON!</div>
+
         <button id="btn-free-event" type="button" class="free-event-btn hidden" title="무료 VIP 다이아 이벤트">
           <img src="./assets/icon_diamond.webp" alt="" />
           <span id="free-event-lbl" class="free-event-lbl">+10</span>
@@ -359,7 +390,7 @@
       </div>
     </div>
 
-    <!-- 6. Stage Clear Celebration Screen (Exact Screenshot 2!) -->
+    <!-- 6. Stage Clear Celebration Screen (with Eatventure Before ▸ After Preview!) -->
     <div id="stage-clear-modal" class="stage-clear-modal hidden">
       <div class="sc-confetti" aria-hidden="true">
         <span class="sc-star s1">✦</span><span class="sc-star s2">★</span><span class="sc-star s3">✦</span>
@@ -369,10 +400,18 @@
       <div class="sc-content">
         <div class="sc-title">스테이지 완료!</div>
 
-        <div class="sc-hero-wrap">
-          <div class="sc-sunburst"></div>
-          <img id="sc-venue-img" src="./assets/venue_s1.webp" alt="" class="sc-venue-img" />
-          <div id="sc-stage-badge" class="sc-stage-badge">1-1 CLEAR</div>
+        <div class="sc-ba-showcase">
+          <div class="sc-ba-card is-before">
+            <span class="sc-ba-lbl">전</span>
+            <div class="sc-ba-circle"><img id="sc-venue-img" src="./assets/venue_s1.webp" alt="" /></div>
+            <div id="sc-stage-badge" class="sc-ba-name">1-1 역삼 미니 부스</div>
+          </div>
+          <div class="sc-ba-arrow" aria-hidden="true">▶</div>
+          <div class="sc-ba-card is-after">
+            <span class="sc-ba-lbl is-new">후</span>
+            <div class="sc-ba-circle is-glow"><img id="sc-next-venue-img" src="./assets/venue_s2.webp" alt="" /></div>
+            <div id="sc-next-stage-badge" class="sc-ba-name is-after-name">1-2 논현 부티크 바</div>
+          </div>
         </div>
 
         <div class="sc-reward-chip">
@@ -386,12 +425,76 @@
         </div>
         <div id="sc-sub-stats" class="sc-sub-stats">클리어 시간 1분 05초 · 누적 매출 1,240만</div>
 
-        <button id="btn-next-stage" type="button" class="sc-next-btn">다음 장소로 이동!</button>
+        <button id="btn-next-stage" type="button" class="sc-next-btn">다음 장소로 리모델링!</button>
         <button id="btn-clear-rank" type="button" class="sc-rank-link">현재 누적 매출 랭킹 등록하기</button>
       </div>
     </div>
 
-    <!-- 7. Sky-Blue "총 수익" Diamond Booster & Permanent Research Modal (Exact Screenshot 3 — 100% Free!) -->
+    <!-- 6B. Eatventure-Style "리모델링하기" [전 ▸ 후] Modal (Opened via Bottom-Left Wrench!) -->
+    <div id="remodel-modal" class="upgrade-modal hidden">
+      <div id="remodel-backdrop" class="upgrade-backdrop" aria-label="바깥 터치 시 닫기"></div>
+      <div class="ev-white-dialog remodel-dialog">
+        <div class="ev-white-header">
+          <button id="btn-remodel-map" type="button" class="ev-pin-btn" aria-label="강남구 스테이지 지도" title="강남구 전체 지도">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+          </button>
+          <span class="ev-white-title">리모델링하기</span>
+          <button id="btn-remodel-close" type="button" class="upgrade-close-btn" aria-label="닫기">×</button>
+        </div>
+
+        <div class="remodel-sub">라운지를 업그레이드하세요!</div>
+
+        <div class="remodel-ba-row">
+          <div class="remodel-tile">
+            <div class="remodel-tile-tag">전</div>
+            <div class="remodel-circle">
+              <img id="rm-before-img" src="./assets/venue_s1.webp" alt="" />
+            </div>
+            <div id="rm-before-name" class="remodel-tile-name">역삼 미니 부스</div>
+          </div>
+
+          <div class="remodel-tri" aria-hidden="true">▶</div>
+
+          <div class="remodel-tile is-next">
+            <div class="remodel-tile-tag is-next">후</div>
+            <div class="remodel-circle is-next">
+              <img id="rm-after-img" src="./assets/venue_s2.webp" alt="" />
+            </div>
+            <div id="rm-after-name" class="remodel-tile-name">논현 부티크 바</div>
+          </div>
+        </div>
+
+        <div id="rm-perks-row" class="remodel-perks-row"></div>
+
+        <button id="btn-remodel-go" type="button" class="remodel-go-btn" disabled>리모델링하기</button>
+        <div id="rm-prog-note" class="remodel-prog-note">먼저 모든 룸을 레벨 10(으)로 업그레이드하세요!</div>
+      </div>
+    </div>
+
+    <!-- 6C. Eatventure-Style "활성화된 스킬" 2-Slot Tactical Modal -->
+    <div id="skills-modal" class="upgrade-modal hidden">
+      <div id="skills-backdrop" class="upgrade-backdrop" aria-label="바깥 터치 시 닫기"></div>
+      <div class="ev-white-dialog skills-dialog">
+        <div class="ev-white-header">
+          <span class="ev-header-spacer"></span>
+          <span class="ev-white-title">활성화된 스킬</span>
+          <button id="btn-skills-close" type="button" class="upgrade-close-btn" aria-label="닫기">×</button>
+        </div>
+
+        <div id="skills-card-list" class="skills-card-list"></div>
+      </div>
+    </div>
+
+    <!-- 6D. 0.65s Eatventure Crisp White Wrench-Spin Remodel Transition Curtain -->
+    <div id="remodel-curtain" class="remodel-curtain hidden" aria-hidden="true">
+      <div class="rc-emblem">
+        <svg class="rc-wrench" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      </div>
+      <div id="rc-title" class="rc-title">리모델링 중...</div>
+      <div id="rc-sub" class="rc-sub">새 강남 라운지 오픈 준비!</div>
+    </div>
+
+    <!-- 7. Sky-Blue "총 수익" Diamond Booster & Permanent Research Modal (100% Free!) -->
     <div id="boost-modal" class="upgrade-modal hidden">
       <div id="boost-backdrop" class="upgrade-backdrop" aria-label="바깥 터치 시 닫기"></div>
       <div class="upgrade-dialog boost-dialog">
@@ -469,8 +572,8 @@
   </div>
 
   <!-- Zero External CDN: Self-hosted PixiJS 7.4.2 + CSP-safe Eval Patch + Game Logic -->
-  <script src="./js/pixi.min.js?v=20261230a"></script>
-  <script src="./js/unsafe-eval.min.js?v=20261230a"></script>
-  <script src="./js/game.js?v=20261230a"></script>
+  <script src="./js/pixi.min.js?v=20261230b"></script>
+  <script src="./js/unsafe-eval.min.js?v=20261230b"></script>
+  <script src="./js/game.js?v=20261230b"></script>
 </body>
 </html>
